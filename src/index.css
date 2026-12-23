@@ -1,11 +1,75 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+:root,
+[data-accent='ocean'] {
+  --brand-primary: #0369a1;
+  --brand-primary-hover: #075985;
+  --brand-soft: #e0f2fe;
+  --brand-soft-text: #0c4a6e;
+  --brand-hero-a: #0f172a;
+  --brand-hero-b: #0c4a6e;
+  --brand-hero-c: #075985;
+}
+
+[data-accent='emerald'] {
+  --brand-primary: #047857;
+  --brand-primary-hover: #065f46;
+  --brand-soft: #d1fae5;
+  --brand-soft-text: #064e3b;
+  --brand-hero-a: #0f172a;
+  --brand-hero-b: #064e3b;
+  --brand-hero-c: #065f46;
+}
+
+[data-accent='indigo'] {
+  --brand-primary: #4338ca;
+  --brand-primary-hover: #3730a3;
+  --brand-soft: #e0e7ff;
+  --brand-soft-text: #312e81;
+  --brand-hero-a: #0f172a;
+  --brand-hero-b: #1e1b4b;
+  --brand-hero-c: #312e81;
+}
+
+[data-accent='saffron'] {
+  --brand-primary: #b45309;
+  --brand-primary-hover: #92400e;
+  --brand-soft: #fef3c7;
+  --brand-soft-text: #78350f;
+  --brand-hero-a: #1c1917;
+  --brand-hero-b: #451a03;
+  --brand-hero-c: #78350f;
+}
+
+.brand-hero {
+  background: linear-gradient(135deg, var(--brand-hero-a) 0%, var(--brand-hero-b) 55%, var(--brand-hero-c) 100%);
+}
+
+.brand-btn {
+  background-color: var(--brand-primary);
+  color: #ffffff;
+}
+.brand-btn:hover {
+  background-color: var(--brand-primary-hover);
+}
+
+.brand-soft-surface {
+  background-color: var(--brand-soft);
+  color: var(--brand-soft-text);
+}
+
+.dark .brand-soft-surface {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+}
+
 @layer base {
   body {
     font-family: 'Noto Sans Devanagari', 'Mukta', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     color: #1e293b;
     background-color: #f1f5f9;
+    overflow-x: hidden;
   }
 
   .dark body {

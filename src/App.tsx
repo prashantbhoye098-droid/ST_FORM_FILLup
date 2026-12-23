@@ -7,6 +7,7 @@ import {
   DEFAULT_VILLAGE_PROFILES
 } from './constants/initialData';
 import { Header } from './components/Header';
+import { HomePage } from './components/HomePage';
 
 import { CenterTab } from './components/LeftFormTabs/CenterTab';
 import { ApplicantTab } from './components/LeftFormTabs/ApplicantTab';
@@ -42,8 +43,11 @@ import { AdSenseBanner } from './components/AdSenseBanner';
 import { Footer } from './components/Footer';
 import { SubscribedCenter } from './types/admin';
 import {
+  AccentTheme,
   ThemeMode,
+  readStoredAccentTheme,
   readStoredThemeMode,
+  applyAccentTheme,
   applyThemeMode,
   nextThemeMode
 } from './utils/theme';
@@ -263,6 +267,11 @@ export default function App() {
     amount: number;
   } | null>(null);
   const [activeToolToOpen, setActiveToolToOpen] = useState<DigitalToolType>('pvc-crop');
+  const [toolsOpenDirectly, setToolsOpenDirectly] = useState<boolean>(false);
+  const [toolsInitialSearch, setToolsInitialSearch] = useState<string>('');
+  const [toolsInitialSection, setToolsInitialSection] = useState<'all' | 'seva' | 'photo' | 'creative' | 'pdf' | 'image' | 'utility'>('all');
+  const [activeView, setActiveView] = useState<'home' | 'workspace'>('home');
+  const [mobileWorkspacePane, setMobileWorkspacePane] = useState<'edit' | 'preview'>('edit');
   const [unlockedTools, setUnlockedTools] = useState<Record<string, boolean>>(() => {
     try {
       const saved = sessionStorage.getItem('unlocked_digital_tools_v1');
@@ -275,6 +284,7 @@ export default function App() {
   const [adminIdActive, setAdminIdActive] = useState<string>('admin');
   const [serverStorageMode, setServerStorageMode] = useState<'file' | 'ephemeral' | null>(null);
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => readStoredThemeMode());
+  const [accentTheme, setAccentTheme] = useState<AccentTheme>(() => readStoredAccentTheme());
 
   useEffect(() => {
     applyThemeMode(themeMode);
@@ -289,8 +299,41 @@ export default function App() {
     return () => mq.removeListener(onChange);
   }, [themeMode]);
 
+  useEffect(() => {
+    applyAccentTheme(accentTheme);
+  }, [accentTheme]);
+
   const handleCycleTheme = () => {
     setThemeMode((prev) => nextThemeMode(prev));
+  };
+
+  const handleGoHome = () => {
+    setActiveView('home');
+    setToolsOpenDirectly(false);
+    setToolsInitialSearch('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenToolsHub = (
+    section: 'all' | 'seva' | 'photo' | 'creative' | 'pdf' | 'image' | 'utility' = 'all',
+    search: string = ''
+  ) => {
+    setToolsInitialSection(section);
+    setToolsInitialSearch(search);
+    setToolsOpenDirectly(false);
+    updateFormData({ activeFormCategory: 'DIGITAL_TOOLS' });
+    setActiveView('workspace');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenSpecificTool = (toolId: DigitalToolType) => {
+    setActiveToolToOpen(toolId);
+    setToolsInitialSection('all');
+    setToolsInitialSearch('');
+    setToolsOpenDirectly(true);
+    updateFormData({ activeFormCategory: 'DIGITAL_TOOLS' });
+    setActiveView('workspace');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const subscribedCentersRef = useRef<SubscribedCenter[]>(subscribedCenters);
 
@@ -469,10 +512,13 @@ export default function App() {
               return next;
             });
             setActiveToolToOpen(paidToolId as DigitalToolType);
+            setToolsOpenDirectly(true);
             setFormData((prev) => ({ ...prev, activeFormCategory: 'DIGITAL_TOOLS' }));
+            setActiveView('workspace');
             setPaymentConfirmedNotice(true);
           } else {
             setHasPaidCurrentDoc(true);
+            setActiveView('workspace');
             setPaymentConfirmedNotice(true);
           }
           if (urlRef) {
@@ -488,8 +534,10 @@ export default function App() {
           }
           if (pendingToolId) {
             setActiveToolToOpen(pendingToolId as DigitalToolType);
+            setToolsOpenDirectly(true);
             setFormData((prev) => ({ ...prev, activeFormCategory: 'DIGITAL_TOOLS' }));
           }
+          setActiveView('workspace');
           setPendingMixpayRef(refToCheck);
           setIsPaymentModalOpen(true);
           const cleanUrl = `${window.location.pathname}${window.location.hash}`;
@@ -665,7 +713,11 @@ export default function App() {
     updateFormData({ activeFormCategory: category });
     setActivePagePreview(0);
     setHasPaidCurrentDoc(false); // New form requires payment before watermark is removed!
-    if (category === 'INCOME_DECLARATION') {
+    setActiveView('workspace');
+    setMobileWorkspacePane('edit');
+    if (category === 'DIGITAL_TOOLS') {
+      setToolsOpenDirectly(false);
+    } else if (category === 'INCOME_DECLARATION') {
       setActiveTab('income');
     } else if (category === 'SELF_DECLARATIONS_16') {
       setActiveTab('self_decl');
@@ -674,6 +726,7 @@ export default function App() {
     } else {
       setActiveTab('applicant');
     }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleApplyVillageProfile = (p: VillageProfile) => {
@@ -813,8 +866,21 @@ export default function App() {
         }}
       >
         
-        {/* Top Header with Admin Panel & All Tools */}
+        {/* Top Header with Home, Navigation, Theme & Admin Panel */}
         <Header
+          isHomeView={activeView === 'home'}
+          onGoHome={handleGoHome}
+          onOpenToolsHub={() => handleOpenToolsHub('all')}
+          onOpenForms={() => {
+            if (activeView === 'home') {
+              const el = document.getElementById('home-forms-section');
+              if (el) {
+                el.scrollIntoView({ behavior: 'smooth' });
+                return;
+              }
+            }
+            handleCategoryChange('ST_CASTE');
+          }}
           onPrintAll={() => handlePrintRequest(true)}
           onLoadDemo={handleLoadDemo}
           onReset={handleReset}
@@ -832,6 +898,8 @@ export default function App() {
           adminSettings={adminSettings}
           themeMode={themeMode}
           onCycleTheme={handleCycleTheme}
+          accentTheme={accentTheme}
+          onSelectAccentTheme={setAccentTheme}
         />
 
         {/* Dynamic Top Announcement Banner (Controlled via Admin Panel) */}
@@ -879,15 +947,31 @@ export default function App() {
           <AdSenseBanner adminSettings={adminSettings} position="top" />
         </div>
 
-        {/* Two-Column Form Builder & Live Preview OR Digital Tools Hub */}
-        {formData.activeFormCategory === 'DIGITAL_TOOLS' ? (
+        {/* Home Landing Page OR Digital Tools Hub OR Form Builder & Live Preview */}
+        {activeView === 'home' ? (
+          <main className="flex-1 w-full flex flex-col">
+            <HomePage
+              adminSettings={adminSettings}
+              accentTheme={accentTheme}
+              onSelectAccentTheme={setAccentTheme}
+              onOpenToolsHub={(section, search) => handleOpenToolsHub(section || 'all', search || '')}
+              onOpenSpecificTool={handleOpenSpecificTool}
+              onOpenForm={handleCategoryChange}
+              onOpenGuides={() => setIsSchemeGuidesModalOpen(true)}
+            />
+          </main>
+        ) : formData.activeFormCategory === 'DIGITAL_TOOLS' ? (
           <main className="flex-1 w-full overflow-y-auto bg-slate-100 dark:bg-slate-950 transition-colors">
             <DigitalToolsHub
               initialTool={activeToolToOpen}
+              openDirectly={toolsOpenDirectly}
+              initialSearch={toolsInitialSearch}
+              initialSection={toolsInitialSection}
               adminSettings={adminSettings}
               unlockedTools={unlockedTools}
               onRequestToolPayment={(toolId, toolName, amount) => {
                 setActiveToolToOpen(toolId);
+                setToolsOpenDirectly(true);
                 setPendingToolPayment({ toolId, toolName, amount });
                 try {
                   sessionStorage.setItem('last_mixpay_tool', toolId);
@@ -896,14 +980,45 @@ export default function App() {
                 }
                 setIsPaymentModalOpen(true);
               }}
+              onBackToHome={handleGoHome}
               onBackToForms={() => handleCategoryChange('ST_CASTE')}
             />
           </main>
         ) : (
-        <main className="flex-1 flex flex-col lg:flex-row overflow-hidden max-w-[1750px] w-full mx-auto">
+        <main className="flex-1 flex flex-col lg:flex-row lg:overflow-hidden max-w-[1750px] w-full mx-auto">
+
+          {/* Mobile Edit / Live Preview Switcher */}
+          <div className="lg:hidden sticky top-14 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 py-2 flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setMobileWorkspacePane('edit')}
+              className={`flex-1 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                mobileWorkspacePane === 'edit'
+                  ? 'brand-btn shadow-xs'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+              }`}
+            >
+              माहिती भरा (Edit)
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileWorkspacePane('preview')}
+              className={`flex-1 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                mobileWorkspacePane === 'preview'
+                  ? 'brand-btn shadow-xs'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+              }`}
+            >
+              थेट प्रिव्ह्यू ({totalPages > 1 ? `${totalPages} पाने` : 'A4'})
+            </button>
+          </div>
           
           {/* LEFT COLUMN: Tabbed Editor */}
-          <div className="w-full lg:w-[480px] xl:w-[530px] shrink-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col h-[calc(100vh-65px)] shadow-xs transition-colors">
+          <div
+            className={`${
+              mobileWorkspacePane === 'edit' ? 'flex' : 'hidden lg:flex'
+            } w-full lg:w-[480px] xl:w-[530px] shrink-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex-col lg:h-[calc(100vh-65px)] shadow-xs transition-colors`}
+          >
             
             {/* Tabs Bar */}
             <div className="flex overflow-x-auto border-b border-slate-200 dark:border-slate-800 p-1.5 gap-1 bg-slate-50 dark:bg-slate-950/60 shrink-0">
@@ -994,10 +1109,14 @@ export default function App() {
           </div>
 
           {/* RIGHT COLUMN: Real-Time A4 Live Document Preview Canvas */}
-          <div className="flex-1 bg-slate-200 dark:bg-slate-900/90 flex flex-col h-[calc(100vh-65px)] overflow-hidden relative transition-colors">
+          <div
+            className={`${
+              mobileWorkspacePane === 'preview' ? 'flex' : 'hidden lg:flex'
+            } flex-1 bg-slate-200 dark:bg-slate-900/90 flex-col lg:h-[calc(100vh-65px)] overflow-hidden relative transition-colors`}
+          >
             
             {/* Top Preview Control Bar */}
-            <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-b border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center justify-between shrink-0 shadow-2xs z-10">
+            <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 shadow-2xs z-10">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold text-slate-700 dark:text-slate-300 hidden sm:inline">
                   थेट प्रिव्ह्यू:
@@ -1031,22 +1150,22 @@ export default function App() {
 
               {/* Zoom & Action Buttons */}
               <div className="flex items-center gap-2">
-                <div className="hidden sm:flex items-center gap-1 bg-slate-100 p-0.5 rounded-md">
+                <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md">
                   <button
                     type="button"
-                    onClick={() => setZoomLevel((z) => Math.max(60, z - 10))}
-                    className="p-1 hover:bg-white rounded text-slate-700"
+                    onClick={() => setZoomLevel((z) => Math.max(45, z - 10))}
+                    className="p-1 hover:bg-white dark:hover:bg-slate-700 rounded text-slate-700 dark:text-slate-200 cursor-pointer"
                     title="झूम कमी करा"
                   >
                     <ZoomOut className="w-3.5 h-3.5" />
                   </button>
-                  <span className="text-[11px] font-bold text-slate-700 px-1 font-mono">
+                  <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 px-1 font-mono">
                     {zoomLevel}%
                   </span>
                   <button
                     type="button"
                     onClick={() => setZoomLevel((z) => Math.min(130, z + 10))}
-                    className="p-1 hover:bg-white rounded text-slate-700"
+                    className="p-1 hover:bg-white dark:hover:bg-slate-700 rounded text-slate-700 dark:text-slate-200 cursor-pointer"
                     title="झूम वाढवा"
                   >
                     <ZoomIn className="w-3.5 h-3.5" />
@@ -1054,7 +1173,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setZoomLevel(100)}
-                    className="p-1 hover:bg-white rounded text-slate-700"
+                    className="hidden sm:inline-flex p-1 hover:bg-white dark:hover:bg-slate-700 rounded text-slate-700 dark:text-slate-200 cursor-pointer"
                     title="मूळ आकार (१००%)"
                   >
                     <Maximize2 className="w-3.5 h-3.5" />
@@ -1077,17 +1196,18 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handlePrintRequest(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs rounded-md shadow-sm transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs rounded-md shadow-sm transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <Printer className="w-4 h-4" />
-                  <span>{totalPages > 1 ? `सर्व ${totalPages} पाने PDF प्रिंट` : 'PDF डाउनलोड / प्रिंट'}</span>
+                  <span className="hidden sm:inline">{totalPages > 1 ? `सर्व ${totalPages} पाने PDF प्रिंट` : 'PDF डाउनलोड / प्रिंट'}</span>
+                  <span className="sm:hidden">PDF प्रिंट</span>
                 </button>
               </div>
             </div>
 
             {/* Document Preview Canvas */}
             <div
-              className="preview-scroll-area flex-1 overflow-y-auto p-4 sm:p-8 flex flex-col items-center gap-8 relative select-text"
+              className="preview-scroll-area flex-1 overflow-y-auto overflow-x-auto p-3 sm:p-8 flex flex-col items-center gap-8 relative select-text"
               onContextMenu={(e) => {
                 if (adminSettings.watermark.antiScreenshotEnabled && !isWatermarkRemoved) {
                   e.preventDefault();

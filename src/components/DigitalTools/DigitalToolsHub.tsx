@@ -85,7 +85,11 @@ interface ToolDefinition {
 
 interface DigitalToolsHubProps {
   initialTool?: DigitalToolType;
+  openDirectly?: boolean;
+  initialSearch?: string;
+  initialSection?: ToolCategory;
   onBackToForms?: () => void;
+  onBackToHome?: () => void;
   adminSettings?: AdminSettings;
   unlockedTools?: Record<string, boolean>;
   onRequestToolPayment?: (toolId: DigitalToolType, toolName: string, amount: number) => void;
@@ -193,23 +197,41 @@ const CATEGORY_TABS: Array<{ id: ToolCategory; label: string }> = [
 
 export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
   initialTool = 'doc-scanner',
+  openDirectly = false,
+  initialSearch = '',
+  initialSection = 'all',
   onBackToForms,
+  onBackToHome,
   adminSettings,
   unlockedTools = {},
   onRequestToolPayment
 }) => {
   const [activeTool, setActiveTool] = useState<DigitalToolType>(initialTool);
-  const [categoryFilter, setCategoryFilter] = useState<ToolCategory>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [showWorkspace, setShowWorkspace] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState<ToolCategory>(initialSection);
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
+  const [showWorkspace, setShowWorkspace] = useState(openDirectly);
 
-  // Sync only when returning from AmPay redirect with a specific paid tool
   useEffect(() => {
-    if (initialTool && unlockedTools[initialTool]) {
+    setCategoryFilter(initialSection);
+  }, [initialSection]);
+
+  useEffect(() => {
+    if (initialSearch) {
+      setSearchQuery(initialSearch);
+      setShowWorkspace(false);
+    }
+  }, [initialSearch]);
+
+  // Sync when opening a specific tool from HomePage or returning from AmPay redirect
+  useEffect(() => {
+    if (openDirectly && initialTool) {
+      setActiveTool(initialTool);
+      setShowWorkspace(true);
+    } else if (initialTool && unlockedTools[initialTool]) {
       setActiveTool(initialTool);
       setShowWorkspace(true);
     }
-  }, [initialTool, unlockedTools]);
+  }, [initialTool, openDirectly, unlockedTools]);
 
   const toolPaymentsActive =
     Boolean(adminSettings?.payment?.isPaymentSystemActive) &&
@@ -315,22 +337,31 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onBackToHome && (
+            <button
+              type="button"
+              onClick={onBackToHome}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>होम पेज</span>
+            </button>
+          )}
           {showWorkspace && (
             <button
               type="button"
               onClick={() => setShowWorkspace(false)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>सर्व टूल्स गॅलरी पहा</span>
+              <span>सर्व टूल्स पहा</span>
             </button>
           )}
           {onBackToForms && (
             <button
               type="button"
               onClick={onBackToForms}
-              className="px-4 py-2 bg-slate-900 dark:bg-amber-500 hover:bg-slate-800 dark:hover:bg-amber-400 text-white dark:text-slate-950 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-4 py-2 brand-btn rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               मुख्य डिजिटल फॉर्म्स
             </button>
