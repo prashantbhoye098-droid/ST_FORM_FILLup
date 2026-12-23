@@ -5,6 +5,12 @@ import path from 'node:path';
 import fs from 'node:fs';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
+import adminAuthStatusHandler from './api/admin/auth/status';
+import adminAuthSetupHandler from './api/admin/auth/setup';
+import adminAuthLoginHandler from './api/admin/auth/login';
+import adminAuthChangePasswordHandler from './api/admin/auth/change-password';
+import settingsHandler from './api/settings';
+import centersHandler from './api/centers';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -341,7 +347,27 @@ async function startServer() {
     }
   );
 
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '3mb' }));
+
+  // Server-side Admin Auth, Settings & Subscribed Centers (Zero Firebase Console required)
+  app.get('/api/admin/auth/status', (req: Request, res: Response) => {
+    adminAuthStatusHandler(req, res);
+  });
+  app.post('/api/admin/auth/setup', (req: Request, res: Response) => {
+    void adminAuthSetupHandler(req, res);
+  });
+  app.post('/api/admin/auth/login', (req: Request, res: Response) => {
+    void adminAuthLoginHandler(req, res);
+  });
+  app.post('/api/admin/auth/change-password', (req: Request, res: Response) => {
+    void adminAuthChangePasswordHandler(req, res);
+  });
+  app.all('/api/settings', (req: Request, res: Response) => {
+    void settingsHandler(req, res);
+  });
+  app.all('/api/centers', (req: Request, res: Response) => {
+    void centersHandler(req, res);
+  });
 
   // Public non-secret configuration status check
   app.get('/api/payment/config', (_req: Request, res: Response) => {

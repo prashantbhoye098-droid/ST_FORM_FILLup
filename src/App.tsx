@@ -41,15 +41,6 @@ import { SchemeGuidesModal } from './components/LegalModals/SchemeGuidesModal';
 import { AdSenseBanner } from './components/AdSenseBanner';
 import { Footer } from './components/Footer';
 import { SubscribedCenter } from './types/admin';
-import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
-import { auth, isCloudAdminUser } from './lib/firebase';
-import {
-  subscribeToPortalConfig,
-  mergeCloudConfigIntoAdminSettings,
-  savePortalConfigToCloud,
-  loadSubscribedCentersFromCloud,
-  syncSubscribedCentersToCloud
-} from './lib/portalConfigSync';
 
 import {
   Building2,
@@ -249,83 +240,128 @@ export default function App() {
   const [isSchemeGuidesModalOpen, setIsSchemeGuidesModalOpen] = useState(false);
   const [pendingMixpayRef, setPendingMixpayRef] = useState<string | null>(null);
   const [paymentConfirmedNotice, setPaymentConfirmedNotice] = useState(false);
-  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [hasCloudConfig, setHasCloudConfig] = useState(false);
-  const isCloudAdmin = isCloudAdminUser(firebaseUser);
+  const [adminToken, setAdminToken] = useState<string | null>(null);
+  const [adminIdActive, setAdminIdActive] = useState<string>('admin');
+  const [serverStorageMode, setServerStorageMode] = useState<'file' | 'ephemeral' | null>(null);
   const subscribedCentersRef = useRef<SubscribedCenter[]>(subscribedCenters);
 
   useEffect(() => {
     subscribedCentersRef.current = subscribedCenters;
   }, [subscribedCenters]);
 
-  // Listen to Firebase Auth state for verified cloud admin writes
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (user) => {
-      setFirebaseUser(user);
-      setAuthReady(true);
-    });
-    return unsub;
-  }, []);
+  const mergeIncomingSettings = (current: AdminSettings, incoming: Record<string, any>): AdminSettings => {
+    const p = incoming.payment && typeof incoming.payment === 'object' ? incoming.payment : {};
+    const f = p.docFees && typeof p.docFees === 'object' ? p.docFees : {};
+    const m = p.mixpay && typeof p.mixpay === 'object' ? p.mixpay : {};
+    return {
+      ...DEFAULT_ADMIN_SETTINGS,
+      adminId: current.adminId || DEFAULT_ADMIN_SETTINGS.adminId,
+      adminPassword: '',
+      watermark: { ...DEFAULT_ADMIN_SETTINGS.watermark, ...(incoming.watermark || {}) },
+      payment: {
+        ...DEFAULT_ADMIN_SETTINGS.payment,
+        ...p,
+        docFees: { ...DEFAULT_ADMIN_SETTINGS.payment.docFees, ...f },
+        mixpay: { enabled: Boolean(m.enabled ?? DEFAULT_ADMIN_SETTINGS.payment.mixpay?.enabled ?? false) }
+      },
+      antiCopy: { ...DEFAULT_ADMIN_SETTINGS.antiCopy, ...(incoming.antiCopy || {}) },
+      branding: { ...DEFAULT_ADMIN_SETTINGS.branding, ...(incoming.branding || {}) },
+      headerButtons: { ...DEFAULT_ADMIN_SETTINGS.headerButtons, ...(incoming.headerButtons || {}) },
+      announcement: { ...DEFAULT_ADMIN_SETTINGS.announcement, ...(incoming.announcement || {}) },
+      tabs: { ...DEFAULT_ADMIN_SETTINGS.tabs, ...(incoming.tabs || {}) },
+      adsense: { ...DEFAULT_ADMIN_SETTINGS.adsense, ...(incoming.adsense || {}) },
+      textOverrides: { ...DEFAULT_ADMIN_SETTINGS.textOverrides, ...(incoming.textOverrides || {}) }
+    };
+  };
 
-  // Subscribe to shared public portal configuration across all browsers & computers
+  // Load shared public portal settings from server on every browser/computer
   useEffect(() => {
-    const unsub = subscribeToPortalConfig((cloudData, exists) => {
-      if (exists && cloudData) {
-        setHasCloudConfig(true);
-        setAdminSettings((prev) => mergeCloudConfigIntoAdminSettings(prev, cloudData));
-      } else {
-        setHasCloudConfig(false);
-      }
-    });
-    return unsub;
-  }, []);
-
-  // Load admin-only subscribed centers from Firestore once verified admin signs in
-  useEffect(() => {
-    if (!authReady || !isCloudAdmin) return;
     let cancelled = false;
-    loadSubscribedCentersFromCloud()
-      .then((cloudCenters) => {
-        if (cancelled) return;
-        if (cloudCenters.length > 0) {
-          setSubscribedCenters(cloudCenters);
+    fetch('/api/settings')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        if (data.storageMode === 'file' || data.storageMode === 'ephemeral') {
+          setServerStorageMode(data.storageMode);
+        }
+        if (data.settings && typeof data.settings === 'object') {
+          setAdminSettings((prev) => mergeIncomingSettings(prev, data.settings));
         }
       })
       .catch(() => {
-        // Error already logged in structured handler
+        // Keep local cache fallback quietly if offline
       });
     return () => {
       cancelled = true;
     };
-  }, [authReady, isCloudAdmin]);
+  }, []);
 
-  const handleSaveAdminSettings = async (newSettings: AdminSettings): Promise<'cloud' | 'local'> => {
+  // Load private subscribed centers once admin logs in via server Bearer token
+  useEffect(() => {
+    if (!adminToken) return;
+    let cancelled = false;
+    fetch('/api/centers', {
+      headers: { Authorization: `Bearer ${adminToken}` }
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data || !Array.isArray(data.centers)) return;
+        if (data.centers.length > 0) {
+          setSubscribedCenters(data.centers);
+        }
+      })
+      .catch(() => {
+        // Ignore transient network errors
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [adminToken]);
+
+  const handleSaveAdminSettings = async (newSettings: AdminSettings): Promise<'server' | 'local'> => {
     setAdminSettings(newSettings);
-    if (isCloudAdminUser(auth.currentUser)) {
-      await savePortalConfigToCloud(newSettings);
-      setHasCloudConfig(true);
-      return 'cloud';
+    if (!adminToken) {
+      return 'local';
     }
-    return 'local';
+    const { adminId: _id, adminPassword: _pw, ...publicSettings } = newSettings;
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`
+      },
+      body: JSON.stringify({ settings: publicSettings })
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData?.error || 'सेटिंग्ज सेव्ह करताना त्रुटी आली.');
+    }
+    const data = await res.json().catch(() => null);
+    if (data?.storageMode === 'file' || data?.storageMode === 'ephemeral') {
+      setServerStorageMode(data.storageMode);
+    }
+    if (data?.settings) {
+      setAdminSettings((prev) => mergeIncomingSettings(prev, data.settings));
+    }
+    return 'server';
   };
 
-  const handleResetAdminSettings = async (): Promise<'cloud' | 'local'> => {
-    setAdminSettings(DEFAULT_ADMIN_SETTINGS);
-    if (isCloudAdminUser(auth.currentUser)) {
-      await savePortalConfigToCloud(DEFAULT_ADMIN_SETTINGS);
-      setHasCloudConfig(true);
-      return 'cloud';
-    }
-    return 'local';
+  const handleResetAdminSettings = async (): Promise<'server' | 'local'> => {
+    return handleSaveAdminSettings(DEFAULT_ADMIN_SETTINGS);
   };
 
   const handleUpdateSubscribedCenters = (centers: SubscribedCenter[]) => {
-    const prev = subscribedCentersRef.current;
     setSubscribedCenters(centers);
-    if (isCloudAdminUser(auth.currentUser)) {
-      void syncSubscribedCentersToCloud(prev, centers).catch(() => {
-        // Error already logged in structured handler
+    if (adminToken) {
+      void fetch('/api/centers', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`
+        },
+        body: JSON.stringify({ centers })
+      }).catch(() => {
+        // Ignore transient errors
       });
     }
   };
@@ -1160,9 +1196,14 @@ export default function App() {
         onResetDefault={handleResetAdminSettings}
         subscribedCenters={subscribedCenters}
         onUpdateSubscribedCenters={handleUpdateSubscribedCenters}
-        isCloudAdmin={isCloudAdmin}
-        cloudAdminEmail={firebaseUser?.email || null}
-        hasCloudConfig={hasCloudConfig}
+        adminToken={adminToken}
+        activeAdminId={adminIdActive}
+        storageMode={serverStorageMode}
+        onAdminAuthenticated={(token, adminId) => {
+          setAdminToken(token);
+          setAdminIdActive(adminId);
+        }}
+        onAdminLogout={() => setAdminToken(null)}
       />
 
       {/* Google User Profile & Login Modal */}

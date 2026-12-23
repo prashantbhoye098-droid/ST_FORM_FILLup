@@ -165,7 +165,7 @@ export interface AdminSettings {
 
 export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   adminId: 'admin',
-  adminPassword: 'mauli@2024',
+  adminPassword: '',
 
   watermark: {
     enabled: true,

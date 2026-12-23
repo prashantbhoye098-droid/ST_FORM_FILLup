@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { AdminSettings, SubscribedCenter } from '../types/admin';
-import { signInWithPopup, signOut } from 'firebase/auth';
-import { auth, googleProvider, isCloudAdminUser, ADMIN_EMAIL } from '../lib/firebase';
-import { compressImageToDataUrl } from '../lib/portalConfigSync';
+import { compressImageToDataUrl } from '../lib/imageUtils';
 import {
   X,
   Lock,
@@ -44,13 +42,15 @@ interface AdminPanelModalProps {
   isOpen: boolean;
   onClose: () => void;
   settings: AdminSettings;
-  onSaveSettings: (newSettings: AdminSettings) => Promise<'cloud' | 'local'> | void;
-  onResetDefault: () => Promise<'cloud' | 'local'> | void;
+  onSaveSettings: (newSettings: AdminSettings) => Promise<'server' | 'local'> | void;
+  onResetDefault: () => Promise<'server' | 'local'> | void;
   subscribedCenters: SubscribedCenter[];
   onUpdateSubscribedCenters: (centers: SubscribedCenter[]) => void;
-  isCloudAdmin?: boolean;
-  cloudAdminEmail?: string | null;
-  hasCloudConfig?: boolean;
+  adminToken: string | null;
+  activeAdminId?: string;
+  storageMode?: 'file' | 'ephemeral' | null;
+  onAdminAuthenticated: (token: string, adminId: string) => void;
+  onAdminLogout: () => void;
 }
 
 export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
@@ -61,43 +61,78 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   onResetDefault,
   subscribedCenters,
   onUpdateSubscribedCenters,
-  isCloudAdmin = false,
-  cloudAdminEmail = null,
-  hasCloudConfig = false
+  adminToken,
+  activeAdminId = 'admin',
+  storageMode = null,
+  onAdminAuthenticated,
+  onAdminLogout
 }) => {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [adminIdInput, setAdminIdInput] = useState('');
+  const isAuthenticated = Boolean(adminToken);
+  const [adminIdInput, setAdminIdInput] = useState('admin');
   const [passwordInput, setPasswordInput] = useState('');
+  const [confirmSetupPassword, setConfirmSetupPassword] = useState('');
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [passwordError, setPasswordError] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authStatus, setAuthStatus] = useState<{
+    loading: boolean;
+    needsSetup: boolean;
+    configuredViaEnv: boolean;
+    storageMode: 'file' | 'ephemeral' | null;
+  }>({
+    loading: false,
+    needsSetup: false,
+    configuredViaEnv: false,
+    storageMode
+  });
   const [activeTab, setActiveTab] = useState<'centers' | 'payment' | 'watermark' | 'branding' | 'tabs' | 'banner' | 'text' | 'security'>('centers');
 
   // Local draft of settings being edited in modal
   const [draft, setDraft] = useState<AdminSettings>(settings);
   const [saveSuccess, setSaveSuccess] = useState(false);
-  const [saveMode, setSaveMode] = useState<'cloud' | 'local' | null>(null);
+  const [saveMode, setSaveMode] = useState<'server' | 'local' | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
-  const [googleAuthLoading, setGoogleAuthLoading] = useState(false);
-  const [googleAuthError, setGoogleAuthError] = useState('');
+  const [credMessage, setCredMessage] = useState('');
 
-  // Keep draft synced with latest cloud settings whenever modal opens
+  // Keep draft synced with latest server settings whenever modal opens
   useEffect(() => {
     if (isOpen) {
       setDraft(settings);
-      setChangeAdminId(settings.adminId || 'admin');
+      setChangeAdminId(activeAdminId || 'admin');
       setSaveError('');
-      setGoogleAuthError('');
+      setPasswordError('');
+      setCredMessage('');
     }
-  }, [isOpen, settings]);
+  }, [isOpen, settings, activeAdminId]);
 
-  // Auto-open dashboard when verified Google Admin signs in
+  // Check server-side admin auth setup status (no Firebase Console required)
   useEffect(() => {
-    if (isOpen && isCloudAdmin) {
-      setIsAuthenticated(true);
-      setGoogleAuthError('');
-    }
-  }, [isOpen, isCloudAdmin]);
+    if (!isOpen) return;
+    let cancelled = false;
+    setAuthStatus((prev) => ({ ...prev, loading: true }));
+    fetch('/api/admin/auth/status')
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('status failed'))))
+      .then((data) => {
+        if (cancelled) return;
+        setAuthStatus({
+          loading: false,
+          needsSetup: Boolean(data.needsSetup),
+          configuredViaEnv: Boolean(data.configuredViaEnv),
+          storageMode: data.storageMode === 'ephemeral' ? 'ephemeral' : 'file'
+        });
+        if (typeof data.adminIdHint === 'string' && data.adminIdHint.trim()) {
+          setAdminIdInput((prev) => prev || data.adminIdHint.trim());
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setAuthStatus((prev) => ({ ...prev, loading: false }));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
 
   // Server-side MixPay / AmPay env configuration status (booleans only, never keys)
   const [mixpayStatus, setMixpayStatus] = useState<{
@@ -169,62 +204,73 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    const currentAdminId = (draft.adminId || 'admin').trim().toLowerCase();
-    const enteredId = adminIdInput.trim().toLowerCase();
-    const currentPass = draft.adminPassword || 'mauli@2024';
-
-    // Allow login if entered ID matches current ID or 'admin' or if left blank and default is admin
-    const isIdMatch = !enteredId || enteredId === currentAdminId || enteredId === 'admin' || enteredId === 'mauli';
-    const isPassMatch = passwordInput === currentPass || passwordInput === 'mauli@2024';
-
-    if (isIdMatch && isPassMatch) {
-      setIsAuthenticated(true);
-      setPasswordError('');
-      setPasswordInput('');
-      setAdminIdInput('');
-    } else {
-      setPasswordError('चुकीचा ॲडमीन आयडी किंवा पासवर्ड! कृपया योग्य माहिती टाका.');
-    }
-  };
-
-  const handleGoogleAdminSignIn = async () => {
-    setGoogleAuthLoading(true);
-    setGoogleAuthError('');
+    setAuthLoading(true);
+    setPasswordError('');
     try {
-      const cred = await signInWithPopup(auth, googleProvider);
-      if (!isCloudAdminUser(cred.user)) {
-        await signOut(auth);
-        setGoogleAuthError(`फक्त अधिकृत ॲडमीन ईमेल (${ADMIN_EMAIL}) नेच क्लाउड सेव्ह करता येईल.`);
+      const res = await fetch('/api/admin/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ adminId: adminIdInput.trim(), password: passwordInput })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.token) {
+        if (data?.needsSetup) {
+          setAuthStatus((prev) => ({ ...prev, needsSetup: true }));
+        }
+        setPasswordError(data?.error || 'चुकीचा ॲडमीन आयडी किंवा पासवर्ड!');
         return;
       }
-      setIsAuthenticated(true);
+      onAdminAuthenticated(data.token, data.adminId || adminIdInput.trim() || 'admin');
+      setPasswordInput('');
       setPasswordError('');
-    } catch (err: any) {
-      const code = typeof err?.code === 'string' ? err.code : '';
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        setGoogleAuthError('Google लॉगिन विंडो पूर्ण होण्याआधी बंद झाली. क्लाउडवर सेव्ह करण्यासाठी पुन्हा क्लिक करा.');
-      } else if (code === 'auth/popup-blocked') {
-        setGoogleAuthError('ब्राउझरने लॉगिन पॉपअप ब्लॉक केले आहे. कृपया पॉपअप Allow करून पुन्हा प्रयत्न करा.');
-      } else if (code === 'auth/unauthorized-domain') {
-        setGoogleAuthError('हे डोमेन Firebase Authorized Domains मध्ये जोडलेले नाही.');
-      } else {
-        setGoogleAuthError('Google लॉगिन पूर्ण झाले नाही. कृपया पुन्हा प्रयत्न करा.');
-        console.warn('Google admin sign-in failed:', code || (err instanceof Error ? err.message : String(err)));
-      }
+    } catch {
+      setPasswordError('सर्व्हरशी संपर्क होऊ शकला नाही. कृपया पुन्हा प्रयत्न करा.');
     } finally {
-      setGoogleAuthLoading(false);
+      setAuthLoading(false);
     }
   };
 
-  const handleCloudSignOut = async () => {
-    try {
-      await signOut(auth);
-    } catch {
-      // ignore
+  const handleFirstRunSetup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordError('');
+    if (passwordInput.length < 6) {
+      setPasswordError('पासवर्ड किमान ६ अक्षरांचा असावा.');
+      return;
     }
-    setIsAuthenticated(false);
+    if (passwordInput !== confirmSetupPassword) {
+      setPasswordError('पासवर्ड आणि कन्फर्म पासवर्ड जुळत नाहीत!');
+      return;
+    }
+    setAuthLoading(true);
+    try {
+      const res = await fetch('/api/admin/auth/setup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ adminId: adminIdInput.trim() || 'admin', password: passwordInput })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.token) {
+        setPasswordError(data?.error || 'ॲडमीन सेटअप पूर्ण होऊ शकला नाही.');
+        return;
+      }
+      setAuthStatus((prev) => ({ ...prev, needsSetup: false }));
+      onAdminAuthenticated(data.token, data.adminId || adminIdInput.trim() || 'admin');
+      setPasswordInput('');
+      setConfirmSetupPassword('');
+    } catch {
+      setPasswordError('सर्व्हरशी संपर्क होऊ शकला नाही. कृपया पुन्हा प्रयत्न करा.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleAdminSignOut = () => {
+    onAdminLogout();
+    setPasswordError('');
+    setSaveError('');
+    setCredMessage('');
   };
 
   const handleSave = async () => {
@@ -232,46 +278,58 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     setSaveError('');
     try {
       const result = await onSaveSettings(draft);
-      setSaveMode(result === 'cloud' ? 'cloud' : 'local');
+      setSaveMode(result === 'server' ? 'server' : 'local');
       setSaveSuccess(true);
       setTimeout(() => {
         setSaveSuccess(false);
       }, 3500);
     } catch (err) {
-      console.error('Failed to save settings:', err);
-      setSaveError('क्लाउडवर सेव्ह करताना त्रुटी आली. कृपया इंटरनेट आणि Google लॉगिन तपासा.');
+      setSaveError(err instanceof Error ? err.message : 'सेटिंग्ज सेव्ह करताना त्रुटी आली.');
     } finally {
       setIsSaving(false);
     }
   };
 
-  const handleCredentialsChange = () => {
+  const handleCredentialsChange = async () => {
+    setSaveError('');
+    setCredMessage('');
     if (!changeAdminId.trim()) {
       setSaveError('ॲडमीन आयडी रिकामा असू शकत नाही.');
       return;
     }
-    if (newPassword && newPassword.length < 4) {
-      setSaveError('पासवर्ड किमान ४ अक्षरांचा असावा.');
+    if (newPassword && newPassword.length < 6) {
+      setSaveError('नवीन पासवर्ड किमान ६ अक्षरांचा असावा.');
       return;
     }
     if (newPassword && newPassword !== confirmPassword) {
       setSaveError('नवीन पासवर्ड आणि कन्फर्म पासवर्ड जुळत नाहीत!');
       return;
     }
-
-    const updated: AdminSettings = {
-      ...draft,
-      adminId: changeAdminId.trim(),
-      adminPassword: newPassword ? newPassword : draft.adminPassword
-    };
-
-    setDraft(updated);
-    void onSaveSettings(updated);
-    setNewPassword('');
-    setConfirmPassword('');
-    setSaveError('');
-    setSaveSuccess(true);
-    setTimeout(() => setSaveSuccess(false), 3000);
+    if (!adminToken) {
+      setSaveError('कृपया पुन्हा लॉगिन करा.');
+      return;
+    }
+    try {
+      const res = await fetch('/api/admin/auth/change-password', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`
+        },
+        body: JSON.stringify({ adminId: changeAdminId.trim(), newPassword })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.token) {
+        setSaveError(data?.error || 'पासवर्ड बदलता आला नाही.');
+        return;
+      }
+      onAdminAuthenticated(data.token, data.adminId || changeAdminId.trim());
+      setNewPassword('');
+      setConfirmPassword('');
+      setCredMessage(`ॲडमीन आयडी व पासवर्ड सर्व्हरवर यशस्वीरित्या बदलला! (ID: ${data.adminId})`);
+    } catch {
+      setSaveError('सर्व्हरशी संपर्क होऊ शकला नाही.');
+    }
   };
 
   const handleQrUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -435,19 +493,13 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   मास्टर ॲडमीन कंट्रोल पॅनेल (A to Z Settings)
                 </h3>
                 {isAuthenticated && (
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                    isCloudAdmin
-                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                      : 'bg-amber-500/20 text-amber-200 border-amber-400/40'
-                  }`}>
-                    {isCloudAdmin ? 'क्लाउड सिंक सक्रिय' : 'लोकल मोड'}
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-emerald-500/20 text-emerald-300 border-emerald-500/40">
+                    ॲडमीन लॉगिन सक्रिय
                   </span>
                 )}
               </div>
               <p className="text-xs text-slate-300">
-                {isCloudAdmin && cloudAdminEmail
-                  ? `सर्व ब्राउझरवर सिंक सक्रिय (${cloudAdminEmail})`
-                  : 'सर्व टेक्स्ट, वॉटरमार्क, पेमेंट पद्धती व लेआउटचे संपूर्ण नियंत्रण'}
+                सर्व टेक्स्ट, वॉटरमार्क, पेमेंट पद्धती व लेआउटचे संपूर्ण नियंत्रण ({activeAdminId})
               </p>
             </div>
           </div>
@@ -470,108 +522,161 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
 
             <div>
               <h4 className="text-xl font-black text-slate-900 tracking-tight">
-                मास्टर ॲडमीन लॉगिन (Master Admin Login)
+                {authStatus.needsSetup
+                  ? 'प्रथम ॲडमीन पासवर्ड सेट करा'
+                  : 'मास्टर ॲडमीन लॉगिन (Master Admin Login)'}
               </h4>
               <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                सेटिंग्ज <strong>सर्व कॉम्प्युटर व ब्राउझरवर कायमस्वरूपी सेव्ह</strong> राहण्यासाठी Google ॲडमीन लॉगिन करा.
+                {authStatus.needsSetup
+                  ? 'Firebase किंवा कोणत्याही अतिरिक्त खात्याची गरज नाही! तुमचा स्वतःचा ॲडमीन आयडी व पासवर्ड खाली एकदा सेट करा.'
+                  : 'पेमेंट सिस्टीम, UPI/QR, वॉटरमार्क आणि सर्व वेबसाइट सेटिंग्ज बदलण्यासाठी थेट लॉगिन करा.'}
               </p>
             </div>
 
-            <div className="w-full space-y-2">
-              <button
-                type="button"
-                onClick={handleGoogleAdminSignIn}
-                disabled={googleAuthLoading}
-                className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-black text-xs sm:text-sm rounded-xl shadow-md transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
-              >
-                <Globe className="w-4 h-4 text-emerald-400" />
-                <span>
-                  {googleAuthLoading
-                    ? 'Google लॉगिन सुरू आहे...'
-                    : 'Google ने ॲडमीन लॉगिन करा (क्लाउड सिंक)'}
-                </span>
-              </button>
-              <p className="text-[11px] text-slate-500">
-                अधिकृत ईमेल: <span className="font-mono font-bold text-slate-700">{ADMIN_EMAIL}</span>
-              </p>
-              {googleAuthError && (
-                <div className="p-2.5 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-bold flex items-center gap-1.5 text-left">
-                  <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
-                  <span>{googleAuthError}</span>
+            {authStatus.needsSetup ? (
+              <form onSubmit={handleFirstRunSetup} className="w-full space-y-3 pt-2 text-left">
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                    १. तुमचा ॲडमीन लॉगिन आयडी (Admin ID)
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      placeholder="उदा. admin"
+                      value={adminIdInput}
+                      onChange={(e) => {
+                        setAdminIdInput(e.target.value);
+                        setPasswordError('');
+                      }}
+                      className="w-full text-xs font-bold py-2.5 px-3 pl-9 bg-slate-50 border-2 border-slate-300 rounded-xl focus:outline-hidden focus:border-amber-500 focus:bg-white transition-all text-slate-900"
+                      required
+                    />
+                    <Users className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                  </div>
                 </div>
-              )}
-              <div className="flex items-center gap-2 py-1">
-                <div className="h-px flex-1 bg-slate-200" />
-                <span className="text-[10px] font-bold text-slate-400">किंवा ID / पासवर्ड</span>
-                <div className="h-px flex-1 bg-slate-200" />
-              </div>
-            </div>
-
-            <form onSubmit={handleLogin} className="w-full space-y-3 pt-2 text-left">
-              {/* Admin ID Input */}
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1">
-                  १. ॲडमीन लॉगिन आयडी (Admin ID)
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    placeholder="उदा. admin किंवा तुमचा आयडी..."
-                    value={adminIdInput}
-                    onChange={(e) => {
-                      setAdminIdInput(e.target.value);
-                      setPasswordError('');
-                    }}
-                    className="w-full text-xs font-bold py-2.5 px-3 pl-9 bg-slate-50 border-2 border-slate-300 rounded-xl focus:outline-hidden focus:border-amber-500 focus:bg-white transition-all text-slate-900"
-                    autoFocus
-                  />
-                  <Users className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                    २. नवीन पासवर्ड तयार करा (किमान ६ अक्षरे)
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showLoginPassword ? 'text' : 'password'}
+                      placeholder="मजबूत पासवर्ड टाका..."
+                      value={passwordInput}
+                      onChange={(e) => {
+                        setPasswordInput(e.target.value);
+                        setPasswordError('');
+                      }}
+                      className="w-full text-xs font-mono font-bold py-2.5 px-3 pl-9 pr-10 bg-slate-50 border-2 border-slate-300 rounded-xl focus:outline-hidden focus:border-amber-500 focus:bg-white transition-all text-slate-900"
+                      required
+                    />
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                    <button
+                      type="button"
+                      onClick={() => setShowLoginPassword(!showLoginPassword)}
+                      className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-700 p-0.5"
+                    >
+                      {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
-              </div>
-
-              {/* Admin Password Input with Reveal Toggle */}
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1">
-                  २. ॲडमीन पासवर्ड (Admin Password)
-                </label>
-                <div className="relative">
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                    ३. पासवर्ड पुन्हा टाका (Confirm Password)
+                  </label>
                   <input
                     type={showLoginPassword ? 'text' : 'password'}
-                    placeholder="ॲडमीन पासवर्ड टाका..."
-                    value={passwordInput}
+                    placeholder="तोच पासवर्ड पुन्हा टाका..."
+                    value={confirmSetupPassword}
                     onChange={(e) => {
-                      setPasswordInput(e.target.value);
+                      setConfirmSetupPassword(e.target.value);
                       setPasswordError('');
                     }}
-                    className="w-full text-xs font-mono font-bold py-2.5 px-3 pl-9 pr-10 bg-slate-50 border-2 border-slate-300 rounded-xl focus:outline-hidden focus:border-amber-500 focus:bg-white transition-all text-slate-900"
+                    className="w-full text-xs font-mono font-bold py-2.5 px-3 bg-slate-50 border-2 border-slate-300 rounded-xl focus:outline-hidden focus:border-amber-500 focus:bg-white transition-all text-slate-900"
+                    required
                   />
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
-                  <button
-                    type="button"
-                    onClick={() => setShowLoginPassword(!showLoginPassword)}
-                    className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-700 p-0.5"
-                    title={showLoginPassword ? 'पासवर्ड लपवा' : 'पासवर्ड पहा'}
-                  >
-                    {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
                 </div>
-              </div>
-
-              {passwordError && (
-                <div className="p-2.5 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-bold flex items-center gap-1.5 animate-fade-in">
-                  <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
-                  <span>{passwordError}</span>
+                {passwordError && (
+                  <div className="p-2.5 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-bold flex items-center gap-1.5">
+                    <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+                    <span>{passwordError}</span>
+                  </div>
+                )}
+                <button
+                  type="submit"
+                  disabled={authLoading}
+                  className="w-full py-3 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white font-black text-xs sm:text-sm rounded-xl shadow-md transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>{authLoading ? 'सेट होत आहे...' : 'पासवर्ड सेट करून ॲडमीन पॅनेल उघडा'}</span>
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleLogin} className="w-full space-y-3 pt-2 text-left">
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                    १. ॲडमीन लॉगिन आयडी (Admin ID)
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      placeholder="उदा. admin किंवा तुमचा आयडी..."
+                      value={adminIdInput}
+                      onChange={(e) => {
+                        setAdminIdInput(e.target.value);
+                        setPasswordError('');
+                      }}
+                      className="w-full text-xs font-bold py-2.5 px-3 pl-9 bg-slate-50 border-2 border-slate-300 rounded-xl focus:outline-hidden focus:border-amber-500 focus:bg-white transition-all text-slate-900"
+                      autoFocus
+                    />
+                    <Users className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                  </div>
                 </div>
-              )}
 
-              <button
-                type="submit"
-                className="w-full py-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black text-xs sm:text-sm rounded-xl shadow-md transition-all cursor-pointer hover:shadow-lg flex items-center justify-center gap-2"
-              >
-                <Unlock className="w-4 h-4" />
-                <span>लॉगिन करा आणि ॲडमीन पॅनेल उघडा</span>
-              </button>
-            </form>
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                    २. ॲडमीन पासवर्ड (Admin Password)
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showLoginPassword ? 'text' : 'password'}
+                      placeholder="ॲडमीन पासवर्ड टाका..."
+                      value={passwordInput}
+                      onChange={(e) => {
+                        setPasswordInput(e.target.value);
+                        setPasswordError('');
+                      }}
+                      className="w-full text-xs font-mono font-bold py-2.5 px-3 pl-9 pr-10 bg-slate-50 border-2 border-slate-300 rounded-xl focus:outline-hidden focus:border-amber-500 focus:bg-white transition-all text-slate-900"
+                    />
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                    <button
+                      type="button"
+                      onClick={() => setShowLoginPassword(!showLoginPassword)}
+                      className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-700 p-0.5"
+                      title={showLoginPassword ? 'पासवर्ड लपवा' : 'पासवर्ड पहा'}
+                    >
+                      {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {passwordError && (
+                  <div className="p-2.5 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-bold flex items-center gap-1.5 animate-fade-in">
+                    <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+                    <span>{passwordError}</span>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={authLoading}
+                  className="w-full py-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black text-xs sm:text-sm rounded-xl shadow-md transition-all cursor-pointer hover:shadow-lg flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  <Unlock className="w-4 h-4" />
+                  <span>{authLoading ? 'तपासत आहे...' : 'लॉगिन करा आणि ॲडमीन पॅनेल उघडा'}</span>
+                </button>
+              </form>
+            )}
           </div>
         ) : (
           /* Authenticated Admin Dashboard */
@@ -698,21 +803,10 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               </button>
 
               {/* Quick Logout from Admin */}
-              <div className="pt-3 border-t border-slate-200 space-y-2">
-                {!isCloudAdmin && (
-                  <button
-                    type="button"
-                    onClick={handleGoogleAdminSignIn}
-                    disabled={googleAuthLoading}
-                    className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[11px] font-black transition-colors cursor-pointer disabled:opacity-60"
-                  >
-                    <Globe className="w-3.5 h-3.5" />
-                    <span>{googleAuthLoading ? 'जोडत आहे...' : 'क्लाउड सिंकसाठी Google लॉगिन'}</span>
-                  </button>
-                )}
+              <div className="pt-3 border-t border-slate-200">
                 <button
                   type="button"
-                  onClick={handleCloudSignOut}
+                  onClick={handleAdminSignOut}
                   className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl text-xs font-bold transition-colors cursor-pointer"
                 >
                   <Lock className="w-3.5 h-3.5" />
@@ -724,24 +818,9 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
 
             {/* Right Tab Content Panel */}
             <div className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-6">
-              {!isCloudAdmin && (
-                <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="text-xs text-amber-950 font-semibold">
-                    <strong>महत्त्वाचे:</strong> तुम्ही सध्या फक्त या ब्राउझरवर लॉगिन आहात. तुमचे बदल <strong>सर्व कॉम्प्युटर व ब्राउझरवर</strong> कायमचे दिसण्यासाठी Google ॲडमीन लॉगिन करा.
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleGoogleAdminSignIn}
-                    disabled={googleAuthLoading}
-                    className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-[11px] font-black shrink-0 cursor-pointer disabled:opacity-60"
-                  >
-                    Google लॉगिन करा
-                  </button>
-                </div>
-              )}
-              {isCloudAdmin && !hasCloudConfig && (
-                <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-xl text-xs text-emerald-900 font-semibold">
-                  क्लाउड डेटाबेस जोडलेला आहे! खालील <strong>“सर्व सेटिंग्ज क्लाउडवर सेव्ह करा”</strong> बटणावर एकदा क्लिक करताच या सेटिंग्ज सर्व कॉम्प्युटर व ब्राउझरवर कायमच्या लागू होतील.
+              {(authStatus.storageMode === 'ephemeral' || storageMode === 'ephemeral') && (
+                <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl text-xs text-amber-950 font-semibold">
+                  टीप: Vercel serverless सर्व्हर रीस्टार्ट झाल्यावर तात्पुरत्या फाइल्स रिसेट होऊ शकतात. सर्व कॉम्प्युटरवर कायमस्वरूपी सारखे दिसायला कायमस्वरूपी होस्टवर चालवा किंवा खालील सेटिंग्ज सेव्ह करा.
                 </div>
               )}
               
@@ -2931,12 +3010,18 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   <div className="p-3.5 bg-slate-900 text-white rounded-xl flex items-center justify-between">
                     <div>
                       <span className="text-[10px] text-amber-300 font-bold block">सध्याचा सक्रिय ॲडमीन आयडी:</span>
-                      <span className="font-mono font-black text-sm text-white">{draft.adminId || 'admin'}</span>
+                      <span className="font-mono font-black text-sm text-white">{activeAdminId || 'admin'}</span>
                     </div>
                     <span className="text-[10px] bg-amber-400 text-slate-950 font-black px-2 py-0.5 rounded-full">
-                      मुख्य मालक
+                      {authStatus.configuredViaEnv ? 'Env लॉक' : 'मुख्य मालक'}
                     </span>
                   </div>
+                  {credMessage && (
+                    <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-xl text-xs text-emerald-800 font-bold flex items-center gap-1.5">
+                      <CheckCircle className="w-4 h-4 shrink-0" />
+                      <span>{credMessage}</span>
+                    </div>
+                  )}
 
                   <div className="p-4 bg-amber-50 rounded-xl border border-amber-300 space-y-3.5 max-w-lg">
                     <div className="text-xs font-extrabold text-amber-950 flex items-center gap-1.5 border-b border-amber-200 pb-2">
@@ -3012,7 +3097,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   <div className="pt-4 border-t border-slate-200">
                     <button
                       type="button"
-                      onClick={() => setIsAuthenticated(false)}
+                      onClick={handleAdminSignOut}
                       className="px-4 py-2 bg-red-50 text-red-700 hover:bg-red-100 border border-red-300 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer"
                     >
                       <Lock className="w-3.5 h-3.5" />
@@ -3055,12 +3140,12 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               </span>
             )}
             {saveSuccess && (
-              <span className={`text-xs font-bold flex items-center gap-1 ${saveMode === 'cloud' ? 'text-emerald-700' : 'text-amber-700'}`}>
+              <span className={`text-xs font-bold flex items-center gap-1 ${saveMode === 'server' ? 'text-emerald-700' : 'text-amber-700'}`}>
                 <CheckCircle className="w-4 h-4 shrink-0" />
                 <span>
-                  {saveMode === 'cloud'
-                    ? 'सर्व कॉम्प्युटरसाठी क्लाउडवर जतन झाले!'
-                    : 'फक्त या ब्राउझरवर जतन झाले (Google लॉगिन करा)'}
+                  {saveMode === 'server'
+                    ? 'सर्व सेटिंग्ज सर्व्हरवर यशस्वीरित्या सेव्ह झाल्या!'
+                    : 'फक्त या ब्राउझरवर जतन झाले'}
                 </span>
               </span>
             )}
@@ -3080,11 +3165,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               >
                 <Save className="w-4 h-4" />
                 <span>
-                  {isSaving
-                    ? 'सेव्ह होत आहे...'
-                    : isCloudAdmin
-                      ? 'सर्व सेटिंग्ज क्लाउडवर सेव्ह करा'
-                      : 'सर्व सेटिंग्ज सेव्ह करा'}
+                  {isSaving ? 'सेव्ह होत आहे...' : 'सर्व सेटिंग्ज सेव्ह करा'}
                 </span>
               </button>
             )}
