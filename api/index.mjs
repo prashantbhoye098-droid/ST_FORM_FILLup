@@ -1,0 +1,1074 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+
+export const config = {
+  api: {
+    bodyParser: false,
+  },
+};
+
+const REFERENCE_RE = /^[a-zA-Z0-9_-]{4,80}$/;
+const MAX_STORED_RECORDS = 2000;
+const isServerlessEphemeral = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+const LOCAL_STORE_PATH = path.resolve(process.cwd(), 'data', 'portal-store.json');
+const TMP_STORE_PATH = '/tmp/mauli-portal-store.json';
+
+const warmOrders = new Map();
+const processedWebhookEvents = new Set();
+let memoryStore = null;
+
+// Session signing key strictly from env or cryptographically random in-memory fallback
+const EPHEMERAL_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
+
+function getSessionSecret() {
+  return (process.env.ADMIN_SESSION_SECRET || '').trim() || EPHEMERAL_SESSION_SECRET;
+}
+
+function getStorageMode() {
+  return isServerlessEphemeral ? 'ephemeral' : 'file';
+}
+
+function getStorePath() {
+  return isServerlessEphemeral ? TMP_STORE_PATH : LOCAL_STORE_PATH;
+}
+
+function pruneWarmMaps() {
+  if (warmOrders.size > MAX_STORED_RECORDS) {
+    const oldestKey = warmOrders.keys().next().value;
+    if (oldestKey) warmOrders.delete(oldestKey);
+  }
+  if (processedWebhookEvents.size > MAX_STORED_RECORDS) {
+    const oldestEvent = processedWebhookEvents.values().next().value;
+    if (oldestEvent) processedWebhookEvents.delete(oldestEvent);
+  }
+}
+
+function sendJson(res, statusCode, body) {
+  res.statusCode = statusCode;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.end(JSON.stringify(body));
+}
+
+function getHeaderValue(headers, name) {
+  if (!headers) return undefined;
+  const val = headers[name] ?? headers[name.toLowerCase()];
+  if (Array.isArray(val)) return val[0];
+  return typeof val === 'string' ? val : undefined;
+}
+
+async function readRawBody(req, maxBytes = 1024 * 1024) {
+  if (Buffer.isBuffer(req.body)) {
+    if (req.body.length > maxBytes) throw new Error('Payload too large');
+    return req.body.toString('utf8');
+  }
+  if (typeof req.body === 'string') {
+    if (Buffer.byteLength(req.body, 'utf8') > maxBytes) throw new Error('Payload too large');
+    return req.body;
+  }
+  if (req.body && typeof req.body === 'object') {
+    const serialized = JSON.stringify(req.body);
+    if (Buffer.byteLength(serialized, 'utf8') > maxBytes) throw new Error('Payload too large');
+    return serialized;
+  }
+
+  const chunks = [];
+  let total = 0;
+  for await (const chunk of req) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    total += buf.length;
+    if (total > maxBytes) {
+      throw new Error('Payload too large');
+    }
+    chunks.push(buf);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+async function readJsonBody(req, maxBytes = 2 * 1024 * 1024) {
+  if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
+    return req.body;
+  }
+  const raw = await readRawBody(req, maxBytes);
+  return raw.trim() ? JSON.parse(raw) : {};
+}
+
+// ---- Security & URL helpers ----
+function isPrivateOrLoopbackHost(hostname) {
+  const lower = String(hostname || '').toLowerCase();
+  if (
+    lower === 'localhost' ||
+    lower === '127.0.0.1' ||
+    lower === '::1' ||
+    lower === '0.0.0.0' ||
+    lower === '169.254.169.254' ||
+    lower.endsWith('.local') ||
+    lower.endsWith('.internal')
+  ) {
+    return true;
+  }
+
+  if (net.isIP(lower) === 4) {
+    const parts = lower.split('.').map(Number);
+    if (parts[0] === 10) return true;
+    if (parts[0] === 127) return true;
+    if (parts[0] === 169 && parts[1] === 254) return true;
+    if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
+    if (parts[0] === 192 && parts[1] === 168) return true;
+  }
+  return false;
+}
+
+function getValidatedMixpayBaseUrl() {
+  const raw = (process.env.MIXPAY_API || '').trim();
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'https:') return null;
+    if (isPrivateOrLoopbackHost(parsed.hostname)) return null;
+    return parsed.toString().replace(/\/+$/, '');
+  } catch {
+    return null;
+  }
+}
+
+function isSafeHttpsUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') return false;
+    if (isPrivateOrLoopbackHost(parsed.hostname)) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function buildSafeReturnUrl(rawReturnUrl, reference, reqHeaders) {
+  const candidate =
+    typeof rawReturnUrl === 'string' && rawReturnUrl.trim()
+      ? rawReturnUrl.trim()
+      : (process.env.APP_URL || '').trim();
+
+  if (!candidate) return undefined;
+
+  try {
+    const parsed = new URL(candidate);
+    const reqHost = String(
+      getHeaderValue(reqHeaders, 'x-forwarded-host') ||
+        getHeaderValue(reqHeaders, 'host') ||
+        ''
+    )
+      .split(',')[0]
+      .trim();
+    const isSameHost = Boolean(reqHost && parsed.host === reqHost);
+
+    if (parsed.protocol !== 'https:' && !(isSameHost && parsed.protocol === 'http:')) {
+      return undefined;
+    }
+    if (!isSameHost && isPrivateOrLoopbackHost(parsed.hostname)) {
+      return undefined;
+    }
+
+    parsed.hash = '';
+    parsed.searchParams.set('payment_ref', reference);
+    return parsed.toString();
+  } catch {
+    return undefined;
+  }
+}
+
+// ---- MixPay / AmPay Helpers ----
+function normalizeRemoteStatus(rawStatus) {
+  if (typeof rawStatus !== 'string') return null;
+  const s = rawStatus.trim().toLowerCase();
+  if (['paid', 'succeeded', 'success', 'completed', 'captured', 'verified', 'settled'].includes(s)) {
+    return 'paid';
+  }
+  if (['failed', 'expired', 'cancelled', 'canceled', 'declined', 'rejected'].includes(s)) {
+    return 'failed';
+  }
+  if (['pending', 'open', 'created', 'processing', 'awaiting_payment', 'initiated'].includes(s)) {
+    return 'pending';
+  }
+  return null;
+}
+
+function extractStatusFromPayload(data, reference) {
+  if (!data || typeof data !== 'object') return null;
+  const direct =
+    data.status ??
+    data.paymentStatus ??
+    data.state ??
+    data.data?.status ??
+    data.data?.paymentStatus ??
+    data.data?.state ??
+    data.payment?.status;
+  const normalizedDirect = normalizeRemoteStatus(direct);
+  if (normalizedDirect) return normalizedDirect;
+  if (data.paid === true || data.data?.paid === true) return 'paid';
+
+  const list = Array.isArray(data.data)
+    ? data.data
+    : Array.isArray(data.payments)
+      ? data.payments
+      : Array.isArray(data.items)
+        ? data.items
+        : null;
+
+  if (list) {
+    const match = list.find((item) => item && typeof item === 'object' && item.reference === reference);
+    if (match) {
+      return normalizeRemoteStatus(match.status ?? match.paymentStatus ?? match.state);
+    }
+  }
+  return null;
+}
+
+async function checkMixpayRemoteStatus(reference, upstreamId) {
+  const apiBase = getValidatedMixpayBaseUrl();
+  const apiKey = (process.env.MIXPAY_KEY || '').trim();
+  if (!apiBase || !apiKey) return null;
+
+  const candidatePaths = [];
+  if (upstreamId && REFERENCE_RE.test(upstreamId)) {
+    candidatePaths.push(`/payment/${encodeURIComponent(upstreamId)}`);
+    candidatePaths.push(`/payments/${encodeURIComponent(upstreamId)}`);
+  }
+  candidatePaths.push(`/payment/status/${encodeURIComponent(reference)}`);
+  candidatePaths.push(`/payment/${encodeURIComponent(reference)}`);
+  candidatePaths.push(`/payments/${encodeURIComponent(reference)}`);
+  candidatePaths.push(`/payment?reference=${encodeURIComponent(reference)}`);
+  candidatePaths.push(`/payments?reference=${encodeURIComponent(reference)}`);
+
+  for (const relPath of candidatePaths) {
+    try {
+      const r = await fetch(`${apiBase}${relPath}`, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          Accept: 'application/json',
+        },
+      });
+      if (!r.ok) continue;
+      const text = await r.text();
+      if (!text) continue;
+      let json;
+      try {
+        json = JSON.parse(text);
+      } catch {
+        continue;
+      }
+      const detected = extractStatusFromPayload(json, reference);
+      if (detected) return detected;
+    } catch {
+      // Try next endpoint quietly
+    }
+  }
+  return null;
+}
+
+function verifyMixpaySignature(rawBody, header, secret, toleranceSeconds = 300) {
+  const match = /^t=(\d+),v1=([a-f0-9]{64})$/.exec(header || '');
+  if (!match) return false;
+  const [, t, v1] = match;
+  if (Math.abs(Date.now() / 1000 - Number(t)) > toleranceSeconds) return false;
+  const expected = crypto.createHmac('sha256', secret).update(`${t}.${rawBody}`).digest('hex');
+  return crypto.timingSafeEqual(Buffer.from(v1, 'hex'), Buffer.from(expected, 'hex'));
+}
+
+// ---- Portal Store & Admin Auth ----
+function readPortalStore() {
+  const storePath = getStorePath();
+  try {
+    if (fs.existsSync(storePath)) {
+      const raw = fs.readFileSync(storePath, 'utf8');
+      if (raw.trim()) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          memoryStore = {
+            adminCredential: parsed.adminCredential || null,
+            settings: parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : null,
+            centers: Array.isArray(parsed.centers) ? parsed.centers : [],
+            updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
+          };
+          return memoryStore;
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('Portal store read warning:', err instanceof Error ? err.message : 'unknown');
+  }
+  return memoryStore || { adminCredential: null, settings: null, centers: [], updatedAt: '' };
+}
+
+function writePortalStore(next) {
+  next.updatedAt = new Date().toISOString();
+  memoryStore = next;
+  const storePath = getStorePath();
+  try {
+    const dir = path.dirname(storePath);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    const tmpPath = `${storePath}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(next, null, 2), { encoding: 'utf8', mode: 0o600 });
+    fs.renameSync(tmpPath, storePath);
+  } catch (err) {
+    console.warn('Portal store persist warning:', err instanceof Error ? err.message : 'unknown');
+  }
+}
+
+function hashPassword(password, existingSalt) {
+  const salt = existingSalt || crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return { salt, hash: derived };
+}
+
+function verifyPasswordAgainstHash(password, salt, expectedHex) {
+  try {
+    const derived = crypto.scryptSync(password, salt, 64);
+    const expected = Buffer.from(expectedHex, 'hex');
+    if (derived.length !== expected.length) return false;
+    return crypto.timingSafeEqual(derived, expected);
+  } catch {
+    return false;
+  }
+}
+
+function constantTimeStringEqual(a, b) {
+  const ha = crypto.createHash('sha256').update(a).digest();
+  const hb = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+
+function getAdminAuthStatus() {
+  const envPassword = (process.env.ADMIN_PASSWORD || '').trim();
+  const envAdminId = (process.env.ADMIN_ID || 'admin').trim() || 'admin';
+  if (envPassword) {
+    return {
+      configuredViaEnv: true,
+      needsSetup: false,
+      adminIdHint: envAdminId,
+      storageMode: getStorageMode(),
+    };
+  }
+  const store = readPortalStore();
+  if (store.adminCredential?.hash && store.adminCredential?.salt) {
+    return {
+      configuredViaEnv: false,
+      needsSetup: false,
+      adminIdHint: store.adminCredential.adminId || 'admin',
+      storageMode: getStorageMode(),
+    };
+  }
+  return {
+    configuredViaEnv: false,
+    needsSetup: true,
+    adminIdHint: 'admin',
+    storageMode: getStorageMode(),
+  };
+}
+
+function verifyAdminCredentials(enteredId, enteredPassword) {
+  const normalizedId = String(enteredId || '').trim().toLowerCase();
+  const envPassword = (process.env.ADMIN_PASSWORD || '').trim();
+  const envAdminId = (process.env.ADMIN_ID || 'admin').trim() || 'admin';
+
+  if (envPassword) {
+    const idOk = !normalizedId || constantTimeStringEqual(normalizedId, envAdminId.toLowerCase());
+    const passOk = constantTimeStringEqual(enteredPassword, envPassword);
+    return { ok: idOk && passOk, adminId: envAdminId };
+  }
+
+  const store = readPortalStore();
+  if (!store.adminCredential) {
+    return { ok: false, adminId: '' };
+  }
+  const storedId = (store.adminCredential.adminId || 'admin').trim();
+  const idOk = !normalizedId || constantTimeStringEqual(normalizedId, storedId.toLowerCase());
+  const passOk = verifyPasswordAgainstHash(enteredPassword, store.adminCredential.salt, store.adminCredential.hash);
+  return { ok: idOk && passOk, adminId: storedId };
+}
+
+function issueAdminToken(adminId, ttlMs = 24 * 60 * 60 * 1000) {
+  const now = Date.now();
+  const payload = Buffer.from(
+    JSON.stringify({ sub: adminId, iat: now, exp: now + ttlMs }),
+    'utf8'
+  ).toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', getSessionSecret())
+    .update(payload)
+    .digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifyAdminToken(token) {
+  if (!token || typeof token !== 'string') return { valid: false };
+  const parts = token.split('.');
+  if (parts.length !== 2) return { valid: false };
+  const [payload, sig] = parts;
+  if (!payload || !sig) return { valid: false };
+
+  const expectedSig = crypto
+    .createHmac('sha256', getSessionSecret())
+    .update(payload)
+    .digest('base64url');
+
+  const sigBuf = Buffer.from(sig, 'utf8');
+  const expectedBuf = Buffer.from(expectedSig, 'utf8');
+  if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+    return { valid: false };
+  }
+
+  try {
+    const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!decoded || typeof decoded.exp !== 'number' || Date.now() > decoded.exp) {
+      return { valid: false };
+    }
+    if (typeof decoded.sub !== 'string' || !decoded.sub.trim()) {
+      return { valid: false };
+    }
+    return { valid: true, adminId: decoded.sub };
+  } catch {
+    return { valid: false };
+  }
+}
+
+function requireAdminRequest(req) {
+  const authHeader = getHeaderValue(req.headers, 'authorization') || '';
+  const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
+  if (!match) return { ok: false };
+  const verified = verifyAdminToken(match[1].trim());
+  return verified.valid ? { ok: true, adminId: verified.adminId } : { ok: false };
+}
+
+const clampStr = (val, maxLen, fallback = '') =>
+  typeof val === 'string' ? val.slice(0, maxLen) : fallback.slice(0, maxLen);
+
+const clampNum = (val, min, max, fallback) => {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+};
+
+const isBool = (val, fallback = false) => (typeof val === 'boolean' ? val : fallback);
+
+function sanitizePublicSettings(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const w = raw.watermark && typeof raw.watermark === 'object' ? raw.watermark : {};
+  const p = raw.payment && typeof raw.payment === 'object' ? raw.payment : {};
+  const f = p.docFees && typeof p.docFees === 'object' ? p.docFees : {};
+  const m = p.mixpay && typeof p.mixpay === 'object' ? p.mixpay : {};
+  const a = raw.antiCopy && typeof raw.antiCopy === 'object' ? raw.antiCopy : {};
+  const b = raw.branding && typeof raw.branding === 'object' ? raw.branding : {};
+  const h = raw.headerButtons && typeof raw.headerButtons === 'object' ? raw.headerButtons : {};
+  const an = raw.announcement && typeof raw.announcement === 'object' ? raw.announcement : {};
+  const t = raw.tabs && typeof raw.tabs === 'object' ? raw.tabs : {};
+  const ad = raw.adsense && typeof raw.adsense === 'object' ? raw.adsense : {};
+  const to = raw.textOverrides && typeof raw.textOverrides === 'object' ? raw.textOverrides : {};
+
+  return {
+    watermark: {
+      enabled: isBool(w.enabled, true),
+      text: clampStr(w.text, 300),
+      subText: clampStr(w.subText, 400),
+      opacity: clampNum(w.opacity, 0, 1, 0.25),
+      color: clampStr(w.color, 32, '#b91c1c'),
+      fontSize: clampNum(w.fontSize, 8, 120, 30),
+      rotation: clampNum(w.rotation, -180, 180, -30),
+      antiScreenshotEnabled: isBool(w.antiScreenshotEnabled, true),
+    },
+    payment: {
+      isPaymentSystemActive: isBool(p.isPaymentSystemActive, false),
+      enforcePaidLogin: isBool(p.enforcePaidLogin, false),
+      autoApproveNewRegistrations: isBool(p.autoApproveNewRegistrations, true),
+      isPayPerPageActive: isBool(p.isPayPerPageActive, false),
+      perPageFee: clampNum(p.perPageFee, 0, 50000, 0),
+      isWalletActive: isBool(p.isWalletActive, false),
+      isSubscriptionActive: isBool(p.isSubscriptionActive, false),
+      monthlyPlanPrice: clampNum(p.monthlyPlanPrice, 0, 100000, 0),
+      quarterlyPlanPrice: clampNum(p.quarterlyPlanPrice, 0, 100000, 0),
+      yearlyPlanPrice: clampNum(p.yearlyPlanPrice, 0, 200000, 0),
+      lifetimePlanPrice: clampNum(p.lifetimePlanPrice, 0, 500000, 0),
+      upiId: clampStr(p.upiId, 120),
+      payeeName: clampStr(p.payeeName, 200),
+      customQrCodeUrl: clampStr(p.customQrCodeUrl, 500000),
+      allowFreeWatermarkedPrint: isBool(p.allowFreeWatermarkedPrint, true),
+      docFees: {
+        stCasteFee: clampNum(f.stCasteFee, 0, 50000, 0),
+        obcScFee: clampNum(f.obcScFee, 0, 50000, 0),
+        incomeFee: clampNum(f.incomeFee, 0, 50000, 0),
+        selfDeclFee: clampNum(f.selfDeclFee, 0, 50000, 0),
+        panCardFee: clampNum(f.panCardFee, 0, 50000, 0),
+      },
+      enableShopQrPayment: isBool(p.enableShopQrPayment, false),
+      requireStrictUtrVerification: isBool(p.requireStrictUtrVerification, false),
+      mixpay: {
+        enabled: isBool(m.enabled, false),
+      },
+    },
+    antiCopy: {
+      disableRightClick: isBool(a.disableRightClick, true),
+      disableInspectShortcuts: isBool(a.disableInspectShortcuts, true),
+      disableTextSelection: isBool(a.disableTextSelection, false),
+    },
+    branding: {
+      portalTitle: clampStr(b.portalTitle, 200),
+      portalTagline: clampStr(b.portalTagline, 300),
+      headerBadgeText: clampStr(b.headerBadgeText, 100),
+      headerLogoText: clampStr(b.headerLogoText, 40),
+      centerName: clampStr(b.centerName, 250),
+      centerAddress: clampStr(b.centerAddress, 400),
+      centerContact: clampStr(b.centerContact, 60),
+      supportWhatsapp: clampStr(b.supportWhatsapp, 60),
+      centerLogoUrl: clampStr(b.centerLogoUrl, 300000),
+      asskLogoOption: ['official_assk', 'custom_uploaded', 'csc_logo', 'none'].includes(b.asskLogoOption)
+        ? b.asskLogoOption
+        : 'official_assk',
+      customAsskLogoUrl: clampStr(b.customAsskLogoUrl, 300000),
+    },
+    headerButtons: {
+      showDemoButton: isBool(h.showDemoButton, true),
+      showResetButton: isBool(h.showResetButton, true),
+      showProfilesButton: isBool(h.showProfilesButton, true),
+      showWalletButton: isBool(h.showWalletButton, false),
+      showAuthButton: isBool(h.showAuthButton, false),
+      showPageNavigation: isBool(h.showPageNavigation, true),
+      showFormSelector: isBool(h.showFormSelector, true),
+    },
+    announcement: {
+      enabled: isBool(an.enabled, true),
+      message: clampStr(an.message, 600),
+      type: ['info', 'warning', 'success'].includes(an.type) ? an.type : 'info',
+    },
+    tabs: {
+      stFormEnabled: isBool(t.stFormEnabled, true),
+      stFormLabel: clampStr(t.stFormLabel, 180),
+      obcFormEnabled: isBool(t.obcFormEnabled, true),
+      obcFormLabel: clampStr(t.obcFormLabel, 180),
+      incomeFormEnabled: isBool(t.incomeFormEnabled, true),
+      incomeFormLabel: clampStr(t.incomeFormLabel, 180),
+      selfDeclFormEnabled: isBool(t.selfDeclFormEnabled, true),
+      selfDeclFormLabel: clampStr(t.selfDeclFormLabel, 180),
+      panFormEnabled: isBool(t.panFormEnabled, true),
+      panFormLabel: clampStr(t.panFormLabel, 180),
+      digitalToolsEnabled: isBool(t.digitalToolsEnabled, true),
+      digitalToolsLabel: clampStr(t.digitalToolsLabel, 180),
+      tabCenter: clampStr(t.tabCenter, 80),
+      tabApplicant: clampStr(t.tabApplicant, 80),
+      tabFamily: clampStr(t.tabFamily, 80),
+      tabEducation: clampStr(t.tabEducation, 80),
+      tabOther: clampStr(t.tabOther, 80),
+      tabVanshaval: clampStr(t.tabVanshaval, 80),
+      tabSignatures: clampStr(t.tabSignatures, 80),
+      tabIncome: clampStr(t.tabIncome, 80),
+      tabSelfDecl: clampStr(t.tabSelfDecl, 80),
+      tabPanCard: clampStr(t.tabPanCard, 80),
+    },
+    adsense: {
+      enabled: isBool(ad.enabled, true),
+      publisherId: clampStr(ad.publisherId, 80),
+      showTopBanner: isBool(ad.showTopBanner, true),
+      showSidebarBanner: isBool(ad.showSidebarBanner, true),
+      showBottomBanner: isBool(ad.showBottomBanner, true),
+    },
+    textOverrides: {
+      governmentTitle: clampStr(to.governmentTitle, 160),
+      affidavitTitle: clampStr(to.affidavitTitle, 160),
+      vanshavalTitle: clampStr(to.vanshavalTitle, 160),
+      submitButtonText: clampStr(to.submitButtonText, 80),
+      printButtonText: clampStr(to.printButtonText, 120),
+    },
+  };
+}
+
+function sanitizeCenters(raw) {
+  if (!Array.isArray(raw) || raw.length > 500) return null;
+  const result = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const id = clampStr(item.id, 64).trim();
+    if (!id || !/^[a-zA-Z0-9_-]{2,64}$/.test(id)) continue;
+    result.push({
+      id,
+      password: clampStr(item.password, 128),
+      centerName: clampStr(item.centerName, 200),
+      ownerName: clampStr(item.ownerName, 150),
+      mobile: clampStr(item.mobile, 25),
+      village: clampStr(item.village, 120),
+      taluka: clampStr(item.taluka, 120),
+      district: clampStr(item.district, 120),
+      plan: ['monthly', 'quarterly', 'yearly', 'lifetime'].includes(item.plan) ? item.plan : 'yearly',
+      amountPaid: clampNum(item.amountPaid, 0, 500000, 0),
+      utrNumber: clampStr(item.utrNumber, 80),
+      registeredAt: clampStr(item.registeredAt, 64),
+      expiresAt: clampStr(item.expiresAt, 64),
+      status: ['active', 'pending', 'suspended'].includes(item.status) ? item.status : 'active',
+      ...(item.lastLoginAt ? { lastLoginAt: clampStr(item.lastLoginAt, 64) } : {}),
+    });
+  }
+  return result;
+}
+
+function resolveApiPath(req) {
+  const url = new URL(req.url || '/', 'http://localhost');
+  const queryPath = url.searchParams.get('__path');
+  const raw = queryPath
+    ? `/api/${String(queryPath).replace(/^\/+/, '')}`
+    : url.pathname;
+  return raw.replace(/\/+$/, '') || '/api';
+}
+
+export default async function handler(req, res) {
+  try {
+    const method = String(req.method || 'GET').toUpperCase();
+    const pathname = resolveApiPath(req);
+
+    // 1. GET /api/payment/config
+    if (pathname === '/api/payment/config') {
+      if (method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
+      const apiConfigured = Boolean(getValidatedMixpayBaseUrl());
+      const keyConfigured = Boolean((process.env.MIXPAY_KEY || '').trim());
+      const webhookSecretConfigured = Boolean((process.env.MIXPAY_WEBHOOK_SECRET || '').trim());
+      return sendJson(res, 200, {
+        provider: 'ampay-mixpay',
+        apiConfigured,
+        keyConfigured,
+        webhookSecretConfigured,
+        ready: apiConfigured && keyConfigured && webhookSecretConfigured,
+      });
+    }
+
+    // 2. POST /api/payment/webhook (raw body HMAC-SHA256 verification)
+    if (pathname === '/api/payment/webhook') {
+      if (method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      const secret = (process.env.MIXPAY_WEBHOOK_SECRET || '').trim();
+      if (!secret) {
+        return sendJson(res, 503, { error: 'Webhook secret not configured on server' });
+      }
+      let rawBody = '';
+      try {
+        rawBody = await readRawBody(req, 1024 * 1024);
+      } catch {
+        return sendJson(res, 413, { error: 'Webhook payload too large' });
+      }
+      const signatureHeader =
+        getHeaderValue(req.headers, 'x-mixpay-signature') ||
+        getHeaderValue(req.headers, 'mixpay-signature') ||
+        getHeaderValue(req.headers, 'x-ampay-signature') ||
+        getHeaderValue(req.headers, 'x-webhook-signature') ||
+        getHeaderValue(req.headers, 'x-signature');
+
+      if (!rawBody || !verifyMixpaySignature(rawBody, signatureHeader, secret)) {
+        return sendJson(res, 401, { error: 'Invalid webhook signature' });
+      }
+
+      let payload;
+      try {
+        payload = JSON.parse(rawBody);
+      } catch {
+        return sendJson(res, 400, { error: 'Invalid JSON payload' });
+      }
+
+      const eventId = typeof payload.id === 'string' ? payload.id : '';
+      if (eventId && processedWebhookEvents.has(eventId)) {
+        return sendJson(res, 200, { received: true, duplicate: true });
+      }
+
+      const eventType = String(payload.event || payload.type || '');
+      const referenceRaw =
+        payload.data?.reference ||
+        payload.data?.object?.reference ||
+        payload.data?.payment?.reference ||
+        payload.reference ||
+        '';
+      const reference = typeof referenceRaw === 'string' ? referenceRaw.trim() : '';
+      const upstreamIdRaw =
+        payload.data?.id ||
+        payload.data?.paymentId ||
+        payload.data?.object?.id ||
+        payload.paymentId ||
+        '';
+      const upstreamId = typeof upstreamIdRaw === 'string' ? upstreamIdRaw.trim() : undefined;
+
+      if (reference && REFERENCE_RE.test(reference)) {
+        const existing = warmOrders.get(reference);
+        if (eventType === 'payment.succeeded') {
+          if (existing) {
+            existing.status = 'paid';
+            existing.verifiedBy = 'webhook';
+            existing.upstreamId = existing.upstreamId || upstreamId;
+            existing.updatedAt = Date.now();
+          } else {
+            warmOrders.set(reference, {
+              reference,
+              upstreamId,
+              amount: String(payload.data?.amount || ''),
+              description: 'Verified via webhook',
+              status: 'paid',
+              verifiedBy: 'webhook',
+              createdAt: Date.now(),
+              updatedAt: Date.now(),
+            });
+          }
+        } else if (['payment.failed', 'payment.expired', 'payment.cancelled'].includes(eventType)) {
+          if (existing && existing.status !== 'paid') {
+            existing.status = 'failed';
+            existing.verifiedBy = 'webhook';
+            existing.updatedAt = Date.now();
+          }
+        }
+      }
+
+      if (eventId) processedWebhookEvents.add(eventId);
+      pruneWarmMaps();
+      return sendJson(res, 200, { received: true });
+    }
+
+    // 3. POST /api/payment/create
+    if (pathname === '/api/payment/create') {
+      if (method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      const apiBase = getValidatedMixpayBaseUrl();
+      const apiKey = (process.env.MIXPAY_KEY || '').trim();
+      if (!apiBase || !apiKey) {
+        return sendJson(res, 503, {
+          error: 'AmPay / MixPay सर्व्हर Environment Variables (MIXPAY_API, MIXPAY_KEY) अजून सेट केलेल्या नाहीत.',
+        });
+      }
+
+      let body = {};
+      try {
+        body = await readJsonBody(req, 1024 * 1024);
+      } catch (err) {
+        const tooLarge = err instanceof Error && err.message === 'Payload too large';
+        return sendJson(res, tooLarge ? 413 : 400, { error: tooLarge ? 'Request body too large' : 'Invalid JSON body' });
+      }
+
+      const rawAmount = Number(body?.amount);
+      if (!Number.isFinite(rawAmount) || rawAmount < 1 || rawAmount > 50000) {
+        return sendJson(res, 400, { error: 'वैध रक्कम प्रविष्ट करा (₹1 ते ₹50,000).' });
+      }
+
+      const amount = rawAmount.toFixed(2);
+      const rawDesc = typeof body?.description === 'string' ? body.description.trim() : '';
+      const description = (rawDesc || 'mauliservices.in Form Payment').slice(0, 120);
+      const reference = `ms-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+      const returnUrl = buildSafeReturnUrl(body?.returnUrl, reference, req.headers);
+      const endpoint = `${apiBase}/payment/create`;
+
+      const postCreate = async (includeReturnUrl) => {
+        const payload = { amount, reference, description };
+        if (includeReturnUrl && returnUrl) payload.returnUrl = returnUrl;
+        const upstreamRes = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            'Idempotency-Key': reference,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(payload),
+        });
+        const responseText = await upstreamRes.text();
+        let data = {};
+        try {
+          data = responseText ? JSON.parse(responseText) : {};
+        } catch {
+          data = {};
+        }
+        return { upstreamRes, data };
+      };
+
+      try {
+        let { upstreamRes, data } = await postCreate(Boolean(returnUrl));
+        if (!upstreamRes.ok && returnUrl && (upstreamRes.status === 400 || upstreamRes.status === 422)) {
+          const errText = JSON.stringify(data).toLowerCase();
+          if (
+            errText.includes('return') ||
+            errText.includes('unknown') ||
+            errText.includes('unexpected') ||
+            errText.includes('additional')
+          ) {
+            ({ upstreamRes, data } = await postCreate(false));
+          }
+        }
+
+        if (!upstreamRes.ok) {
+          const message =
+            typeof data?.message === 'string'
+              ? data.message
+              : typeof data?.error === 'string'
+                ? data.error
+                : 'पेमेंट लिंक तयार करताना त्रुटी आली.';
+          return sendJson(res, 502, { error: message });
+        }
+
+        const paymentUrl =
+          typeof data.paymentUrl === 'string'
+            ? data.paymentUrl
+            : typeof data.data?.paymentUrl === 'string'
+              ? data.data.paymentUrl
+              : '';
+
+        if (!paymentUrl || !isSafeHttpsUrl(paymentUrl)) {
+          return sendJson(res, 502, { error: 'पेमेंट गेटवेकडून वैध paymentUrl मिळाली नाही.' });
+        }
+
+        const upstreamIdRaw =
+          data.id ?? data.paymentId ?? data.payment_id ?? data.data?.id ?? data.data?.paymentId ?? '';
+        const upstreamId =
+          typeof upstreamIdRaw === 'string' && upstreamIdRaw.trim() ? upstreamIdRaw.trim() : undefined;
+
+        warmOrders.set(reference, {
+          reference,
+          upstreamId,
+          amount,
+          description,
+          status: 'pending',
+          paymentUrl,
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        });
+        pruneWarmMaps();
+
+        return sendJson(res, 200, { reference, amount, paymentUrl, returnUrl, status: 'pending' });
+      } catch (err) {
+        console.error('MixPay create error:', err instanceof Error ? err.message : 'unknown');
+        return sendJson(res, 502, { error: 'AmPay / MixPay सर्व्हरशी संपर्क होऊ शकला नाही.' });
+      }
+    }
+
+    // 4. GET /api/payment/status/:reference
+    if (pathname.startsWith('/api/payment/status/')) {
+      if (method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
+      const reference = decodeURIComponent(pathname.slice('/api/payment/status/'.length)).trim();
+      if (!REFERENCE_RE.test(reference)) {
+        return sendJson(res, 400, { error: 'Invalid reference format' });
+      }
+
+      let order = warmOrders.get(reference);
+      if (order && order.status === 'paid') {
+        return sendJson(res, 200, {
+          reference: order.reference,
+          amount: order.amount,
+          status: 'paid',
+          verifiedBy: order.verifiedBy || 'webhook',
+          updatedAt: order.updatedAt,
+        });
+      }
+
+      const now = Date.now();
+      const shouldQueryRemote = !order?.lastRemoteCheckAt || now - order.lastRemoteCheckAt >= 2500;
+      if (shouldQueryRemote) {
+        if (order) order.lastRemoteCheckAt = now;
+        const remoteStatus = await checkMixpayRemoteStatus(reference, order?.upstreamId);
+        if (remoteStatus) {
+          if (order) {
+            order.status = remoteStatus;
+            order.verifiedBy = 'api';
+            order.updatedAt = now;
+          } else {
+            order = {
+              reference,
+              amount: '',
+              description: 'Verified via API status check',
+              status: remoteStatus,
+              verifiedBy: 'api',
+              lastRemoteCheckAt: now,
+              createdAt: now,
+              updatedAt: now,
+            };
+            warmOrders.set(reference, order);
+            pruneWarmMaps();
+          }
+        }
+      }
+
+      if (!order) {
+        return sendJson(res, 200, { reference, status: 'pending', verifiedBy: null });
+      }
+      return sendJson(res, 200, {
+        reference: order.reference,
+        amount: order.amount,
+        status: order.status,
+        verifiedBy: order.verifiedBy || null,
+        updatedAt: order.updatedAt,
+      });
+    }
+
+    // 5. GET /api/admin/auth/status
+    if (pathname === '/api/admin/auth/status') {
+      if (method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
+      return sendJson(res, 200, getAdminAuthStatus());
+    }
+
+    // 6. POST /api/admin/auth/setup
+    if (pathname === '/api/admin/auth/setup') {
+      if (method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      if ((process.env.ADMIN_PASSWORD || '').trim()) {
+        return sendJson(res, 409, { error: 'Admin password is already configured via server environment variables.' });
+      }
+      const store = readPortalStore();
+      if (store.adminCredential?.hash && store.adminCredential?.salt) {
+        return sendJson(res, 409, { error: 'Admin account is already set up. Please log in.' });
+      }
+      let body = {};
+      try {
+        body = await readJsonBody(req, 64 * 1024);
+      } catch {
+        return sendJson(res, 400, { error: 'Invalid JSON body' });
+      }
+      const adminId = String(body.adminId || 'admin').trim().slice(0, 64) || 'admin';
+      const password = String(body.password || '');
+      if (password.length < 6 || password.length > 128) {
+        return sendJson(res, 400, { error: 'पासवर्ड किमान ६ अक्षरांचा असावा.' });
+      }
+      const { salt, hash } = hashPassword(password);
+      writePortalStore({
+        ...store,
+        adminCredential: { adminId, salt, hash, updatedAt: new Date().toISOString() },
+      });
+      return sendJson(res, 200, { ok: true, adminId, token: issueAdminToken(adminId) });
+    }
+
+    // 7. POST /api/admin/auth/login
+    if (pathname === '/api/admin/auth/login') {
+      if (method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      const status = getAdminAuthStatus();
+      if (status.needsSetup) {
+        return sendJson(res, 409, { error: 'प्रथम ॲडमीन पासवर्ड सेट करा.', needsSetup: true });
+      }
+      let body = {};
+      try {
+        body = await readJsonBody(req, 64 * 1024);
+      } catch {
+        return sendJson(res, 400, { error: 'Invalid JSON body' });
+      }
+      const adminId = String(body.adminId || '').slice(0, 64);
+      const password = String(body.password || '');
+      if (!password) {
+        return sendJson(res, 400, { error: 'कृपया पासवर्ड प्रविष्ट करा.' });
+      }
+      const result = verifyAdminCredentials(adminId, password);
+      if (!result.ok) {
+        return sendJson(res, 401, { error: 'चुकीचा ॲडमीन आयडी किंवा पासवर्ड!' });
+      }
+      return sendJson(res, 200, {
+        ok: true,
+        adminId: result.adminId,
+        configuredViaEnv: status.configuredViaEnv,
+        storageMode: status.storageMode,
+        token: issueAdminToken(result.adminId),
+      });
+    }
+
+    // 8. POST /api/admin/auth/change-password
+    if (pathname === '/api/admin/auth/change-password') {
+      if (method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      const auth = requireAdminRequest(req);
+      if (!auth.ok) return sendJson(res, 401, { error: 'कृपया पुन्हा ॲडमीन लॉगिन करा.' });
+      if ((process.env.ADMIN_PASSWORD || '').trim()) {
+        return sendJson(res, 409, {
+          error: 'पासवर्ड सर्व्हर Environment Variable (ADMIN_PASSWORD) मध्ये सेट आहे. बदलण्यासाठी Vercel / Secrets मध्ये ADMIN_PASSWORD अपडेट करा.',
+        });
+      }
+      let body = {};
+      try {
+        body = await readJsonBody(req, 64 * 1024);
+      } catch {
+        return sendJson(res, 400, { error: 'Invalid JSON body' });
+      }
+      const adminId = String(body.adminId || auth.adminId || 'admin').trim().slice(0, 64) || 'admin';
+      const newPassword = String(body.newPassword || '');
+      const store = readPortalStore();
+      let salt = store.adminCredential?.salt || '';
+      let hash = store.adminCredential?.hash || '';
+
+      if (newPassword) {
+        if (newPassword.length < 6 || newPassword.length > 128) {
+          return sendJson(res, 400, { error: 'नवीन पासवर्ड किमान ६ अक्षरांचा असावा.' });
+        }
+        const nextCred = hashPassword(newPassword);
+        salt = nextCred.salt;
+        hash = nextCred.hash;
+      } else if (!salt || !hash) {
+        return sendJson(res, 400, { error: 'कृपया नवीन पासवर्ड प्रविष्ट करा.' });
+      }
+
+      writePortalStore({
+        ...store,
+        adminCredential: { adminId, salt, hash, updatedAt: new Date().toISOString() },
+      });
+      return sendJson(res, 200, { ok: true, adminId, token: issueAdminToken(adminId) });
+    }
+
+    // 9. GET/POST /api/settings
+    if (pathname === '/api/settings') {
+      if (method === 'GET') {
+        const store = readPortalStore();
+        return sendJson(res, 200, {
+          settings: store.settings,
+          updatedAt: store.updatedAt || null,
+          storageMode: getStorageMode(),
+        });
+      }
+      if (method === 'POST') {
+        const auth = requireAdminRequest(req);
+        if (!auth.ok) {
+          return sendJson(res, 401, { error: 'सेटिंग्ज सेव्ह करण्यासाठी ॲडमीन लॉगिन आवश्यक आहे.' });
+        }
+        let body = {};
+        try {
+          body = await readJsonBody(req, 3 * 1024 * 1024);
+        } catch (err) {
+          const tooLarge = err instanceof Error && err.message === 'Payload too large';
+          return sendJson(res, tooLarge ? 413 : 400, {
+            error: tooLarge ? 'डेटा खूप मोठा आहे (कमाल 3MB).' : 'Invalid JSON body',
+          });
+        }
+        const sanitized = sanitizePublicSettings(body.settings ?? body);
+        if (!sanitized) return sendJson(res, 400, { error: 'वैध सेटिंग्ज डेटा पाठवा.' });
+        const store = readPortalStore();
+        writePortalStore({ ...store, settings: sanitized });
+        return sendJson(res, 200, {
+          ok: true,
+          settings: sanitized,
+          storageMode: getStorageMode(),
+          updatedAt: new Date().toISOString(),
+        });
+      }
+      return sendJson(res, 405, { error: 'Method not allowed' });
+    }
+
+    // 10. GET/POST /api/centers
+    if (pathname === '/api/centers') {
+      const auth = requireAdminRequest(req);
+      if (!auth.ok) return sendJson(res, 401, { error: 'ॲडमीन लॉगिन आवश्यक आहे.' });
+      if (method === 'GET') {
+        const store = readPortalStore();
+        return sendJson(res, 200, { centers: store.centers, storageMode: getStorageMode() });
+      }
+      if (method === 'POST') {
+        let body = {};
+        try {
+          body = await readJsonBody(req, 1024 * 1024);
+        } catch {
+          return sendJson(res, 400, { error: 'Invalid JSON body' });
+        }
+        const centers = sanitizeCenters(body.centers ?? body);
+        if (!centers) return sendJson(res, 400, { error: 'वैध केंद्र यादी पाठवा.' });
+        const store = readPortalStore();
+        writePortalStore({ ...store, centers });
+        return sendJson(res, 200, { ok: true, centers, storageMode: getStorageMode() });
+      }
+      return sendJson(res, 405, { error: 'Method not allowed' });
+    }
+
+    return sendJson(res, 404, { error: `API route not found: ${pathname}` });
+  } catch (err) {
+    console.error('API handler error:', err instanceof Error ? err.message : 'unknown');
+    return sendJson(res, 500, { error: 'Internal server error' });
+  }
+}
