@@ -1,12 +1,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { sendJson } from '../../_lib/mixpay';
+import { sendJson } from '../../_lib/mixpay.js';
 import {
   readPortalStore,
   writePortalStore,
   hashPassword,
   issueAdminToken,
   readJsonBody,
-} from '../../_lib/store';
+} from '../../_lib/store.js';
 
 export default async function handler(req: IncomingMessage & { body?: any }, res: ServerResponse) {
   if (req.method !== 'POST') {

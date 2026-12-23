@@ -7,7 +7,7 @@ import {
   warmOrders,
   pruneWarmMaps,
   sendJson,
-} from '../_lib/mixpay';
+} from '../_lib/mixpay.js';
 
 type VercelReq = IncomingMessage & {
   body?: any;

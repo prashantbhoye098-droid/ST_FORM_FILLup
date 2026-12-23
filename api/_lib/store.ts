@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { IncomingMessage } from 'node:http';
-import { getHeaderValue } from './mixpay';
+import { getHeaderValue } from './mixpay.js';
 
 export interface StoredAdminCredential {
   adminId: string;

@@ -7,7 +7,7 @@ import {
   processedWebhookEvents,
   pruneWarmMaps,
   sendJson,
-} from '../_lib/mixpay';
+} from '../_lib/mixpay.js';
 
 export const config = {
   api: {

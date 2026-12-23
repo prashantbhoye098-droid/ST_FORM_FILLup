@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { getValidatedMixpayBaseUrl, sendJson } from '../_lib/mixpay';
+import { getValidatedMixpayBaseUrl, sendJson } from '../_lib/mixpay.js';
 
 export default function handler(req: IncomingMessage, res: ServerResponse) {
   if (req.method !== 'GET') {

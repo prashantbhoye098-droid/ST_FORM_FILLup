@@ -219,7 +219,15 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
         if (data?.needsSetup) {
           setAuthStatus((prev) => ({ ...prev, needsSetup: true }));
         }
-        setPasswordError(data?.error || 'चुकीचा ॲडमीन आयडी किंवा पासवर्ड!');
+        if (data?.error) {
+          setPasswordError(data.error);
+        } else if (res.status >= 500) {
+          setPasswordError(`सर्व्हर त्रुटी (HTTP ${res.status}). कृपया नवीन कोड GitHub वर पुश करून Vercel Redeploy करा.`);
+        } else if (res.status === 404) {
+          setPasswordError('Admin API सापडले नाही (HTTP 404). कृपया Vercel Redeploy तपासा.');
+        } else {
+          setPasswordError('चुकीचा ॲडमीन आयडी किंवा पासवर्ड!');
+        }
         return;
       }
       onAdminAuthenticated(data.token, data.adminId || adminIdInput.trim() || 'admin');
@@ -252,7 +260,12 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data?.token) {
-        setPasswordError(data?.error || 'ॲडमीन सेटअप पूर्ण होऊ शकला नाही.');
+        setPasswordError(
+          data?.error ||
+            (res.status >= 500
+              ? `सर्व्हर त्रुटी (HTTP ${res.status}). कृपया नवीन कोड GitHub वर पुश करून Vercel Redeploy करा.`
+              : 'ॲडमीन सेटअप पूर्ण होऊ शकला नाही.')
+        );
         return;
       }
       setAuthStatus((prev) => ({ ...prev, needsSetup: false }));
