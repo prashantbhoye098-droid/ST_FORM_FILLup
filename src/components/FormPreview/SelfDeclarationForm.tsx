@@ -78,7 +78,7 @@ export const SelfDeclarationForm: React.FC<SelfDeclarationFormProps> = ({ data }
             मी <span className="font-bold border-b border-dotted border-slate-900 px-1 text-slate-950">{data.applicantName || '______________________________________'}</span>
           </p>
           <p>
-            श्री./ <span className="font-bold border-b border-dotted border-slate-900 px-1 text-slate-950">{data.fatherName || '______________________________________'}</span> यांचा {relationWord} वय{' '}
+            श्री./ <span className="font-bold border-b border-dotted border-slate-900 px-1 text-slate-950">{data.fatherName || '______________________________________'}</span> {relationWord} वय{' '}
             <span className="font-bold border-b border-dotted border-slate-900 px-1 text-slate-950">{data.age || '____'}</span> वर्षे, आधारकार्ड क्रमांक (असल्यास){' '}
             <span className="font-bold border-b border-dotted border-slate-900 px-1 font-mono text-slate-950">{data.aadhaarNumber || '________________________________'}</span>
           </p>

@@ -5,6 +5,10 @@ import {
   renderPdfPagesToImages
 } from '../../utils/panPdfGenerator';
 import {
+  fitPdfBytesToSizeRange,
+  triggerBlobDownload
+} from '../../utils/formPdfExporter';
+import {
   Upload,
   Camera,
   PenTool,
@@ -19,7 +23,8 @@ import {
   FileCheck2,
   HelpCircle,
   Trash2,
-  ShieldCheck
+  ShieldCheck,
+  Lock
 } from 'lucide-react';
 
 interface PanCardTabProps {
@@ -43,6 +48,9 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
   const [isLoadingPdf, setIsLoadingPdf] = useState(false);
   const [showAdjustments, setShowAdjustments] = useState(false);
   const [downloadSuccess, setDownloadSuccess] = useState(false);
+  const [downloadedSizeKb, setDownloadedSizeKb] = useState<number | null>(null);
+  const [panPageSelection, setPanPageSelection] = useState<'both' | '1' | '2'>('both');
+  const [downloadStatusMsg, setDownloadStatusMsg] = useState('');
 
   const isCorrection = data.panFormType === 'CORRECTION_CR01';
 
@@ -168,8 +176,12 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
     }
   };
 
-  // 5. Download Completed 2-Page PDF
+  // 5. Download Completed PAN PDF (STRICTLY Payment-Gated, 500 KB – 1024 KB)
   const handleDownloadGeneratedPdf = async () => {
+    if (isPaymentActive && !isPaid) {
+      onRequirePayment?.();
+      return;
+    }
 
     if (!data.panPdfBytes) {
       alert('कृपया आधी अर्जदाराचा २-पानी PAN PDF फॉर्म अपलोड करा. त्यानंतर त्यावर फोटो व सही आपोआप जोडून पूर्ण फाईल डाउनलोड होईल.');
@@ -178,6 +190,8 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
 
     try {
       setIsGeneratingPdf(true);
+      setDownloadStatusMsg('फोटो व स्वाक्षरी PDF वर जोडली जात आहे...');
+      setDownloadedSizeKb(null);
 
       const blob = await generatePanPdfWithOverlays({
         pdfUrlOrBytes: data.panPdfBytes,
@@ -199,23 +213,35 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
         signPage2Height: data.panSignPage2Height
       });
 
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      const prefix = isCorrection ? 'PAN_Correction_CR01' : 'PAN_New_Form49A';
-      link.download = `${prefix}_${data.applicantName ? data.applicantName.replace(/\s+/g, '_') : 'Completed'}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      const rawBytes = new Uint8Array(await blob.arrayBuffer());
+      const pageNumbers =
+        panPageSelection === '1' ? [1] : panPageSelection === '2' ? [2] : [1, 2];
 
+      const fitted = await fitPdfBytesToSizeRange({
+        pdfBytes: rawBytes,
+        pageNumbers,
+        minKb: 500,
+        maxKb: 1024,
+        onProgress: (msg) => setDownloadStatusMsg(msg)
+      });
+
+      const prefix = isCorrection ? 'PAN_Correction_CR01' : 'PAN_New_Form49A';
+      const pageTag =
+        panPageSelection === '1' ? 'Page1' : panPageSelection === '2' ? 'Page2' : 'Pages1to2';
+      triggerBlobDownload(
+        fitted.blob,
+        `${prefix}_${pageTag}_${data.applicantName ? data.applicantName.replace(/\s+/g, '_') : 'Completed'}.pdf`
+      );
+
+      setDownloadedSizeKb(fitted.sizeKb);
       setDownloadSuccess(true);
-      setTimeout(() => setDownloadSuccess(false), 3000);
+      setTimeout(() => setDownloadSuccess(false), 5000);
     } catch (err) {
       console.error('PDF generation error', err);
       alert('PDF तयार करताना त्रुटी आली. कृपया ब्राउझर प्रिंट पर्याय वापरा.');
     } finally {
       setIsGeneratingPdf(false);
+      setDownloadStatusMsg('');
     }
   };
 
@@ -598,7 +624,37 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
       </div>
 
       {/* STEP 5: DOWNLOAD & PRINT ACTIONS */}
-      <div className="space-y-2 pt-1">
+      <div className="space-y-2.5 pt-1">
+        {/* Page selection for PAN PDF */}
+        <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-1.5">
+          <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
+            <span>डाउनलोडसाठी पाने निवडा:</span>
+            <span className="text-emerald-700 font-black">आकार: 500 KB – 1024 KB</span>
+          </div>
+          <div className="grid grid-cols-3 gap-1.5">
+            {(
+              [
+                { key: 'both', label: 'दोन्ही पाने (1–2)' },
+                { key: '1', label: 'फक्त पृष्ठ 1' },
+                { key: '2', label: 'फक्त पृष्ठ 2' }
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => setPanPageSelection(opt.key)}
+                className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                  panPageSelection === opt.key
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                    : 'bg-white text-slate-700 border-slate-300 hover:border-emerald-400'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <button
           type="button"
           onClick={handleDownloadGeneratedPdf}
@@ -608,12 +664,18 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
           {isGeneratingPdf ? (
             <span className="flex items-center gap-2">
               <Loader2 className="w-4 h-4 animate-spin" />
-              <span>२-पानी {isCorrection ? 'दुरुस्ती' : 'नवीन'} PDF तयार होत आहे...</span>
+              <span>{downloadStatusMsg || 'PAN PDF तयार होत आहे (500–1024 KB)...'}</span>
             </span>
           ) : (
             <>
-              <Download className="w-4 h-4 text-emerald-200" />
-              <span>२-पानी संपूर्ण {isCorrection ? 'दुरुस्ती' : 'नवीन'} PAN PDF डाउनलोड करा</span>
+              {isPaymentActive && !isPaid ? (
+                <Lock className="w-4 h-4 text-amber-300 shrink-0" />
+              ) : (
+                <Download className="w-4 h-4 text-emerald-200 shrink-0" />
+              )}
+              <span>
+                {isCorrection ? 'दुरुस्ती' : 'नवीन'} PAN PDF डाउनलोड (500–1024 KB)
+              </span>
               {isPaymentActive && !isPaid && (
                 <span className="ml-1 px-2 py-0.5 bg-amber-400 text-slate-950 text-[10px] font-black rounded-md shadow-2xs">
                   पेमेंट आवश्यक
@@ -624,9 +686,12 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
         </button>
 
         {downloadSuccess && (
-          <div className="p-2.5 bg-emerald-50 border border-emerald-300 rounded-lg text-emerald-900 text-xs font-bold flex items-center justify-center gap-1.5 animate-bounce">
+          <div className="p-2.5 bg-emerald-50 border border-emerald-300 rounded-lg text-emerald-900 text-xs font-bold flex items-center justify-center gap-1.5">
             <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>✓ PAN PDF फोटो आणि स्वाक्षरीसह यशस्वीरित्या डाउनलोड झाली!</span>
+            <span>
+              ✓ PAN PDF यशस्वीरित्या डाउनलोड झाली!
+              {downloadedSizeKb ? ` (आकार: ${downloadedSizeKb} KB)` : ''}
+            </span>
           </div>
         )}
 

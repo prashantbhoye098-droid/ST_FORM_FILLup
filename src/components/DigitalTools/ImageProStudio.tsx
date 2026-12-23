@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import JSZip from 'jszip';
 import {
   Upload,
@@ -25,6 +25,7 @@ import {
   loadImage
 } from '../../utils/imageProcessors';
 import { formatBytes } from '../../utils/pdfWorker';
+import { exportCanvasToTargetKb } from '../../utils/aiBackgroundRemover';
 
 export type ImageProMode =
   | 'img-compress'
@@ -62,6 +63,8 @@ export const ImageProStudio: React.FC<ImageProStudioProps> = ({ mode }) => {
   const [batchItems, setBatchItems] = useState<BatchImageItem[]>([]);
   const [targetFormat, setTargetFormat] = useState<'image/jpeg' | 'image/png' | 'image/webp' | 'image/bmp'>('image/jpeg');
   const [quality, setQuality] = useState(75);
+  const [useTargetKb, setUseTargetKb] = useState(false);
+  const [batchTargetKb, setBatchTargetKb] = useState(100);
   const [bgColor, setBgColor] = useState('#ffffff');
 
   // Single image Crop / Circle / Rotate
@@ -69,12 +72,16 @@ export const ImageProStudio: React.FC<ImageProStudioProps> = ({ mode }) => {
   const [singleName, setSingleName] = useState('image.png');
   const [singlePreview, setSinglePreview] = useState('');
   const [natSize, setNatSize] = useState({ w: 0, h: 0 });
+  const [enhBrightness, setEnhBrightness] = useState(100);
+  const [enhContrast, setEnhContrast] = useState(100);
 
-  // Crop sliders (%)
+  // Crop sliders (%) + visual drag box
   const [cropX, setCropX] = useState(10);
   const [cropY, setCropY] = useState(10);
   const [cropW, setCropW] = useState(80);
   const [cropH, setCropH] = useState(80);
+  const cropStageRef = useRef<HTMLDivElement | null>(null);
+  const cropDragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
 
   // Circle Crop
   const [circleSize, setCircleSize] = useState(512);
@@ -184,16 +191,21 @@ export const ImageProStudio: React.FC<ImageProStudioProps> = ({ mode }) => {
           ctx.fillRect(0, 0, canvas.width, canvas.height);
         }
         ctx.drawImage(img, 0, 0);
-        const outUrl =
-          outMime === 'image/bmp'
-            ? canvas.toDataURL('image/png') // Browser BMP fallback preserves lossless quality
-            : canvas.toDataURL(outMime, outMime === 'image/png' ? undefined : quality / 100);
+        let outUrl: string;
+        if (mode === 'img-compress' && useTargetKb) {
+          outUrl = exportCanvasToTargetKb(canvas, batchTargetKb, bgColor).dataUrl;
+        } else {
+          outUrl =
+            outMime === 'image/bmp'
+              ? canvas.toDataURL('image/png')
+              : canvas.toDataURL(outMime, outMime === 'image/png' ? undefined : quality / 100);
+        }
         const outSize = estimateDataUrlBytes(outUrl);
         updated.push({
           ...item,
           outUrl,
           outSize,
-          outExt: outMime === 'image/bmp' ? 'png' : ext
+          outExt: mode === 'img-compress' && useTargetKb ? 'jpg' : outMime === 'image/bmp' ? 'png' : ext
         });
       }
       setBatchItems(updated);
@@ -234,6 +246,7 @@ export const ImageProStudio: React.FC<ImageProStudioProps> = ({ mode }) => {
         const safeH = Math.min(sh, img.height - sy);
         canvas.width = safeW;
         canvas.height = safeH;
+        ctx.filter = `brightness(${enhBrightness}%) contrast(${enhContrast}%)`;
         ctx.drawImage(img, sx, sy, safeW, safeH, 0, 0, safeW, safeH);
         setSinglePreview(canvas.toDataURL('image/png'));
       } else if (mode === 'img-crop-circle') {
@@ -274,7 +287,7 @@ export const ImageProStudio: React.FC<ImageProStudioProps> = ({ mode }) => {
     } catch {
       // ignore transient decode error
     }
-  }, [singleSrc, mode, cropX, cropY, cropW, cropH, circleSize, circleBorder, circleBorderColor, rotateDeg, flipH, flipV]);
+  }, [singleSrc, mode, cropX, cropY, cropW, cropH, enhBrightness, enhContrast, circleSize, circleBorder, circleBorderColor, rotateDeg, flipH, flipV]);
 
   useEffect(() => {
     if (mode === 'img-crop' || mode === 'img-crop-circle' || mode === 'img-rotate') {
@@ -422,39 +435,79 @@ export const ImageProStudio: React.FC<ImageProStudioProps> = ({ mode }) => {
           </label>
 
           {mode !== 'img-merge' && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
-              <label className="text-xs font-medium text-slate-700 space-y-1">
-                <span>आउटपुट फॉरमॅट</span>
-                <select
-                  value={targetFormat}
-                  onChange={(e) => setTargetFormat(e.target.value as typeof targetFormat)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white text-sm"
-                >
-                  <option value="image/jpeg">JPG / JPEG</option>
-                  <option value="image/webp">WEBP (सर्वात लहान साईज)</option>
-                  <option value="image/png">PNG (पारदर्शक)</option>
-                </select>
-              </label>
-              <label className="text-xs font-medium text-slate-700 space-y-1">
-                <span>क्वालिटी: {quality}%</span>
-                <input
-                  type="range"
-                  min={15}
-                  max={98}
-                  value={quality}
-                  onChange={(e) => setQuality(Number(e.target.value))}
-                  className="w-full accent-indigo-600"
-                />
-              </label>
-              <label className="text-xs font-medium text-slate-700 space-y-1">
-                <span>बॅकग्राउंड रंग (PNG → JPG साठी)</span>
-                <input
-                  type="color"
-                  value={bgColor}
-                  onChange={(e) => setBgColor(e.target.value)}
-                  className="w-full h-9 rounded-lg border border-slate-300 cursor-pointer"
-                />
-              </label>
+            <div className="space-y-3">
+              {mode === 'img-compress' && (
+                <div className="flex flex-wrap items-center gap-3 p-3 rounded-xl bg-indigo-50 border border-indigo-200">
+                  <label className="flex items-center gap-2 text-xs font-bold text-indigo-950 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={useTargetKb}
+                      onChange={(e) => setUseTargetKb(e.target.checked)}
+                      className="rounded text-indigo-600"
+                    />
+                    Exact Target KB मोड (सर्व फोटो ≤ लक्ष्य KB मध्ये)
+                  </label>
+                  {useTargetKb && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="number"
+                        min={15}
+                        max={2000}
+                        value={batchTargetKb}
+                        onChange={(e) => setBatchTargetKb(Math.max(15, Number(e.target.value) || 50))}
+                        className="w-24 px-2 py-1 text-xs font-mono border border-indigo-300 rounded bg-white"
+                      />
+                      <span className="text-xs font-bold text-indigo-800">KB</span>
+                      {[30, 50, 100, 200].map((kb) => (
+                        <button
+                          key={kb}
+                          type="button"
+                          onClick={() => setBatchTargetKb(kb)}
+                          className="px-2 py-1 rounded text-[11px] font-bold bg-white border border-indigo-300 text-indigo-800 hover:bg-indigo-100 cursor-pointer"
+                        >
+                          {kb}KB
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+                <label className="text-xs font-medium text-slate-700 space-y-1">
+                  <span>आउटपुट फॉरमॅट</span>
+                  <select
+                    value={targetFormat}
+                    disabled={mode === 'img-compress' && useTargetKb}
+                    onChange={(e) => setTargetFormat(e.target.value as typeof targetFormat)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white text-sm disabled:opacity-60"
+                  >
+                    <option value="image/jpeg">JPG / JPEG</option>
+                    <option value="image/webp">WEBP (सर्वात लहान साईज)</option>
+                    <option value="image/png">PNG (पारदर्शक)</option>
+                  </select>
+                </label>
+                <label className="text-xs font-medium text-slate-700 space-y-1">
+                  <span>क्वालिटी: {quality}%</span>
+                  <input
+                    type="range"
+                    min={15}
+                    max={98}
+                    disabled={mode === 'img-compress' && useTargetKb}
+                    value={quality}
+                    onChange={(e) => setQuality(Number(e.target.value))}
+                    className="w-full accent-indigo-600 disabled:opacity-50"
+                  />
+                </label>
+                <label className="text-xs font-medium text-slate-700 space-y-1">
+                  <span>बॅकग्राउंड रंग (PNG → JPG साठी)</span>
+                  <input
+                    type="color"
+                    value={bgColor}
+                    onChange={(e) => setBgColor(e.target.value)}
+                    className="w-full h-9 rounded-lg border border-slate-300 cursor-pointer"
+                  />
+                </label>
+              </div>
             </div>
           )}
 
@@ -614,22 +667,42 @@ export const ImageProStudio: React.FC<ImageProStudioProps> = ({ mode }) => {
               <div className="space-y-4">
                 {mode === 'img-crop' && (
                   <>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-1.5">
                       {[
-                        { label: '1:1 चौरस', w: 70, h: 70, x: 15, y: 15 },
-                        { label: 'पूर्ण फोटो', w: 100, h: 100, x: 0, y: 0 },
-                        { label: 'मध्यम क्रॉप', w: 80, h: 80, x: 10, y: 10 }
+                        { label: 'Free', ratio: 0 },
+                        { label: '1:1', ratio: 1 },
+                        { label: '4:3', ratio: 4 / 3 },
+                        { label: '16:9', ratio: 16 / 9 },
+                        { label: '3.5:4.5', ratio: 3.5 / 4.5 },
+                        { label: 'A4', ratio: 210 / 297 },
                       ].map((p) => (
                         <button
                           key={p.label}
                           type="button"
                           onClick={() => {
-                            setCropX(p.x);
-                            setCropY(p.y);
-                            setCropW(p.w);
-                            setCropH(p.h);
+                            if (!p.ratio || !natSize.w || !natSize.h) {
+                              setCropX(10);
+                              setCropY(10);
+                              setCropW(80);
+                              setCropH(80);
+                              return;
+                            }
+                            const imgR = natSize.w / natSize.h;
+                            let wPct = 80;
+                            let hPct = 80;
+                            if (imgR > p.ratio) {
+                              hPct = 84;
+                              wPct = Math.min(100, Math.round((hPct * p.ratio) / imgR));
+                            } else {
+                              wPct = 84;
+                              hPct = Math.min(100, Math.round((wPct * imgR) / p.ratio));
+                            }
+                            setCropW(Math.max(10, wPct));
+                            setCropH(Math.max(10, hPct));
+                            setCropX(Math.round((100 - wPct) / 2));
+                            setCropY(Math.round((100 - hPct) / 2));
                           }}
-                          className="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+                          className="px-2.5 py-1.5 text-xs font-bold bg-slate-100 hover:bg-indigo-100 hover:text-indigo-900 rounded-lg cursor-pointer border border-slate-200"
                         >
                           {p.label}
                         </button>
@@ -658,6 +731,16 @@ export const ImageProStudio: React.FC<ImageProStudioProps> = ({ mode }) => {
                         />
                       </div>
                     ))}
+                    <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200">
+                      <label className="text-[11px] font-medium text-slate-700">
+                        <div className="flex justify-between"><span>Brightness</span><span>{enhBrightness}%</span></div>
+                        <input type="range" min={60} max={150} value={enhBrightness} onChange={(e) => setEnhBrightness(Number(e.target.value))} className="w-full accent-amber-500" />
+                      </label>
+                      <label className="text-[11px] font-medium text-slate-700">
+                        <div className="flex justify-between"><span>Contrast</span><span>{enhContrast}%</span></div>
+                        <input type="range" min={60} max={160} value={enhContrast} onChange={(e) => setEnhContrast(Number(e.target.value))} className="w-full accent-amber-500" />
+                      </label>
+                    </div>
                     <div className="text-xs text-slate-500 tabular-nums">
                       मूळ साईज: {natSize.w} × {natSize.h} px
                     </div>
@@ -768,13 +851,55 @@ export const ImageProStudio: React.FC<ImageProStudioProps> = ({ mode }) => {
                 </div>
               </div>
 
-              <div className="bg-slate-100 rounded-xl p-4 flex items-center justify-center min-h-[280px]">
-                {singlePreview && (
-                  <img
-                    src={singlePreview}
-                    alt="Processed preview"
-                    className="max-h-[340px] max-w-full object-contain rounded-lg shadow-sm"
-                  />
+              <div className="bg-slate-100 rounded-xl p-4 flex flex-col items-center justify-center min-h-[300px] gap-3">
+                {mode === 'img-crop' && singleSrc ? (
+                  <>
+                    <span className="text-[11px] font-semibold text-indigo-800">
+                      निळा क्रॉप बॉक्स बोटा/माऊसने ड्रॅग करून हव्या त्या भागावर ठेवा
+                    </span>
+                    <div
+                      ref={cropStageRef}
+                      onPointerMove={(e) => {
+                        if (!cropDragRef.current || !cropStageRef.current) return;
+                        const rect = cropStageRef.current.getBoundingClientRect();
+                        const dxPct = ((e.clientX - cropDragRef.current.startX) / rect.width) * 100;
+                        const dyPct = ((e.clientY - cropDragRef.current.startY) / rect.height) * 100;
+                        setCropX(Math.max(0, Math.min(100 - cropW, Math.round(cropDragRef.current.origX + dxPct))));
+                        setCropY(Math.max(0, Math.min(100 - cropH, Math.round(cropDragRef.current.origY + dyPct))));
+                      }}
+                      onPointerUp={() => { cropDragRef.current = null; }}
+                      onPointerLeave={() => { cropDragRef.current = null; }}
+                      className="relative inline-block overflow-hidden rounded-lg shadow-sm border border-slate-300 select-none touch-none"
+                    >
+                      <img
+                        src={singleSrc}
+                        alt="Crop source"
+                        className="max-h-[340px] max-w-full block pointer-events-none"
+                      />
+                      <div
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          (e.target as HTMLElement).setPointerCapture(e.pointerId);
+                          cropDragRef.current = { startX: e.clientX, startY: e.clientY, origX: cropX, origY: cropY };
+                        }}
+                        className="absolute border-2 border-indigo-500 bg-indigo-500/15 shadow-[0_0_0_9999px_rgba(15,23,42,0.45)] cursor-move"
+                        style={{
+                          left: `${cropX}%`,
+                          top: `${cropY}%`,
+                          width: `${cropW}%`,
+                          height: `${cropH}%`,
+                        }}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  singlePreview && (
+                    <img
+                      src={singlePreview}
+                      alt="Processed preview"
+                      className="max-h-[340px] max-w-full object-contain rounded-lg shadow-sm"
+                    />
+                  )
                 )}
               </div>
             </div>

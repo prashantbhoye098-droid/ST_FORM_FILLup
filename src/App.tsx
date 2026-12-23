@@ -39,6 +39,7 @@ import { SavedProfilesModal } from './components/SavedProfilesModal';
 import { PrivacyPolicyModal } from './components/LegalModals/PrivacyPolicyModal';
 import { TermsAndAboutModal } from './components/LegalModals/TermsAndAboutModal';
 import { SchemeGuidesModal } from './components/LegalModals/SchemeGuidesModal';
+import { FormPdfDownloadModal } from './components/FormPdfDownloadModal';
 import { AdSenseBanner } from './components/AdSenseBanner';
 import { Footer } from './components/Footer';
 import { SubscribedCenter } from './types/admin';
@@ -63,6 +64,7 @@ import {
   Coins,
   FileCheck,
   Printer,
+  Download,
   ZoomIn,
   ZoomOut,
   Maximize2,
@@ -254,6 +256,8 @@ export default function App() {
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [isPdfDownloadModalOpen, setIsPdfDownloadModalOpen] = useState(false);
+  const [pendingPostPaymentAction, setPendingPostPaymentAction] = useState<'print' | 'pdf_download'>('print');
   const [isProfilesModalOpen, setIsProfilesModalOpen] = useState(false);
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [isTermsModalOpen, setIsTermsModalOpen] = useState(false);
@@ -697,15 +701,27 @@ export default function App() {
 
   // Smart Print Handler with Watermark & Pay Check
   const handlePrintRequest = (all: boolean = true) => {
+    setPrintTarget(all ? 'all' : 'single');
     if (isWatermarkRemoved) {
       executePrint(all);
     } else {
       // Payment required or option to preview
       if (adminSettings.payment.isPaymentSystemActive) {
+        setPendingPostPaymentAction('print');
         setIsPaymentModalOpen(true);
       } else {
         executePrint(all);
       }
+    }
+  };
+
+  // Payment-Gated Compressed PDF Download Handler
+  const handlePdfDownloadRequest = () => {
+    if (isWatermarkRemoved || !adminSettings.payment.isPaymentSystemActive) {
+      setIsPdfDownloadModalOpen(true);
+    } else {
+      setPendingPostPaymentAction('pdf_download');
+      setIsPaymentModalOpen(true);
     }
   };
 
@@ -835,9 +851,9 @@ export default function App() {
 
     if (formData.activeFormCategory === 'SELF_DECLARATIONS_16') {
       return [
-        ...commonStart,
-        { key: 'self_decl', label: adminSettings.tabs.tabSelfDecl || '२. १६ दाखले निवड', icon: FileCheck },
-        { key: 'signatures', label: adminSettings.tabs.tabSignatures || '३. स्वाक्षरी व फोटो', icon: PenTool }
+        { key: 'self_decl', label: adminSettings.tabs.tabSelfDecl || 'दाखला निवडा व माहिती', icon: FileCheck },
+        { key: 'signatures', label: adminSettings.tabs.tabSignatures || 'स्वाक्षरी व फोटो', icon: PenTool },
+        { key: 'center', label: adminSettings.tabs.tabCenter || 'केंद्र व लोगो', icon: Building2 }
       ];
     }
 
@@ -1090,19 +1106,36 @@ export default function App() {
             </div>
 
             {/* Bottom Actions Bar */}
-            <div className="p-3 bg-slate-50 dark:bg-slate-950/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs shrink-0">
-              <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
+            <div className="p-3 bg-slate-50 dark:bg-slate-950/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs shrink-0">
+              <div className="hidden sm:flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
                 <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
                 <span className="text-[11px] font-medium">माहिती आपोआप सेव्ह होते</span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 ml-auto">
+                <button
+                  type="button"
+                  onClick={handlePdfDownloadRequest}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-lg shadow-sm transition-all cursor-pointer whitespace-nowrap"
+                  title={
+                    formData.activeFormCategory === 'PAN_CARD_49A'
+                      ? 'पेमेंट केल्यानंतर PAN PDF डाउनलोड (500–1024 KB)'
+                      : 'पेमेंट केल्यानंतर PDF डाउनलोड (100–400 KB)'
+                  }
+                >
+                  {adminSettings.payment.isPaymentSystemActive && !isWatermarkRemoved ? (
+                    <Lock className="w-3.5 h-3.5 text-amber-200" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5" />
+                  )}
+                  <span>PDF डाउनलोड</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => handlePrintRequest(true)}
-                  className="inline-flex items-center gap-1 px-4 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black text-xs rounded-lg shadow-sm transition-all cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3.5 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black text-xs rounded-lg shadow-sm transition-all cursor-pointer whitespace-nowrap"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  <span>{adminSettings.textOverrides.printButtonText || 'PDF प्रिंट करा'}</span>
+                  <span>{adminSettings.textOverrides.printButtonText || 'प्रिंट करा'}</span>
                 </button>
               </div>
             </div>
@@ -1193,14 +1226,36 @@ export default function App() {
                   </button>
                 )}
 
+                {/* Dedicated Payment-Gated PDF Download Button (Range + KB limit) */}
+                <button
+                  type="button"
+                  onClick={handlePdfDownloadRequest}
+                  className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold text-xs rounded-md shadow-sm transition-colors whitespace-nowrap cursor-pointer"
+                  title={
+                    formData.activeFormCategory === 'PAN_CARD_49A'
+                      ? 'पॅन कार्ड PDF डाउनलोड (500–1024 KB) • पेमेंट आवश्यक'
+                      : 'पाने निवडून PDF डाउनलोड (100–400 KB) • पेमेंट आवश्यक'
+                  }
+                >
+                  {adminSettings.payment.isPaymentSystemActive && !isWatermarkRemoved ? (
+                    <Lock className="w-3.5 h-3.5 text-amber-300" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5" />
+                  )}
+                  <span className="hidden sm:inline">
+                    PDF डाउनलोड ({formData.activeFormCategory === 'PAN_CARD_49A' ? '500–1024 KB' : '100–400 KB'})
+                  </span>
+                  <span className="sm:hidden">PDF</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => handlePrintRequest(true)}
                   className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs rounded-md shadow-sm transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <Printer className="w-4 h-4" />
-                  <span className="hidden sm:inline">{totalPages > 1 ? `सर्व ${totalPages} पाने PDF प्रिंट` : 'PDF डाउनलोड / प्रिंट'}</span>
-                  <span className="sm:hidden">PDF प्रिंट</span>
+                  <span className="hidden sm:inline">{totalPages > 1 ? `सर्व ${totalPages} पाने प्रिंट` : 'प्रिंट'}</span>
+                  <span className="sm:hidden">प्रिंट</span>
                 </button>
               </div>
             </div>
@@ -1476,10 +1531,28 @@ export default function App() {
           }
           setHasPaidCurrentDoc(true);
           setPaymentConfirmedNotice(true);
+          const nextAction = pendingPostPaymentAction;
           setTimeout(() => {
-            executePrint(printTarget === 'all');
-          }, 350);
+            if (nextAction === 'pdf_download') {
+              setIsPdfDownloadModalOpen(true);
+            } else {
+              executePrint(printTarget === 'all');
+            }
+          }, 300);
         }}
+      />
+
+      {/* Payment-Gated Compressed PDF Download Modal (Page Range + KB Limit) */}
+      <FormPdfDownloadModal
+        isOpen={isPdfDownloadModalOpen}
+        onClose={() => setIsPdfDownloadModalOpen(false)}
+        formData={{
+          ...formData,
+          isWatermarkRemoved: isWatermarkRemoved || !adminSettings.payment.isPaymentSystemActive
+        }}
+        totalPages={totalPages}
+        activePagePreview={activePagePreview}
+        onFallbackPrint={(all) => executePrint(all)}
       />
 
       {/* Saved Profiles / Village Templates Modal */}

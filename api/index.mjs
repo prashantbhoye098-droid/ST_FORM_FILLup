@@ -2,6 +2,73 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
+import { GoogleGenAI } from '@google/genai';
+
+const GEMINI_MODEL = 'gemini-helium';
+const ALLOWED_IMAGE_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf']);
+let cachedGeminiClient = null;
+let cachedGeminiKey = '';
+
+function getGeminiClient() {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) return null;
+  if (!cachedGeminiClient || cachedGeminiKey !== apiKey) {
+    cachedGeminiKey = apiKey;
+    cachedGeminiClient = new GoogleGenAI({
+      apiKey,
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    });
+  }
+  return cachedGeminiClient;
+}
+
+function parseDataUrlOrBase64(rawInput, fallbackMime = 'image/jpeg') {
+  if (typeof rawInput !== 'string') return null;
+  const trimmed = rawInput.trim();
+  if (!trimmed) return null;
+  let mimeType = fallbackMime;
+  let base64Data = trimmed;
+  const match = /^data:([a-zA-Z0-9.+/-]+);base64,([A-Za-z0-9+/=\s]+)$/.exec(trimmed);
+  if (match) {
+    mimeType = match[1].toLowerCase();
+    base64Data = match[2].replace(/\s+/g, '');
+  } else {
+    base64Data = trimmed.replace(/\s+/g, '');
+  }
+  if (mimeType === 'image/jpg') mimeType = 'image/jpeg';
+  if (!ALLOWED_IMAGE_MIME.has(mimeType)) return null;
+  // ~6MB binary limit (~8MB base64)
+  if (!base64Data || base64Data.length > 8 * 1024 * 1024) return null;
+  return { mimeType, base64Data };
+}
+
+function mapGeminiError(err) {
+  const msg = err instanceof Error ? err.message : String(err || 'Unknown AI error');
+  const status = Number(err?.status || err?.statusCode || 0);
+  const lower = msg.toLowerCase();
+  if (status === 401 || status === 403 || lower.includes('permission_denied') || lower.includes('api_key_invalid')) {
+    return {
+      httpStatus: 502,
+      error: 'AI API Key अवैध आहे किंवा परवानगी नाही. कृपया Settings > Secrets मध्ये तपासा.',
+    };
+  }
+  if (status === 429 || lower.includes('resource_exhausted') || lower.includes('quota')) {
+    return {
+      httpStatus: 429,
+      error: 'AI वापर मर्यादा (quota) तात्पुरती पूर्ण झाली आहे. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा.',
+    };
+  }
+  if (status === 404 || lower.includes('not_found')) {
+    return {
+      httpStatus: 502,
+      error: 'AI मॉडेल उपलब्ध नाही. कृपया सर्व्हर कॉन्फिगरेशन तपासा.',
+    };
+  }
+  return {
+    httpStatus: 502,
+    error: `AI सेवेकडून त्रुटी आली: ${msg.slice(0, 180)}`,
+  };
+}
 
 export const config = {
   api: {
@@ -1090,6 +1157,276 @@ export default async function handler(req, res) {
         return sendJson(res, 200, { ok: true, centers, storageMode: getStorageMode() });
       }
       return sendJson(res, 405, { error: 'Method not allowed' });
+    }
+
+    // 11. GET /api/ai/status
+    if (pathname === '/api/ai/status') {
+      if (method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
+      const configured = Boolean((process.env.GEMINI_API_KEY || '').trim());
+      return sendJson(res, 200, { configured, model: GEMINI_MODEL });
+    }
+
+    // 12. POST /api/ai/ocr (Marathi + English printed & handwritten OCR)
+    if (pathname === '/api/ai/ocr') {
+      if (method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      const ai = getGeminiClient();
+      if (!ai) {
+        return sendJson(res, 503, {
+          error: 'AI OCR सेवा सर्व्हरवर सक्रिय नाही. कृपया सर्व्हर Environment मध्ये GEMINI_API_KEY सेट करा.',
+        });
+      }
+      let body = {};
+      try {
+        body = await readJsonBody(req, 9 * 1024 * 1024);
+      } catch (err) {
+        const tooLarge = err instanceof Error && err.message === 'Payload too large';
+        return sendJson(res, tooLarge ? 413 : 400, {
+          error: tooLarge ? 'फोटो खूप मोठा आहे (कमाल 6MB).' : 'Invalid JSON body',
+        });
+      }
+      const parsedMedia = parseDataUrlOrBase64(body.imageBase64, body.mimeType || 'image/jpeg');
+      if (!parsedMedia) {
+        return sendJson(res, 400, { error: 'कृपया वैध JPG, PNG, WebP किंवा PDF फाईल पाठवा (कमाल 6MB).' });
+      }
+      const mode = body.mode === 'structured_doc' ? 'structured_doc' : 'text';
+      const prompt =
+        mode === 'structured_doc'
+          ? 'या कागदपत्रातील सर्व मराठी, हिंदी आणि इंग्रजी मजकूर अचूकपणे (हस्तलिखित असल्यास तेही) वाचा आणि जसाच्या तसा खाली लिहा. सारणी/तक्त्याचे स्वरूप शक्य तितके नीट ठेवा. कोणतीही स्वतःची टिप्पणी किंवा markdown code fences जोडू नका.'
+          : 'Extract ALL visible text (Marathi/Devanagari, Hindi, English, numbers, dates, handwritten or printed) accurately from this document image. Preserve line breaks and paragraph structure. Output ONLY the extracted text without extra commentary or markdown fences.';
+      try {
+        const interaction = await ai.interactions.create({
+          model: GEMINI_MODEL,
+          input: [
+            {
+              type: parsedMedia.mimeType === 'application/pdf' ? 'document' : 'image',
+              mime_type: parsedMedia.mimeType,
+              data: parsedMedia.base64Data,
+            },
+            { type: 'text', text: prompt },
+          ],
+          system_instruction:
+            'You are a high-accuracy OCR engine specialized in Indian government documents, Marathi (Devanagari), Hindi, and English printed and handwritten text. Never fabricate unreadable text; mark unclear words as [?].',
+          generation_config: { thinking_level: 'low' },
+          store: false,
+        });
+        const text = (interaction.output_text || '').trim();
+        return sendJson(res, 200, { ok: true, text, model: GEMINI_MODEL });
+      } catch (err) {
+        const mapped = mapGeminiError(err);
+        return sendJson(res, mapped.httpStatus, { error: mapped.error });
+      }
+    }
+
+    // 13. POST /api/ai/write (Marathi/English formal application, resume, poster, text polish)
+    if (pathname === '/api/ai/write') {
+      if (method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      const ai = getGeminiClient();
+      if (!ai) {
+        return sendJson(res, 503, {
+          error: 'AI लेखन सेवा सर्व्हरवर सक्रिय नाही. कृपया सर्व्हर Environment मध्ये GEMINI_API_KEY सेट करा.',
+        });
+      }
+      let body = {};
+      try {
+        body = await readJsonBody(req, 128 * 1024);
+      } catch {
+        return sendJson(res, 400, { error: 'Invalid JSON body' });
+      }
+      const task = clampStr(body.task, 40).trim();
+      const details = clampStr(body.details, 3000).trim();
+      const language = body.language === 'english' ? 'English' : 'Marathi (Devanagari)';
+      if (!details) {
+        return sendJson(res, 400, { error: 'कृपया विषय किंवा थोडक्यात माहिती प्रविष्ट करा.' });
+      }
+
+      try {
+        if (task === 'application') {
+          const interaction = await ai.interactions.create({
+            model: GEMINI_MODEL,
+            input: `Write a formal, official Indian/Maharashtra government application letter in ${language} based on this brief request:\n${details}`,
+            system_instruction:
+              'You draft crisp, respectful, properly formatted official government applications in pure Marathi (Devanagari) or English as requested. Keep placeholders like [नाव], [पत्ता], [मोबाईल नं.] where user details are missing. Output strictly JSON matching the schema.',
+            generation_config: { thinking_level: 'low' },
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  toTitle: { type: 'string', description: 'Recipient authority title, e.g. मा. तहसीलदार साहेब' },
+                  toAddress: { type: 'string', description: 'Recipient office address lines' },
+                  subject: { type: 'string', description: 'Concise official subject line' },
+                  body: { type: 'string', description: 'Full formal multi-paragraph application body with respectful tone' },
+                },
+                required: ['toTitle', 'toAddress', 'subject', 'body'],
+              },
+            },
+            store: false,
+          });
+          const data = JSON.parse((interaction.output_text || '{}').trim());
+          return sendJson(res, 200, { ok: true, result: data, model: GEMINI_MODEL });
+        }
+
+        if (task === 'resume') {
+          const interaction = await ai.interactions.create({
+            model: GEMINI_MODEL,
+            input: `Create polished, ATS-friendly resume content in ${language} from these candidate details:\n${details}`,
+            system_instruction:
+              'You are a professional HR resume writer for Indian job seekers. Generate concise, impactful, truthful content without exaggerating missing facts. Output strictly JSON matching the schema.',
+            generation_config: { thinking_level: 'low' },
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  summary: { type: 'string', description: '2-3 line strong career objective / professional summary' },
+                  experience: { type: 'string', description: 'Concise bullet points separated by newlines' },
+                  skills: { type: 'string', description: 'Comma-separated relevant skills' },
+                  declaration: { type: 'string', description: 'Short professional resume declaration line' },
+                },
+                required: ['summary', 'experience', 'skills', 'declaration'],
+              },
+            },
+            store: false,
+          });
+          const data = JSON.parse((interaction.output_text || '{}').trim());
+          return sendJson(res, 200, { ok: true, result: data, model: GEMINI_MODEL });
+        }
+
+        if (task === 'poster') {
+          const interaction = await ai.interactions.create({
+            model: GEMINI_MODEL,
+            input: `Create catchy, high-converting shop/service poster copy in ${language} for:\n${details}`,
+            system_instruction:
+              'You write punchy, trustworthy poster/banner marketing copy for Indian digital service centers (CSC/Maha E-Seva/Cyber Cafe) and local businesses. Keep headlines short so they fit on a poster canvas. Output strictly JSON matching the schema.',
+            generation_config: { thinking_level: 'low' },
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  headline: { type: 'string', description: 'Short catchy poster headline (3-6 words)' },
+                  subheadline: { type: 'string', description: 'Attractive tagline (6-12 words)' },
+                  bullets: {
+                    type: 'array',
+                    items: { type: 'string' },
+                    description: '4 to 6 short service highlights/bullet lines',
+                  },
+                  offerText: { type: 'string', description: 'Short call-to-action or offer badge text' },
+                },
+                required: ['headline', 'subheadline', 'bullets', 'offerText'],
+              },
+            },
+            store: false,
+          });
+          const data = JSON.parse((interaction.output_text || '{}').trim());
+          return sendJson(res, 200, { ok: true, result: data, model: GEMINI_MODEL });
+        }
+
+        // Default: enhance_text
+        const interaction = await ai.interactions.create({
+          model: GEMINI_MODEL,
+          input: `Improve grammar, clarity, and official tone in ${language}. Keep meaning intact and return only the improved text:\n${details}`,
+          generation_config: { thinking_level: 'low' },
+          store: false,
+        });
+        return sendJson(res, 200, {
+          ok: true,
+          result: { text: (interaction.output_text || '').trim() },
+          model: GEMINI_MODEL,
+        });
+      } catch (err) {
+        const mapped = mapGeminiError(err);
+        return sendJson(res, mapped.httpStatus, { error: mapped.error });
+      }
+    }
+
+    // 14. POST /api/ai/photo-check (Passport / PAN / Exam photo compliance audit)
+    if (pathname === '/api/ai/photo-check') {
+      if (method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      const ai = getGeminiClient();
+      if (!ai) {
+        return sendJson(res, 503, {
+          error: 'AI फोटो तपासणी सेवा सर्व्हरवर सक्रिय नाही. कृपया सर्व्हर Environment मध्ये GEMINI_API_KEY सेट करा.',
+        });
+      }
+      let body = {};
+      try {
+        body = await readJsonBody(req, 9 * 1024 * 1024);
+      } catch (err) {
+        const tooLarge = err instanceof Error && err.message === 'Payload too large';
+        return sendJson(res, tooLarge ? 413 : 400, {
+          error: tooLarge ? 'फोटो खूप मोठा आहे (कमाल 6MB).' : 'Invalid JSON body',
+        });
+      }
+      const parsedMedia = parseDataUrlOrBase64(body.imageBase64, body.mimeType || 'image/jpeg');
+      if (!parsedMedia || parsedMedia.mimeType === 'application/pdf') {
+        return sendJson(res, 400, { error: 'कृपया वैध JPG/PNG/WebP फोटो पाठवा.' });
+      }
+      const purposeMap = {
+        passport: 'Indian Passport / Visa (3.5×4.5 cm, plain white/light background, straight face, both ears visible, no glare)',
+        pan: 'PAN Card / Aadhaar (plain white/light background, sharp face, good lighting, centered shoulders)',
+        exam: 'SSC / MPSC / UPSC / Police / NEET Exam Photo (plain light background, clear front-facing portrait, neutral expression, no shadows)',
+      };
+      const purposeDesc = purposeMap[body.purpose] || purposeMap.passport;
+
+      try {
+        const interaction = await ai.interactions.create({
+          model: GEMINI_MODEL,
+          input: [
+            {
+              type: 'image',
+              mime_type: parsedMedia.mimeType,
+              data: parsedMedia.base64Data,
+            },
+            {
+              type: 'text',
+              text: `Evaluate this portrait photo strictly for: ${purposeDesc}. Reply in concise, practical Marathi (Devanagari).`,
+            },
+          ],
+          system_instruction:
+            'You are an official Indian passport & government form photo quality inspector. Check face framing, head tilt, background uniformity/color, lighting/shadows, sharpness/blur, eyes open, glasses glare, and clothing contrast. Output strictly JSON matching the schema.',
+          generation_config: { thinking_level: 'low' },
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                score: { type: 'integer', description: 'Overall compliance score from 0 to 100' },
+                status: { type: 'string', description: 'One of: pass, warning, fail' },
+                summary: { type: 'string', description: 'One short Marathi sentence summarizing readiness' },
+                checks: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      label: { type: 'string', description: 'Short Marathi check name' },
+                      ok: { type: 'boolean' },
+                      note: { type: 'string', description: 'Short Marathi note or fix tip' },
+                    },
+                    required: ['label', 'ok', 'note'],
+                  },
+                },
+                tips: {
+                  type: 'array',
+                  items: { type: 'string' },
+                  description: 'Up to 3 actionable Marathi improvement tips',
+                },
+              },
+              required: ['score', 'status', 'summary', 'checks', 'tips'],
+            },
+          },
+          store: false,
+        });
+        const data = JSON.parse((interaction.output_text || '{}').trim());
+        return sendJson(res, 200, { ok: true, result: data, model: GEMINI_MODEL });
+      } catch (err) {
+        const mapped = mapGeminiError(err);
+        return sendJson(res, mapped.httpStatus, { error: mapped.error });
+      }
     }
 
     return sendJson(res, 404, { error: `API route not found: ${pathname}` });

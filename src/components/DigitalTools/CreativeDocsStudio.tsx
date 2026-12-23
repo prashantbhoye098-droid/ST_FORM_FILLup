@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { PDFDocument } from 'pdf-lib';
-import { Upload, Download, CheckCircle2 } from 'lucide-react';
+import { Upload, Download, CheckCircle2, Sparkles, RefreshCw, AlertCircle } from 'lucide-react';
 import { dataUrlToUint8Array, downloadBlob, downloadDataUrl, loadImage } from '../../utils/imageProcessors';
+import { AiApplicationResult, AiPosterResult, AiResumeResult, runAiWriter } from '../../utils/aiClient';
 import { ToolLogoIcon } from './ToolLogoIcons';
 
 export type CreativeDocMode =
@@ -60,6 +61,10 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number): s
 export const CreativeDocsStudio: React.FC<CreativeDocsStudioProps> = ({ mode }) => {
   const [notice, setNotice] = useState('');
   const [previewUrl, setPreviewUrl] = useState('');
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiLang, setAiLang] = useState<'marathi' | 'english'>('marathi');
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState('');
 
   // Marriage Biodata
   const [bioTheme, setBioTheme] = useState('#881337');
@@ -130,7 +135,52 @@ export const CreativeDocsStudio: React.FC<CreativeDocsStudioProps> = ({ mode }) 
     r.readAsDataURL(f);
   };
 
+  const handleAiGenerate = async (task: 'application' | 'resume' | 'poster') => {
+    const prompt = aiPrompt.trim();
+    if (!prompt) {
+      setAiError('कृपया आधी थोडक्यात विषय किंवा माहिती लिहा.');
+      return;
+    }
+    setAiBusy(true);
+    setAiError('');
+    setNotice('');
+    try {
+      if (task === 'application') {
+        const res = await runAiWriter<AiApplicationResult>('application', prompt, aiLang);
+        setAppTo(`${res.toTitle}\n${res.toAddress}`);
+        setAppSubject(res.subject);
+        setAppBody(res.body);
+        setNotice('AI ने शासकीय अर्ज तयार केला! आवश्यक असल्यास थोडे बदल करा.');
+      } else if (task === 'resume') {
+        const res = await runAiWriter<AiResumeResult>('resume', prompt, aiLang);
+        if (res.summary) setResSummary(res.summary);
+        if (res.experience) setResExp(res.experience);
+        if (res.skills) setResSkills(res.skills);
+        setNotice('AI ने प्रोफेशनल रेझ्युमे मजकूर भरला!');
+      } else {
+        const res = await runAiWriter<AiPosterResult>('poster', prompt, aiLang);
+        if (res.headline) setPosterTitle(res.headline);
+        if (res.subheadline) setPosterTagline(res.subheadline);
+        if (Array.isArray(res.bullets) && res.bullets.length) {
+          setPosterServices(res.bullets.map((b) => (b.startsWith('•') ? b : `• ${b}`)).join('\n'));
+        }
+        setNotice('AI ने आकर्षक पोस्टर मजकूर तयार केला!');
+      }
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : 'AI लेखन अयशस्वी.');
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
   const renderCanvas = useCallback(async () => {
+    if (document.fonts?.ready) {
+      try {
+        await document.fonts.ready;
+      } catch {
+        // ignore font wait errors
+      }
+    }
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -481,6 +531,13 @@ export const CreativeDocsStudio: React.FC<CreativeDocsStudioProps> = ({ mode }) 
         </div>
       )}
 
+      {aiError && (
+        <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs font-medium text-amber-900 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{aiError}</span>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="space-y-3">
           {mode === 'marriage-biodata' && (
@@ -513,6 +570,38 @@ export const CreativeDocsStudio: React.FC<CreativeDocsStudioProps> = ({ mode }) 
 
           {mode === 'resume-maker' && (
             <>
+              <div className="p-3 rounded-xl bg-purple-50 border border-purple-200 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-purple-950 flex items-center gap-1">
+                    <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+                    AI रेझ्युमे लेखक (1-Click)
+                  </span>
+                  <select
+                    value={aiLang}
+                    onChange={(e) => setAiLang(e.target.value as 'marathi' | 'english')}
+                    className="text-[11px] font-bold px-2 py-0.5 border border-purple-300 rounded bg-white"
+                  >
+                    <option value="english">English</option>
+                    <option value="marathi">मराठी</option>
+                  </select>
+                </div>
+                <textarea
+                  rows={2}
+                  placeholder="तुमचे शिक्षण, पद व अनुभव थोडक्यात लिहा (उदा. B.Com, 2 वर्षे Computer Operator, MS-CIT, Marathi Typing)"
+                  value={aiPrompt}
+                  onChange={(e) => setAiPrompt(e.target.value)}
+                  className="w-full px-2.5 py-1.5 text-xs border border-purple-200 rounded-lg bg-white"
+                />
+                <button
+                  type="button"
+                  disabled={aiBusy}
+                  onClick={() => handleAiGenerate('resume')}
+                  className="w-full py-1.5 bg-purple-600 hover:bg-purple-700 disabled:bg-slate-300 text-white text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  {aiBusy ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                  AI ने Summary, Experience व Skills लिहा
+                </button>
+              </div>
               <div className="flex flex-wrap gap-2 items-center">
                 <label className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-semibold cursor-pointer">
                   <Upload className="w-3.5 h-3.5" /> फोटो अपलोड
@@ -557,6 +646,38 @@ export const CreativeDocsStudio: React.FC<CreativeDocsStudioProps> = ({ mode }) 
 
           {mode === 'application-maker' && (
             <>
+              <div className="p-3 rounded-xl bg-purple-50 border border-purple-200 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-purple-950 flex items-center gap-1">
+                    <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+                    AI अर्ज लेखक (कोणताही विषय लिहा)
+                  </span>
+                  <select
+                    value={aiLang}
+                    onChange={(e) => setAiLang(e.target.value as 'marathi' | 'english')}
+                    className="text-[11px] font-bold px-2 py-0.5 border border-purple-300 rounded bg-white"
+                  >
+                    <option value="marathi">मराठी</option>
+                    <option value="english">English</option>
+                  </select>
+                </div>
+                <textarea
+                  rows={2}
+                  placeholder="उदा. तहसिलदारांना ७/१२ वरून नाव कमी करून वारस नोंदणी करण्यासाठी अर्ज लिहा"
+                  value={aiPrompt}
+                  onChange={(e) => setAiPrompt(e.target.value)}
+                  className="w-full px-2.5 py-1.5 text-xs border border-purple-200 rounded-lg bg-white"
+                />
+                <button
+                  type="button"
+                  disabled={aiBusy}
+                  onClick={() => handleAiGenerate('application')}
+                  className="w-full py-1.5 bg-purple-600 hover:bg-purple-700 disabled:bg-slate-300 text-white text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  {aiBusy ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                  AI ने अधिकृत अर्ज तयार करा
+                </button>
+              </div>
               <select
                 value={appTemplate}
                 onChange={(e) => {
@@ -582,6 +703,28 @@ export const CreativeDocsStudio: React.FC<CreativeDocsStudioProps> = ({ mode }) 
 
           {mode === 'poster-maker' && (
             <>
+              <div className="p-3 rounded-xl bg-purple-50 border border-purple-200 space-y-2">
+                <span className="text-xs font-bold text-purple-950 flex items-center gap-1">
+                  <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+                  AI पोस्टर कॉपी रायटर
+                </span>
+                <textarea
+                  rows={2}
+                  placeholder="उदा. नवीन झेरॉक्स व ऑनलाईन सेवा केंद्रासाठी आकर्षक ऑफर पोस्टर लिहा"
+                  value={aiPrompt}
+                  onChange={(e) => setAiPrompt(e.target.value)}
+                  className="w-full px-2.5 py-1.5 text-xs border border-purple-200 rounded-lg bg-white"
+                />
+                <button
+                  type="button"
+                  disabled={aiBusy}
+                  onClick={() => handleAiGenerate('poster')}
+                  className="w-full py-1.5 bg-purple-600 hover:bg-purple-700 disabled:bg-slate-300 text-white text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  {aiBusy ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                  AI ने आकर्षक पोस्टर मजकूर लिहा
+                </button>
+              </div>
               <div className="flex flex-wrap gap-2 items-center">
                 <label className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-semibold cursor-pointer">
                   <Upload className="w-3.5 h-3.5" /> लोगो जोडा
