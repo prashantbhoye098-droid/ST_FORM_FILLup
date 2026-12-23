@@ -1314,6 +1314,140 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                         </div>
                       </div>
                     )}
+
+                    {/* Digital / Seva Tools Per-Tool Pricing */}
+                    <div className="p-3.5 bg-indigo-50/70 rounded-xl border-2 border-indigo-200 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <div className="text-xs font-black text-indigo-950 flex items-center gap-1.5">
+                            <span>डिजिटल सेवा केंद्र टूल्स दर (Seva Tools Pricing)</span>
+                          </div>
+                          <div className="text-[10px] text-indigo-700 font-semibold">
+                            ₹0 ठेवलेले टूल मोफत राहील; कोणतीही रक्कम टाकताच त्या टूलसाठी AmPay पेमेंट सुरू होईल.
+                          </div>
+                        </div>
+                        <label className="flex items-center gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-indigo-200 cursor-pointer text-[11px] font-black text-indigo-900">
+                          <input
+                            type="checkbox"
+                            checked={draft.payment.toolFeesEnabled !== false}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                payment: {
+                                  ...prev.payment,
+                                  toolFeesEnabled: e.target.checked
+                                }
+                              }))
+                            }
+                            className="w-4 h-4 accent-indigo-600 rounded"
+                          />
+                          <span>टूल्स पेमेंट {draft.payment.toolFeesEnabled !== false ? 'चालू' : 'बंद'}</span>
+                        </label>
+                      </div>
+
+                      {draft.payment.toolFeesEnabled !== false && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                          {(
+                            [
+                              { key: 'pvcCropFee', label: 'PVC स्मार्ट कार्ड व ID क्रॉप', sub: 'Front व Back क्रॉप' },
+                              { key: 'passportFee', label: 'पासपोर्ट फोटो मेकर', sub: '4×6 व A4 शीट' },
+                              { key: 'photoSigJoinerFee', label: 'फोटो व सही जॉईनर (DOP)', sub: 'नाव-तारीख व सही' },
+                              { key: 'docScannerFee', label: 'डॉक्युमेंट स्कॅनर', sub: 'मॅजिक व झेरॉक्स' },
+                              { key: 'bgRemoverFee', label: 'बॅकग्राउंड रिमूव्हर', sub: 'White / Blue / PNG' },
+                              { key: 'photoResizerFee', label: 'फोटो रिझायझर व KB फिक्सर', sub: 'Pixels व KB' },
+                              { key: 'pdfCompressFee', label: 'PDF कॉम्प्रेसर', sub: '50–100 KB कमी' },
+                              { key: 'pdfIncreaseFee', label: 'PDF साईज इन्क्रीझर', sub: 'किमान KB वाढवा' },
+                              { key: 'pdfMergeSplitFee', label: 'Merge, Split & Organize PDF', sub: 'जोडा, काढा, फिरवा' },
+                              { key: 'pdfToJpgFee', label: 'PDF to JPG / Image', sub: 'हाय-क्वालिटी इमेज' },
+                              { key: 'jpgToPdfFee', label: 'JPG / Image to PDF', sub: 'A4 PDF मर्ज' },
+                              { key: 'pdfProFee', label: 'PDF Pro संच (9 टूल्स)', sub: 'Crop, Watermark, Unlock, Text' },
+                              { key: 'imageProFee', label: 'Image Pro संच (6 टूल्स)', sub: 'Batch, Convert, Crop, Merge' },
+                              { key: 'utilitiesFee', label: 'GIF, ZIP व युटिलिटी (7 टूल्स)', sub: 'GIF, ZIP, Barcode, Password' },
+                              { key: 'photoPrintFee', label: 'फोटो प्रिंट, QR व अल्बम (5 टूल्स)', sub: '4×6/A4, Notary, Joint, QR' },
+                              { key: 'creativeStudioFee', label: 'क्रिएटिव्ह स्टुडिओ (5 टूल्स)', sub: 'Resume, Biodata, ID, अर्ज, पोस्टर' }
+                            ] as const
+                          ).map((item) => {
+                            const currentFees = draft.payment.toolFees || {
+                              pvcCropFee: 0,
+                              passportFee: 0,
+                              bgRemoverFee: 0,
+                              photoResizerFee: 0,
+                              pdfCompressFee: 0,
+                              pdfIncreaseFee: 0,
+                              pdfToJpgFee: 0,
+                              jpgToPdfFee: 0,
+                              pdfMergeSplitFee: 0,
+                              docScannerFee: 0,
+                              photoSigJoinerFee: 0,
+                              pdfProFee: 0,
+                              imageProFee: 0,
+                              utilitiesFee: 0,
+                              photoPrintFee: 0,
+                              creativeStudioFee: 0
+                            };
+                            const value = currentFees[item.key] ?? 0;
+                            return (
+                              <div
+                                key={item.key}
+                                className="p-2.5 bg-white rounded-xl border border-indigo-200 shadow-2xs flex items-center justify-between gap-2"
+                              >
+                                <div className="min-w-0">
+                                  <div className="text-[11px] font-black text-slate-800 truncate">
+                                    {item.label}
+                                  </div>
+                                  <div className="text-[10px] text-slate-400">
+                                    {value > 0 ? `₹${value} पेड` : `${item.sub} · मोफत`}
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-1 font-bold shrink-0">
+                                  <span className="text-slate-400 font-mono text-xs">₹</span>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    max="5000"
+                                    value={value}
+                                    onChange={(e) => {
+                                      const parsed = parseInt(e.target.value, 10);
+                                      const safeVal = Number.isFinite(parsed)
+                                        ? Math.max(0, Math.min(5000, parsed))
+                                        : 0;
+                                      setDraft((prev) => ({
+                                        ...prev,
+                                        payment: {
+                                          ...prev.payment,
+                                          toolFees: {
+                                            ...(prev.payment.toolFees || {
+                                              pvcCropFee: 0,
+                                              passportFee: 0,
+                                              bgRemoverFee: 0,
+                                              photoResizerFee: 0,
+                                              pdfCompressFee: 0,
+                                              pdfIncreaseFee: 0,
+                                              pdfToJpgFee: 0,
+                                              jpgToPdfFee: 0,
+                                              pdfMergeSplitFee: 0,
+                                              docScannerFee: 0,
+                                              photoSigJoinerFee: 0,
+                                              pdfProFee: 0,
+                                              imageProFee: 0,
+                                              utilitiesFee: 0,
+                                              photoPrintFee: 0,
+                                              creativeStudioFee: 0
+                                            }),
+                                            [item.key]: safeVal
+                                          }
+                                        }
+                                      }));
+                                    }}
+                                    className="w-16 px-1.5 py-1 text-center font-mono font-black text-xs border border-indigo-300 rounded-lg bg-indigo-50/50"
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   {/* Anti-Theft & Copy Protection */}
@@ -2269,7 +2403,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                           }))
                         }
                         className="w-full text-xs font-bold px-3 py-2 border border-slate-300 rounded-xl"
-                        placeholder="उदा. आपले सरकार सेवा केंद्र"
+                        placeholder="उदा. MAULISERVICES.IN"
                       />
                     </div>
 
@@ -2543,8 +2677,11 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                       )}
                     </div>
                     <div>
-                      <div className="text-xs font-bold text-slate-900">केंद्राचा स्वतःचा लोगो</div>
-                      <div className="flex gap-2 items-center mt-1">
+                      <div className="text-xs font-bold text-slate-900">वेबसाईट मुख्य लोगो (Header Logo)</div>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        येथे अपलोड केलेला लोगो डाव्या कोपऱ्यात MAULISERVICES.IN जवळ सर्व ब्राउझरवरील वापरकर्त्यांना दिसेल. सेव्ह केल्यावर बदल लागू होतील.
+                      </p>
+                      <div className="flex gap-2 items-center mt-1.5">
                         <label className="inline-flex items-center gap-1 px-3 py-1 bg-slate-800 text-white rounded text-xs font-bold cursor-pointer hover:bg-slate-700">
                           <Upload className="w-3 h-3" />
                           <span>लोगो अपलोड</span>
@@ -2564,7 +2701,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                                 branding: { ...prev.branding, centerLogoUrl: '' }
                               }))
                             }
-                            className="text-xs text-red-600 hover:underline"
+                            className="text-xs text-red-600 hover:underline cursor-pointer"
                           >
                             काढून टाका
                           </button>

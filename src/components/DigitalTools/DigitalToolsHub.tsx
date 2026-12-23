@@ -1,15 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  CreditCard,
-  Camera,
-  Wand2,
-  Scaling,
-  FileArchive,
-  ArrowUpRight,
-  FileImage,
-  FileUp,
-  Sparkles
+  Search,
+  Zap,
+  CheckCircle2,
+  ArrowLeft,
+  Lock
 } from 'lucide-react';
+import { AdminSettings } from '../../types/admin';
+import { ToolLogoIcon } from './ToolLogoIcons';
 import { PvcCardMakerTool } from './PvcCardMakerTool';
 import { PassportPhotoMakerTool } from './PassportPhotoMakerTool';
 import { BackgroundRemoverTool } from './BackgroundRemoverTool';
@@ -18,186 +16,484 @@ import { PdfCompressorTool } from './PdfCompressorTool';
 import { PdfIncreaserTool } from './PdfIncreaserTool';
 import { PdfToJpgTool } from './PdfToJpgTool';
 import { JpgToPdfTool } from './JpgToPdfTool';
+import { PdfMergeSplitTool } from './PdfMergeSplitTool';
+import { DocumentScannerTool } from './DocumentScannerTool';
+import { PhotoSignatureJoinerTool } from './PhotoSignatureJoinerTool';
+import { PdfAdvancedTools, PdfAdvancedMode } from './PdfAdvancedTools';
+import { ImageProStudio, ImageProMode } from './ImageProStudio';
+import { ConverterUtilitiesStudio, UtilityMode } from './ConverterUtilitiesStudio';
+import { PhotoPrintExtrasStudio, PhotoPrintExtraMode } from './PhotoPrintExtrasStudio';
+import { CreativeDocsStudio, CreativeDocMode } from './CreativeDocsStudio';
 
 export type DigitalToolType =
   | 'pvc-crop'
   | 'passport'
+  | 'photo-sig-joiner'
+  | 'doc-scanner'
   | 'bg-remover'
   | 'photo-resizer'
+  | 'photo-print-sheet'
+  | 'notary-photo'
+  | 'joint-photo'
+  | 'payment-qr-maker'
+  | 'document-album'
+  | 'marriage-biodata'
+  | 'resume-maker'
+  | 'id-card-maker'
+  | 'application-maker'
+  | 'poster-maker'
   | 'pdf-compress'
   | 'pdf-increase'
+  | 'pdf-merge-split'
+  | 'pdf-merge-image'
+  | 'pdf-crop'
+  | 'pdf-page-number'
+  | 'pdf-watermark'
+  | 'pdf-extract-images'
   | 'pdf-to-jpg'
-  | 'jpg-to-pdf';
+  | 'jpg-to-pdf'
+  | 'pdf-to-text'
+  | 'text-to-pdf'
+  | 'pdf-unlock'
+  | 'pdf-protect'
+  | 'img-compress'
+  | 'img-convert'
+  | 'img-crop'
+  | 'img-crop-circle'
+  | 'img-rotate'
+  | 'img-merge'
+  | 'images-to-gif'
+  | 'gif-to-images'
+  | 'zip-maker'
+  | 'zip-extractor'
+  | 'barcode-generator'
+  | 'password-generator'
+  | 'color-extractor';
+
+type ToolSection = 'seva' | 'photo' | 'creative' | 'pdf' | 'image' | 'utility';
+type ToolCategory = 'all' | ToolSection;
+type ToolFeeKey = keyof NonNullable<AdminSettings['payment']['toolFees']>;
+
+interface ToolDefinition {
+  id: DigitalToolType;
+  section: ToolSection;
+  name: string;
+  sub: string;
+  keywords: string;
+  feeKey: ToolFeeKey;
+}
 
 interface DigitalToolsHubProps {
   initialTool?: DigitalToolType;
   onBackToForms?: () => void;
+  adminSettings?: AdminSettings;
+  unlockedTools?: Record<string, boolean>;
+  onRequestToolPayment?: (toolId: DigitalToolType, toolName: string, amount: number) => void;
 }
 
+const SECTION_META: Record<ToolSection, { title: string; barColor: string; cardHover: string }> = {
+  seva: {
+    title: 'Essential आणि सेवा केंद्र टूल्स',
+    barColor: 'bg-blue-600',
+    cardHover: 'hover:border-blue-300 hover:shadow-md'
+  },
+  photo: {
+    title: 'Photo Print आणि स्मार्ट फोटो टूल्स',
+    barColor: 'bg-emerald-600',
+    cardHover: 'hover:border-emerald-300 hover:shadow-md'
+  },
+  creative: {
+    title: 'Creative Design स्टुडिओ',
+    barColor: 'bg-purple-600',
+    cardHover: 'hover:border-purple-300 hover:shadow-md'
+  },
+  pdf: {
+    title: 'Smart PDF टूल्स',
+    barColor: 'bg-orange-500',
+    cardHover: 'hover:border-orange-300 hover:shadow-md'
+  },
+  image: {
+    title: 'Image एडिट व कन्व्हर्ट टूल्स',
+    barColor: 'bg-sky-600',
+    cardHover: 'hover:border-sky-300 hover:shadow-md'
+  },
+  utility: {
+    title: 'GIF, ZIP व युटिलिटी टूल्स',
+    barColor: 'bg-amber-500',
+    cardHover: 'hover:border-amber-300 hover:shadow-md'
+  }
+};
+
+const TOOLS_CATALOG: ToolDefinition[] = [
+  // Essential & Seva
+  { id: 'doc-scanner', section: 'seva', name: 'AI Document Crop / Scanner', sub: 'मॅजिक फिल्टर, झेरॉक्स व PDF', keywords: 'ai document crop scanner camscanner xerox', feeKey: 'docScannerFee' },
+  { id: 'pvc-crop', section: 'seva', name: 'PVC Auto Crop', sub: 'Front व Back स्मार्ट कार्ड', keywords: 'pvc auto crop aadhar pan voter id card', feeKey: 'pvcCropFee' },
+  { id: 'passport', section: 'seva', name: 'Passport Photo', sub: '4×6 व A4 फोटो शीट', keywords: 'passport photo sheet print', feeKey: 'passportFee' },
+  { id: 'photo-resizer', section: 'seva', name: 'Photo Crop & Resize', sub: 'Pixels व अचूक KB फिक्सर', keywords: 'photo crop resize kb fixer', feeKey: 'photoResizerFee' },
+  { id: 'payment-qr-maker', section: 'seva', name: 'Payment Lock QR', sub: 'फिक्स रक्कम UPI QR स्टँडी', keywords: 'payment lock qr upi phonepe gpay paytm', feeKey: 'photoPrintFee' },
+  { id: 'document-album', section: 'seva', name: 'Document Album', sub: 'सर्व कागदपत्रे एक PDF अल्बम', keywords: 'document album pdf print pack', feeKey: 'photoPrintFee' },
+
+  // Photo Print Tools
+  { id: 'bg-remover', section: 'photo', name: 'Remove BG', sub: 'White / Blue / Transparent', keywords: 'remove bg background eraser', feeKey: 'bgRemoverFee' },
+  { id: 'photo-print-sheet', section: 'photo', name: '4×6 व A4 Photo Print', sub: '4×6 on A4 कट-लाईन्ससह', keywords: 'a4 photo print 4x6 photos on a4 sheet', feeKey: 'photoPrintFee' },
+  { id: 'notary-photo', section: 'photo', name: 'Notary Photo Maker', sub: 'गोल नोटरी स्टॅम्प व तारीख', keywords: 'notary photo maker stamp attested', feeKey: 'photoPrintFee' },
+  { id: 'joint-photo', section: 'photo', name: 'Joint Photo Maker', sub: 'पती-पत्नी / कुटुंब २-फोटो', keywords: 'joint photo maker couple family kyc pf', feeKey: 'photoPrintFee' },
+  { id: 'photo-sig-joiner', section: 'photo', name: 'Photo & Signature Join', sub: 'नाव-तारीख DOP व सही', keywords: 'photo signature dop name date joiner', feeKey: 'photoSigJoinerFee' },
+
+  // Creative Design Studio
+  { id: 'resume-maker', section: 'creative', name: 'Pro Resume Maker', sub: '२-कॉलम ATS-फ्रेंडली CV PDF', keywords: 'resume cv maker biodata job', feeKey: 'creativeStudioFee' },
+  { id: 'marriage-biodata', section: 'creative', name: 'Marriage Biodata', sub: 'फोटो व बॉर्डरसह विवाह परिचय', keywords: 'marriage biodata maker vivah marathi', feeKey: 'creativeStudioFee' },
+  { id: 'id-card-maker', section: 'creative', name: 'Pro ID Maker', sub: 'CR80 PVC ओळखपत्र तयार', keywords: 'pro id card maker school employee', feeKey: 'creativeStudioFee' },
+  { id: 'application-maker', section: 'creative', name: 'Application Maker', sub: 'तयार मराठी शासकीय अर्ज', keywords: 'application maker arj leave bank ration', feeKey: 'creativeStudioFee' },
+  { id: 'poster-maker', section: 'creative', name: 'Shop Poster Maker', sub: 'दुकानाचे प्रमोशन व WhatsApp पोस्टर', keywords: 'shop poster promotion banner maker', feeKey: 'creativeStudioFee' },
+
+  // Smart PDF Tools
+  { id: 'jpg-to-pdf', section: 'pdf', name: 'JPG To PDF', sub: 'फोटो एकत्र करून A4 PDF', keywords: 'jpg png image to pdf convert', feeKey: 'jpgToPdfFee' },
+  { id: 'pdf-to-jpg', section: 'pdf', name: 'PDF To JPG', sub: 'पाने हाय-क्वालिटी इमेज करा', keywords: 'pdf to jpg image png convert', feeKey: 'pdfToJpgFee' },
+  { id: 'pdf-merge-split', section: 'pdf', name: 'Merge, Split & Delete PDF', sub: 'जोडा, वेगळे करा, फिरवा', keywords: 'merge split delete organize rotate pdf page', feeKey: 'pdfMergeSplitFee' },
+  { id: 'pdf-compress', section: 'pdf', name: 'Compress PDF', sub: '50–100 KB पर्यंत कमी करा', keywords: 'compress pdf reduce kb mahadbt', feeKey: 'pdfCompressFee' },
+  { id: 'pdf-increase', section: 'pdf', name: 'PDF Size Increaser', sub: 'आवश्यक किमान KB वाढवा', keywords: 'increase pdf size kb', feeKey: 'pdfIncreaseFee' },
+  { id: 'pdf-merge-image', section: 'pdf', name: 'Merge PDF & Image', sub: 'PDF आणि फोटो एकत्र जोडा', keywords: 'merge pdf image combine', feeKey: 'pdfProFee' },
+  { id: 'pdf-crop', section: 'pdf', name: 'Crop PDF Page', sub: 'बाहेरील मार्जिन कट करा', keywords: 'crop pdf page trim margin', feeKey: 'pdfProFee' },
+  { id: 'pdf-page-number', section: 'pdf', name: 'Add Page Number', sub: 'सुबक पान क्रमांक जोडा', keywords: 'add page number pdf', feeKey: 'pdfProFee' },
+  { id: 'pdf-watermark', section: 'pdf', name: 'Add Watermark', sub: 'मराठी/इंग्रजी वॉटरमार्क', keywords: 'add watermark stamp pdf', feeKey: 'pdfProFee' },
+  { id: 'pdf-extract-images', section: 'pdf', name: 'Extract PDF Images', sub: 'सर्व पाने ZIP मध्ये काढा', keywords: 'extract pdf images zip', feeKey: 'pdfProFee' },
+  { id: 'pdf-to-text', section: 'pdf', name: 'PDF to Text / Word', sub: '.TXT व Word (.doc) काढा', keywords: 'pdf to text word doc extract', feeKey: 'pdfProFee' },
+  { id: 'text-to-pdf', section: 'pdf', name: 'Text / CSV to PDF', sub: 'मराठी युनिकोड ते A4 PDF', keywords: 'text csv md to pdf unicode', feeKey: 'pdfProFee' },
+  { id: 'pdf-unlock', section: 'pdf', name: 'Unlock PDF', sub: 'पासवर्डने लॉक PDF उघडा', keywords: 'unlock pdf remove password aadhar', feeKey: 'pdfProFee' },
+  { id: 'pdf-protect', section: 'pdf', name: 'Protect PDF', sub: 'रीड-ओन्ली फ्लॅटन सुरक्षा', keywords: 'protect pdf flatten secure', feeKey: 'pdfProFee' },
+
+  // Image Tools
+  { id: 'img-compress', section: 'image', name: 'Compress Image (बॅच)', sub: 'JPG/PNG/WEBP + ZIP', keywords: 'compress image jpg png jpeg webp batch', feeKey: 'imageProFee' },
+  { id: 'img-convert', section: 'image', name: 'Image Converter (बॅच)', sub: 'PNG ↔ JPG ↔ WEBP', keywords: 'image converter png to jpg jpg to png webp', feeKey: 'imageProFee' },
+  { id: 'img-crop', section: 'image', name: 'Image Crop', sub: 'हवा तेवढा भाग क्रॉप करा', keywords: 'image crop cut', feeKey: 'imageProFee' },
+  { id: 'img-crop-circle', section: 'image', name: 'Image Crop Circle', sub: 'गोल DP/लोगो PNG बनवा', keywords: 'image crop circle round avatar', feeKey: 'imageProFee' },
+  { id: 'img-rotate', section: 'image', name: 'Image Rotate & Flip', sub: '90° फिरवा किंवा उलटा करा', keywords: 'image rotate flip angle', feeKey: 'imageProFee' },
+  { id: 'img-merge', section: 'image', name: 'Image Merge / Collage', sub: 'आडवे, उभे किंवा ग्रिड फोटो', keywords: 'image merge collage join', feeKey: 'imageProFee' },
+
+  // GIF, ZIP & Utility Tools
+  { id: 'images-to-gif', section: 'utility', name: 'Images to GIF', sub: 'अॅनिमेटेड .GIF तयार करा', keywords: 'images to gif animation', feeKey: 'utilitiesFee' },
+  { id: 'gif-to-images', section: 'utility', name: 'GIF to Images', sub: 'फ्रेम्स वेगळ्या करून ZIP', keywords: 'gif to images frames zip', feeKey: 'utilitiesFee' },
+  { id: 'zip-maker', section: 'utility', name: 'ZIP Maker', sub: 'फाईल्सची एक .ZIP बनवा', keywords: 'zip maker archive compress', feeKey: 'utilitiesFee' },
+  { id: 'zip-extractor', section: 'utility', name: 'ZIP Extractor', sub: '.ZIP उघडून डाउनलोड करा', keywords: 'zip extractor unzip open', feeKey: 'utilitiesFee' },
+  { id: 'barcode-generator', section: 'utility', name: 'Barcode Generator', sub: 'CODE128/EAN13 PNG & SVG', keywords: 'barcode generator code128 ean13', feeKey: 'utilitiesFee' },
+  { id: 'password-generator', section: 'utility', name: 'Password Generator', sub: 'अतिसुरक्षित रँडम पासवर्ड', keywords: 'password generator secure random', feeKey: 'utilitiesFee' },
+  { id: 'color-extractor', section: 'utility', name: 'Color Extractor', sub: 'फोटोतील HEX/RGB रंग पिकर', keywords: 'color extractor palette hex rgb', feeKey: 'utilitiesFee' }
+];
+
+const CATEGORY_TABS: Array<{ id: ToolCategory; label: string }> = [
+  { id: 'all', label: 'सर्व टूल्स' },
+  { id: 'seva', label: 'सेवा केंद्र' },
+  { id: 'photo', label: 'फोटो प्रिंट' },
+  { id: 'creative', label: 'डिझाइन स्टुडिओ' },
+  { id: 'pdf', label: 'Smart PDF' },
+  { id: 'image', label: 'इमेज टूल्स' },
+  { id: 'utility', label: 'GIF / ZIP / इतर' }
+];
+
 export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
-  initialTool = 'pvc-crop',
-  onBackToForms
+  initialTool = 'doc-scanner',
+  onBackToForms,
+  adminSettings,
+  unlockedTools = {},
+  onRequestToolPayment
 }) => {
   const [activeTool, setActiveTool] = useState<DigitalToolType>(initialTool);
+  const [categoryFilter, setCategoryFilter] = useState<ToolCategory>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showWorkspace, setShowWorkspace] = useState(false);
 
-  const toolsList = [
-    {
-      id: 'pvc-crop' as DigitalToolType,
-      name: 'PVC स्मार्ट कार्ड व ID क्रॉप',
-      sub: 'Front व Back क्रॉप आणि कार्ड मेकर',
-      icon: CreditCard,
-      badge: 'विशेष',
-      badgeColor: 'bg-emerald-500 text-white'
-    },
-    {
-      id: 'passport' as DigitalToolType,
-      name: 'पासपोर्ट फोटो मेकर',
-      sub: '४x६ व A4 वर ८ ते १६ फोटो शीट',
-      icon: Camera,
-      badge: '४x६',
-      badgeColor: 'bg-amber-500 text-white'
-    },
-    {
-      id: 'bg-remover' as DigitalToolType,
-      name: 'बॅकग्राउंड रिमूव्हर',
-      sub: 'White / Blue / Transparent BG',
-      icon: Wand2,
-      badge: '१-क्लिक',
-      badgeColor: 'bg-purple-500 text-white'
-    },
-    {
-      id: 'photo-resizer' as DigitalToolType,
-      name: 'फोटो रिझायझर व KB फिक्सर',
-      sub: 'Pixels बदला व KB वाढवा/कमी करा',
-      icon: Scaling,
-      badge: 'KB फिक्स',
-      badgeColor: 'bg-blue-500 text-white'
-    },
-    {
-      id: 'pdf-compress' as DigitalToolType,
-      name: 'PDF कॉम्प्रेसर',
-      sub: 'महाडीबीटीसाठी ५०-१०० KB पर्यंत कमी करा',
-      icon: FileArchive,
-      badge: 'साईज कमी',
-      badgeColor: 'bg-emerald-600 text-white'
-    },
-    {
-      id: 'pdf-increase' as DigitalToolType,
-      name: 'PDF साईज इन्क्रीझर',
-      sub: 'पोर्टलसाठी आवश्यक किमान KB वाढवा',
-      icon: ArrowUpRight,
-      badge: 'साईज वाढवा',
-      badgeColor: 'bg-indigo-500 text-white'
-    },
-    {
-      id: 'pdf-to-jpg' as DigitalToolType,
-      name: 'PDF to JPG',
-      sub: 'सर्व पाने हाय-क्वालिटी JPG करा',
-      icon: FileImage,
-      badge: 'कन्व्हर्ट',
-      badgeColor: 'bg-orange-500 text-white'
-    },
-    {
-      id: 'jpg-to-pdf' as DigitalToolType,
-      name: 'JPG to PDF',
-      sub: 'फोटो एकत्र करून A4 PDF बनवा',
-      icon: FileUp,
-      badge: 'मर्ज',
-      badgeColor: 'bg-rose-500 text-white'
+  // Sync only when returning from AmPay redirect with a specific paid tool
+  useEffect(() => {
+    if (initialTool && unlockedTools[initialTool]) {
+      setActiveTool(initialTool);
+      setShowWorkspace(true);
     }
-  ];
+  }, [initialTool, unlockedTools]);
+
+  const toolPaymentsActive =
+    Boolean(adminSettings?.payment?.isPaymentSystemActive) &&
+    adminSettings?.payment?.toolFeesEnabled !== false;
+
+  const getToolFee = (tool: ToolDefinition): number => {
+    if (!toolPaymentsActive) return 0;
+    const raw = adminSettings?.payment?.toolFees?.[tool.feeKey] ?? 0;
+    return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
+  };
+
+  const filteredBySection = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return TOOLS_CATALOG.filter((tool) => {
+      if (categoryFilter !== 'all' && tool.section !== categoryFilter) return false;
+      if (!q) return true;
+      return (
+        tool.name.toLowerCase().includes(q) ||
+        tool.sub.toLowerCase().includes(q) ||
+        tool.keywords.includes(q)
+      );
+    });
+  }, [categoryFilter, searchQuery]);
+
+  const sectionsToRender: ToolSection[] =
+    categoryFilter === 'all'
+      ? ['seva', 'photo', 'creative', 'pdf', 'image', 'utility']
+      : [categoryFilter];
+
+  const currentToolMeta = TOOLS_CATALOG.find((t) => t.id === activeTool) || TOOLS_CATALOG[0];
+  const currentToolFee = getToolFee(currentToolMeta);
+  const isCurrentToolLocked = currentToolFee > 0 && !unlockedTools[activeTool];
+
+  const renderActiveTool = () => {
+    switch (activeTool) {
+      case 'pvc-crop': return <PvcCardMakerTool />;
+      case 'passport': return <PassportPhotoMakerTool />;
+      case 'photo-sig-joiner': return <PhotoSignatureJoinerTool />;
+      case 'doc-scanner': return <DocumentScannerTool />;
+      case 'bg-remover': return <BackgroundRemoverTool />;
+      case 'photo-resizer': return <PhotoResizerTool />;
+      case 'photo-print-sheet':
+      case 'notary-photo':
+      case 'joint-photo':
+      case 'payment-qr-maker':
+      case 'document-album':
+        return <PhotoPrintExtrasStudio mode={activeTool as PhotoPrintExtraMode} />;
+      case 'marriage-biodata':
+      case 'resume-maker':
+      case 'id-card-maker':
+      case 'application-maker':
+      case 'poster-maker':
+        return <CreativeDocsStudio mode={activeTool as CreativeDocMode} />;
+      case 'pdf-compress': return <PdfCompressorTool />;
+      case 'pdf-increase': return <PdfIncreaserTool />;
+      case 'pdf-merge-split': return <PdfMergeSplitTool />;
+      case 'pdf-to-jpg': return <PdfToJpgTool />;
+      case 'jpg-to-pdf': return <JpgToPdfTool />;
+      case 'pdf-merge-image':
+      case 'pdf-crop':
+      case 'pdf-page-number':
+      case 'pdf-watermark':
+      case 'pdf-extract-images':
+      case 'pdf-unlock':
+      case 'pdf-protect':
+      case 'pdf-to-text':
+      case 'text-to-pdf':
+        return <PdfAdvancedTools mode={activeTool as PdfAdvancedMode} />;
+      case 'img-compress':
+      case 'img-convert':
+      case 'img-crop':
+      case 'img-crop-circle':
+      case 'img-rotate':
+      case 'img-merge':
+        return <ImageProStudio mode={activeTool as ImageProMode} />;
+      case 'images-to-gif':
+      case 'gif-to-images':
+      case 'zip-maker':
+      case 'zip-extractor':
+      case 'barcode-generator':
+      case 'password-generator':
+      case 'color-extractor':
+        return <ConverterUtilitiesStudio mode={activeTool as UtilityMode} />;
+      default:
+        return <DocumentScannerTool />;
+    }
+  };
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-3 sm:p-6 space-y-6">
-      {/* Top Welcome Card */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-5 sm:p-6 rounded-2xl shadow-xl border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="bg-amber-400 text-slate-950 text-xs font-black px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-xs">
-              <Sparkles className="w-3.5 h-3.5" />
-              डिजिटल सेवा केंद्र स्पेशल टूल्स
-            </span>
-            <span className="text-xs text-emerald-400 font-bold">१००% मोफत व अमर्यादित</span>
+    <div className="w-full max-w-[1380px] mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-6">
+      {/* Top Toolbar */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition-colors">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium">
+            <span>MAULISERVICES.IN</span>
+            <span aria-hidden="true">·</span>
+            <span className="tabular-nums">{TOOLS_CATALOG.length} प्रोफेशनल टूल्स</span>
+            <span aria-hidden="true">·</span>
+            <span>१००% ब्राउझरमध्ये सुरक्षित</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-black mt-2 tracking-tight">
-            माऊली डिजिटल सेवा केंद्र टूल्स हब
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            डिजिटल सेवा व क्रिएटिव्ह टूल्स हब
           </h1>
-          <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-2xl">
-            शासकीय कामांसाठी लागणारे सर्व PDF, फोटो, पासपोर्ट शीट, आणि PVC स्मार्ट कार्ड टूल्स आता एकाच ठिकाणी.
-          </p>
         </div>
 
-        {onBackToForms && (
-          <button
-            type="button"
-            onClick={onBackToForms}
-            className="self-start md:self-center px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer"
-          >
-            ← मुख्य अर्ज व दाखले फॉर्म्सकडे जा
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {showWorkspace && (
+            <button
+              type="button"
+              onClick={() => setShowWorkspace(false)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>सर्व टूल्स गॅलरी पहा</span>
+            </button>
+          )}
+          {onBackToForms && (
+            <button
+              type="button"
+              onClick={onBackToForms}
+              className="px-4 py-2 bg-slate-900 dark:bg-amber-500 hover:bg-slate-800 dark:hover:bg-amber-400 text-white dark:text-slate-950 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              मुख्य डिजिटल फॉर्म्स
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Horizontal Scrollable / Grid Tool Selector */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
-        {toolsList.map((tool) => {
-          const Icon = tool.icon;
-          const isActive = activeTool === tool.id;
-          return (
-            <button
-              key={tool.id}
-              type="button"
-              onClick={() => setActiveTool(tool.id)}
-              className={`p-2.5 rounded-xl border text-left transition-all relative flex flex-col justify-between cursor-pointer ${
-                isActive
-                  ? 'bg-indigo-600 border-indigo-500 text-white shadow-md ring-2 ring-indigo-400'
-                  : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-800 shadow-2xs'
-              }`}
-            >
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <div
-                    className={`p-1.5 rounded-lg ${
-                      isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-indigo-600'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                  </div>
-                  <span
-                    className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
-                      isActive ? 'bg-white text-indigo-900 font-black' : tool.badgeColor
-                    }`}
-                  >
-                    {tool.badge}
-                  </span>
-                </div>
-                <div className={`text-xs font-bold leading-tight ${isActive ? 'text-white' : 'text-slate-900'}`}>
-                  {tool.name}
-                </div>
-              </div>
-              <div
-                className={`text-[10px] mt-1 line-clamp-1 ${
-                  isActive ? 'text-indigo-100' : 'text-slate-500'
+      {/* Category Filter + Live Search */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-900 border border-transparent dark:border-slate-800 rounded-xl overflow-x-auto">
+          {CATEGORY_TABS.map((tab) => {
+            const isSelected = categoryFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setCategoryFilter(tab.id);
+                  setShowWorkspace(false);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  isSelected
+                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                {tool.sub}
-              </div>
-            </button>
-          );
-        })}
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="relative w-full md:w-72 shrink-0">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              if (e.target.value.trim()) setShowWorkspace(false);
+            }}
+            placeholder="टूल शोधा (उदा. Notary, Biodata, QR)..."
+            className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
       </div>
 
-      {/* Active Tool Render Container */}
-      <div className="transition-all">
-        {activeTool === 'pvc-crop' && <PvcCardMakerTool />}
-        {activeTool === 'passport' && <PassportPhotoMakerTool />}
-        {activeTool === 'bg-remover' && <BackgroundRemoverTool />}
-        {activeTool === 'photo-resizer' && <PhotoResizerTool />}
-        {activeTool === 'pdf-compress' && <PdfCompressorTool />}
-        {activeTool === 'pdf-increase' && <PdfIncreaserTool />}
-        {activeTool === 'pdf-to-jpg' && <PdfToJpgTool />}
-        {activeTool === 'jpg-to-pdf' && <JpgToPdfTool />}
-      </div>
+      {/* Colorful Illustrated Logo Directory (Grouped by Section like Reference Screenshots) */}
+      {!showWorkspace && (
+        <div className="space-y-8">
+          {sectionsToRender.map((sec) => {
+            const items = filteredBySection.filter((t) => t.section === sec);
+            if (!items.length) return null;
+            const sMeta = SECTION_META[sec];
+            return (
+              <section key={sec} className="space-y-4">
+                <div className="flex items-center gap-2.5">
+                  <span className={`w-1 h-5 rounded-full ${sMeta.barColor}`} aria-hidden="true" />
+                  <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+                    {sMeta.title}
+                  </h2>
+                  <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">({items.length})</span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5">
+                  {items.map((tool) => {
+                    const fee = getToolFee(tool);
+                    const isUnlocked = Boolean(unlockedTools[tool.id]);
+                    return (
+                      <button
+                        key={tool.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveTool(tool.id);
+                          setShowWorkspace(true);
+                        }}
+                        className={`group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-3 py-5 flex flex-col items-center justify-center text-center gap-3 transition-all duration-150 cursor-pointer ${sMeta.cardHover} dark:hover:bg-slate-800/80`}
+                      >
+                        <div className="h-12 flex items-center justify-center transition-transform duration-150 group-hover:scale-105">
+                          <ToolLogoIcon toolId={tool.id} className="w-12 h-12" />
+                        </div>
+                        <div className="space-y-0.5 min-w-0 w-full">
+                          <div className="text-[13px] font-bold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2">
+                            {tool.name}
+                          </div>
+                          {fee > 0 && (
+                            <div className="text-[11px] font-semibold tabular-nums text-indigo-700 dark:text-amber-400">
+                              {isUnlocked ? 'अनलॉक झाले' : `₹${fee}`}
+                            </div>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
+
+          {filteredBySection.length === 0 && (
+            <div className="py-12 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
+              <p className="text-sm font-medium text-slate-700 dark:text-slate-300">या शोधाशी जुळणारे टूल सापडले नाही.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setCategoryFilter('all');
+                }}
+                className="mt-3 px-4 py-2 text-xs font-semibold text-indigo-700 dark:text-indigo-200 bg-indigo-50 dark:bg-indigo-950 hover:bg-indigo-100 dark:hover:bg-indigo-900 rounded-lg cursor-pointer"
+              >
+                सर्व टूल्स पुन्हा दाखवा
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Active Tool Workspace */}
+      {showWorkspace && (
+        <div className="space-y-4">
+          {currentToolFee > 0 && unlockedTools[activeTool] && (
+            <div className="bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 rounded-xl px-4 py-2.5 flex items-center gap-2 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>{currentToolMeta.name} — पेमेंट पूर्ण झाले आहे. टूल वापरण्यासाठी खुले आहे.</span>
+            </div>
+          )}
+
+          {isCurrentToolLocked ? (
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 sm:p-10 max-w-xl mx-auto text-center space-y-5">
+              <div className="w-20 h-20 mx-auto rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center relative">
+                <ToolLogoIcon toolId={activeTool} className="w-12 h-12" />
+                <div className="absolute -bottom-2 -right-2 w-7 h-7 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center border-2 border-white dark:border-slate-900">
+                  <Lock className="w-3.5 h-3.5" />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <h2 className="text-xl font-bold text-slate-900 dark:text-white">{currentToolMeta.name}</h2>
+                <p className="text-sm text-slate-600 dark:text-slate-400">{currentToolMeta.sub}</p>
+              </div>
+              <div className="text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                ₹{currentToolFee}
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  onRequestToolPayment?.(activeTool, currentToolMeta.name, currentToolFee)
+                }
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm rounded-xl transition-colors cursor-pointer"
+              >
+                <Zap className="w-4 h-4 text-amber-300" />
+                <span>AmPay ने ₹{currentToolFee} भरून टूल सुरू करा</span>
+              </button>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                सुरक्षित ऑनलाईन पेमेंट पूर्ण होताच हे टूल तात्काळ अनलॉक होईल.
+              </p>
+            </div>
+          ) : (
+            <div className="text-slate-900">
+              {renderActiveTool()}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

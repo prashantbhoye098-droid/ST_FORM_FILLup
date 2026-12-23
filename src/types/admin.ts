@@ -73,6 +73,27 @@ export interface AdminSettings {
     mixpay?: {
       enabled: boolean;
     };
+
+    // Digital / Seva Tools Per-Tool Pricing (० = मोफत, किंवा आपल्या इच्छेनुसार दर)
+    toolFeesEnabled?: boolean;
+    toolFees?: {
+      pvcCropFee: number;
+      passportFee: number;
+      bgRemoverFee: number;
+      photoResizerFee: number;
+      pdfCompressFee: number;
+      pdfIncreaseFee: number;
+      pdfToJpgFee: number;
+      jpgToPdfFee: number;
+      pdfMergeSplitFee?: number;
+      docScannerFee?: number;
+      photoSigJoinerFee?: number;
+      pdfProFee?: number;
+      imageProFee?: number;
+      utilitiesFee?: number;
+      photoPrintFee?: number;
+      creativeStudioFee?: number;
+    };
   };
 
   // Anti-Theft & Anti-Copy Protection
@@ -179,32 +200,51 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   },
 
   payment: {
-    isPaymentSystemActive: false, // Turned OFF: Free access for all forms without any payment gate
+    isPaymentSystemActive: true, // Always ON by default for all browsers, mobiles, and computers
     enforcePaidLogin: false,
     autoApproveNewRegistrations: true,
-    isPayPerPageActive: false, // Turned OFF: No pay-per-page
-    perPageFee: 0,
+    isPayPerPageActive: true,
+    perPageFee: 10,
     isWalletActive: false,
     isSubscriptionActive: false,
-    monthlyPlanPrice: 0,
-    quarterlyPlanPrice: 0,
-    yearlyPlanPrice: 0,
-    lifetimePlanPrice: 0,
+    monthlyPlanPrice: 199,
+    quarterlyPlanPrice: 499,
+    yearlyPlanPrice: 1199,
+    lifetimePlanPrice: 2999,
     upiId: '',
     payeeName: 'माऊली डिजिटल सेवा केंद्र (प्रशांत वाळू भोये)',
     customQrCodeUrl: '',
-    allowFreeWatermarkedPrint: true, // Free prints without payment
+    allowFreeWatermarkedPrint: true, // Visitors can preview/print watermarked copy or pay via AmPay for clean PDF
     docFees: {
-      stCasteFee: 0,
-      obcScFee: 0,
-      incomeFee: 0,
-      selfDeclFee: 0,
-      panCardFee: 0
+      stCasteFee: 20,
+      obcScFee: 20,
+      incomeFee: 10,
+      selfDeclFee: 10,
+      panCardFee: 15
     },
     enableShopQrPayment: false,
     requireStrictUtrVerification: false,
     mixpay: {
-      enabled: false
+      enabled: true
+    },
+    toolFeesEnabled: true,
+    toolFees: {
+      pvcCropFee: 0,
+      passportFee: 0,
+      bgRemoverFee: 0,
+      photoResizerFee: 0,
+      pdfCompressFee: 0,
+      pdfIncreaseFee: 0,
+      pdfToJpgFee: 0,
+      jpgToPdfFee: 0,
+      pdfMergeSplitFee: 0,
+      docScannerFee: 0,
+      photoSigJoinerFee: 0,
+      pdfProFee: 0,
+      imageProFee: 0,
+      utilitiesFee: 0,
+      photoPrintFee: 0,
+      creativeStudioFee: 0
     }
   },
 
@@ -215,10 +255,10 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   },
 
   branding: {
-    portalTitle: 'mauliservices.in - आपले सरकार सेवा केंद्र',
-    portalTagline: 'डिजिटल शासकीय फॉर्म्स, वंशावळ व पॅन कार्ड पोर्टल (mauliservices.in)',
-    headerBadgeText: 'mauliservices.in',
-    headerLogoText: 'माऊली',
+    portalTitle: 'MAULISERVICES.IN',
+    portalTagline: 'डिजिटल फॉर्म्स, PDF, फोटो व सेवा टूल्स पोर्टल',
+    headerBadgeText: '',
+    headerLogoText: 'M',
     centerName: 'माऊली डिजिटल सेवा केंद्र',
     centerAddress: 'मु.पो. पठावे दिगर, ता. बागलाण, जि. नाशिक - ४२३३०१',
     centerContact: '७०८३०३४६०७',

@@ -461,6 +461,7 @@ function sanitizePublicSettings(raw) {
   const w = raw.watermark && typeof raw.watermark === 'object' ? raw.watermark : {};
   const p = raw.payment && typeof raw.payment === 'object' ? raw.payment : {};
   const f = p.docFees && typeof p.docFees === 'object' ? p.docFees : {};
+  const tf = p.toolFees && typeof p.toolFees === 'object' ? p.toolFees : {};
   const m = p.mixpay && typeof p.mixpay === 'object' ? p.mixpay : {};
   const a = raw.antiCopy && typeof raw.antiCopy === 'object' ? raw.antiCopy : {};
   const b = raw.branding && typeof raw.branding === 'object' ? raw.branding : {};
@@ -482,32 +483,51 @@ function sanitizePublicSettings(raw) {
       antiScreenshotEnabled: isBool(w.antiScreenshotEnabled, true),
     },
     payment: {
-      isPaymentSystemActive: isBool(p.isPaymentSystemActive, false),
+      isPaymentSystemActive: isBool(p.isPaymentSystemActive, true),
       enforcePaidLogin: isBool(p.enforcePaidLogin, false),
       autoApproveNewRegistrations: isBool(p.autoApproveNewRegistrations, true),
-      isPayPerPageActive: isBool(p.isPayPerPageActive, false),
-      perPageFee: clampNum(p.perPageFee, 0, 50000, 0),
+      isPayPerPageActive: isBool(p.isPayPerPageActive, true),
+      perPageFee: clampNum(p.perPageFee, 0, 50000, 10),
       isWalletActive: isBool(p.isWalletActive, false),
       isSubscriptionActive: isBool(p.isSubscriptionActive, false),
-      monthlyPlanPrice: clampNum(p.monthlyPlanPrice, 0, 100000, 0),
-      quarterlyPlanPrice: clampNum(p.quarterlyPlanPrice, 0, 100000, 0),
-      yearlyPlanPrice: clampNum(p.yearlyPlanPrice, 0, 200000, 0),
-      lifetimePlanPrice: clampNum(p.lifetimePlanPrice, 0, 500000, 0),
+      monthlyPlanPrice: clampNum(p.monthlyPlanPrice, 0, 100000, 199),
+      quarterlyPlanPrice: clampNum(p.quarterlyPlanPrice, 0, 100000, 499),
+      yearlyPlanPrice: clampNum(p.yearlyPlanPrice, 0, 200000, 1199),
+      lifetimePlanPrice: clampNum(p.lifetimePlanPrice, 0, 500000, 2999),
       upiId: clampStr(p.upiId, 120),
       payeeName: clampStr(p.payeeName, 200),
       customQrCodeUrl: clampStr(p.customQrCodeUrl, 500000),
       allowFreeWatermarkedPrint: isBool(p.allowFreeWatermarkedPrint, true),
       docFees: {
-        stCasteFee: clampNum(f.stCasteFee, 0, 50000, 0),
-        obcScFee: clampNum(f.obcScFee, 0, 50000, 0),
-        incomeFee: clampNum(f.incomeFee, 0, 50000, 0),
-        selfDeclFee: clampNum(f.selfDeclFee, 0, 50000, 0),
-        panCardFee: clampNum(f.panCardFee, 0, 50000, 0),
+        stCasteFee: clampNum(f.stCasteFee, 0, 50000, 20),
+        obcScFee: clampNum(f.obcScFee, 0, 50000, 20),
+        incomeFee: clampNum(f.incomeFee, 0, 50000, 10),
+        selfDeclFee: clampNum(f.selfDeclFee, 0, 50000, 10),
+        panCardFee: clampNum(f.panCardFee, 0, 50000, 15),
       },
       enableShopQrPayment: isBool(p.enableShopQrPayment, false),
       requireStrictUtrVerification: isBool(p.requireStrictUtrVerification, false),
       mixpay: {
-        enabled: isBool(m.enabled, false),
+        enabled: isBool(m.enabled, true),
+      },
+      toolFeesEnabled: isBool(p.toolFeesEnabled, true),
+      toolFees: {
+        pvcCropFee: clampNum(tf.pvcCropFee, 0, 50000, 0),
+        passportFee: clampNum(tf.passportFee, 0, 50000, 0),
+        bgRemoverFee: clampNum(tf.bgRemoverFee, 0, 50000, 0),
+        photoResizerFee: clampNum(tf.photoResizerFee, 0, 50000, 0),
+        pdfCompressFee: clampNum(tf.pdfCompressFee, 0, 50000, 0),
+        pdfIncreaseFee: clampNum(tf.pdfIncreaseFee, 0, 50000, 0),
+        pdfToJpgFee: clampNum(tf.pdfToJpgFee, 0, 50000, 0),
+        jpgToPdfFee: clampNum(tf.jpgToPdfFee, 0, 50000, 0),
+        pdfMergeSplitFee: clampNum(tf.pdfMergeSplitFee, 0, 50000, 0),
+        docScannerFee: clampNum(tf.docScannerFee, 0, 50000, 0),
+        photoSigJoinerFee: clampNum(tf.photoSigJoinerFee, 0, 50000, 0),
+        pdfProFee: clampNum(tf.pdfProFee, 0, 50000, 0),
+        imageProFee: clampNum(tf.imageProFee, 0, 50000, 0),
+        utilitiesFee: clampNum(tf.utilitiesFee, 0, 50000, 0),
+        photoPrintFee: clampNum(tf.photoPrintFee, 0, 50000, 0),
+        creativeStudioFee: clampNum(tf.creativeStudioFee, 0, 50000, 0),
       },
     },
     antiCopy: {
@@ -516,19 +536,25 @@ function sanitizePublicSettings(raw) {
       disableTextSelection: isBool(a.disableTextSelection, false),
     },
     branding: {
-      portalTitle: clampStr(b.portalTitle, 200),
+      portalTitle: (() => {
+        const raw = clampStr(b.portalTitle, 200).trim();
+        if (!raw || raw === 'आपले सरकार सेवा केंद्र' || raw === 'mauliservices.in - आपले सरकार सेवा केंद्र') {
+          return 'MAULISERVICES.IN';
+        }
+        return raw;
+      })(),
       portalTagline: clampStr(b.portalTagline, 300),
       headerBadgeText: clampStr(b.headerBadgeText, 100),
-      headerLogoText: clampStr(b.headerLogoText, 40),
+      headerLogoText: clampStr(b.headerLogoText, 40) || 'M',
       centerName: clampStr(b.centerName, 250),
       centerAddress: clampStr(b.centerAddress, 400),
       centerContact: clampStr(b.centerContact, 60),
       supportWhatsapp: clampStr(b.supportWhatsapp, 60),
-      centerLogoUrl: clampStr(b.centerLogoUrl, 300000),
+      centerLogoUrl: clampStr(b.centerLogoUrl, 500000),
       asskLogoOption: ['official_assk', 'custom_uploaded', 'csc_logo', 'none'].includes(b.asskLogoOption)
         ? b.asskLogoOption
         : 'official_assk',
-      customAsskLogoUrl: clampStr(b.customAsskLogoUrl, 300000),
+      customAsskLogoUrl: clampStr(b.customAsskLogoUrl, 500000),
     },
     headerButtons: {
       showDemoButton: isBool(h.showDemoButton, true),

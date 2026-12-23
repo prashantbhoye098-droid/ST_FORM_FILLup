@@ -21,25 +21,25 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({
   const websiteUrl = 'https://mauliservices.in';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xs p-3 sm:p-5 no-print animate-fade-in">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[92vh] flex flex-col border border-slate-200 overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xs p-3 sm:p-5 no-print">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-3xl w-full max-h-[92vh] flex flex-col border border-slate-200 dark:border-slate-800 overflow-hidden">
         {/* Header */}
         <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-4 sm:p-5 flex items-center justify-between shrink-0 border-b border-slate-800">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-black shadow-sm text-sm">
-              MS
+              M
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h3 className="font-black text-base sm:text-lg tracking-tight leading-tight text-white">
                   गोपनीयता धोरण (Privacy Policy)
                 </h3>
-                <span className="bg-amber-400 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full font-mono">
-                  mauliservices.in
+                <span className="bg-amber-400 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded font-mono">
+                  MAULISERVICES.IN
                 </span>
               </div>
               <p className="text-xs text-slate-300">
-                Google AdSense, DPDP कायदा २०२३ आणि वापरकर्ता डेटा सुरक्षा धोरण
+                प्रभावी दिनांक: १ जानेवारी २०२६ · Google AdSense, IT Act व DPDP Act २०२३ अनुरूप
               </p>
             </div>
           </div>
@@ -53,126 +53,138 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({
         </div>
 
         {/* Content Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-5 text-xs text-slate-700 leading-relaxed">
+        <div className="p-4 sm:p-6 overflow-y-auto space-y-5 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
           {/* Intro Box */}
-          <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl flex items-start gap-3 text-emerald-950">
-            <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+          <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 rounded-xl flex items-start gap-3 text-emerald-950 dark:text-emerald-100">
+            <CheckCircle className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
             <div className="text-[11px] leading-relaxed space-y-1">
               <div>
-                <b>{websiteUrl}</b> (संबंधित: <b>{centerName}</b>) वर आपले स्वागत आहे. आम्ही आमच्या वापरकर्त्यांच्या वैयक्तिक गोपनीयतेचा आदर करतो आणि तिचे रक्षण करण्यासाठी कटिबद्ध आहोत.
+                <b>MAULISERVICES.IN</b> ({websiteUrl} — संचलन: <b>{centerName}</b>) वर आपले स्वागत आहे. आम्ही आपल्या वापरकर्त्यांच्या वैयक्तिक गोपनीयतेचा पूर्ण आदर करतो.
               </div>
-              <div className="text-slate-600">
-                हे गोपनीयता धोरण (Privacy Policy) Google AdSense मार्गदर्शक तत्त्वे, भारतीय माहिती तंत्रज्ञान कायदा (IT Act 2000), आणि DPDP कायदा २०२३ नुसार तयार करण्यात आले आहे.
+              <div className="text-slate-700 dark:text-emerald-200/80">
+                हे संकेतस्थळ वापरताना आपण या गोपनीयता धोरणाला संमती देता. हे धोरण Google AdSense धोरणे, भारतीय माहिती तंत्रज्ञान कायदा (IT Act 2000) आणि डिजिटल वैयक्तिक डेटा संरक्षण कायदा (DPDP Act 2023) नुसार तयार केले आहे.
               </div>
             </div>
           </div>
 
-          {/* 1. Website Overview */}
+          {/* 1. Website Scope */}
           <div className="space-y-1.5">
-            <h4 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
-              <Globe className="w-4 h-4 text-indigo-600" />
-              <span>१. संकेतस्थळाचे कार्यक्षेत्र व परिचय (Website Scope)</span>
+            <h4 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+              <Globe className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+              <span>१. संकेतस्थळाचे स्वरूप (Website Scope)</span>
             </h4>
             <p>
-              <b>mauliservices.in</b> हे ग्रामीण व शहरी भागातील आपले सरकार सेवा केंद्र चालक, सीएससी व्हीएलई (VLE) आणि नागरिकांसाठी महाराष्ट्र शासनाच्या अधिकृत नमुन्यानुसार संगणकीकृत अर्ज (ST जात प्रमाणपत्र व वंशावळ, उत्पन्नाचा दाखला प्रपत्र-अ, ओबीसी अर्ज, पॅन कार्ड आणि १६ शासकीय स्वघोषणापत्रे) जलद तयार करून देणारे डिजिटल सहाय्यक व्यासपीठ (Facilitation Tool) आहे.
+              <b>MAULISERVICES.IN</b> हे एक स्वतंत्र खाजगी डिजिटल युटिलिटी पोर्टल आहे. येथे PDF कॉम्प्रेस/मर्ज/स्प्लिट/कन्व्हर्ट, फोटो रिसाईझ, PVC कार्ड क्रॉप, पासपोर्ट फोटो शीट, रेझ्युमे व बायोडेटा मेकर तसेच विविध अर्ज मसुदे तयार करण्याची साधने उपलब्ध आहेत. आम्ही कोणत्याही शासकीय विभागाचे अधिकृत पोर्टल नाही.
             </p>
           </div>
 
           {/* 2. Client Side Storage Policy */}
           <div className="space-y-1.5">
-            <h4 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
-              <Lock className="w-4 h-4 text-emerald-600" />
-              <span>२. संकलित केली जाणारी माहिती व स्थानिक स्टोरेज (Information Collection)</span>
+            <h4 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+              <Lock className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <span>२. आपण कोणती माहिती संकलित करतो? (Client-Side Privacy)</span>
             </h4>
-            <p>
-              आमचे पोर्टल वापरकर्त्यांच्या गोपनीयतेला सर्वोच्च प्राधान्य देते:
-            </p>
-            <ul className="list-disc pl-5 space-y-1 text-slate-600">
+            <ul className="list-disc pl-5 space-y-1 text-slate-600 dark:text-slate-300">
               <li>
-                <b>स्थानिक ब्राऊझर स्टोरेज (Local Storage):</b> फॉर्ममध्ये भरलेली अर्जदाराची माहिती (नाव, पत्ता, जात, वंशावळ तक्ता) ही कोणत्याही बाह्य डेटाबेसमध्ये साठवली जात नाही; ती केवळ तुमच्या कॉम्प्युटर किंवा मोबाईलच्या स्थानिक ब्राऊझर स्टोरेजमध्ये सुरक्षित राहते.
+                <b>स्थानिक ब्राऊझर प्रक्रिया (100% Client-Side Tools):</b> तुम्ही अपलोड केलेले फोटो, आधार/पॅन/दस्तऐवज, PDF फाईल्स आणि स्वाक्षरी केवळ तुमच्याच डिव्हाइसच्या ब्राऊझरमध्ये प्रोसेस होतात. त्या फाईल्स आमच्या सर्व्हरवर अपलोड, साठवल्या किंवा विकल्या जात नाहीत.
               </li>
               <li>
-                <b>फोटो व स्वाक्षरी प्रक्रिया:</b> अपलोड केलेले पासपोर्ट फोटो व स्वाक्षरी ब्राऊझरच्या मेमरीमध्ये क्लायंट-साइड प्रोसेस होऊन थेट डाऊनलोड होणाऱ्या PDF दस्तऐवजात एम्बेड होतात. आम्ही कोणत्याही वापरकर्त्याचा खाजगी फोटो आमच्या सर्व्हरवर विकत वा शेअर करत नाही.
+                <b>LocalStorage / SessionStorage:</b> तुमची थीम निवड (Auto/Day/Night), ड्राफ्ट फॉर्म माहिती आणि तात्पुरती टूल्स स्थिती केवळ तुमच्या ब्राऊझरमध्ये सुरक्षित राहते. तुम्ही ब्राऊझर डेटा क्लिअर करून ती कधीही हटवू शकता.
+              </li>
+              <li>
+                <b>थेट संपर्क:</b> तुम्ही ईमेल किंवा WhatsApp द्वारे संपर्क साधल्यास तुमचा ईमेल व संदेश केवळ तुमच्या समस्येचे निराकरण करण्यासाठी वापरला जातो.
               </li>
             </ul>
           </div>
 
           {/* 3. Google AdSense & DART Cookies */}
-          <div className="space-y-2 p-3.5 bg-slate-50 border border-slate-200 rounded-xl">
-            <h4 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-amber-600" />
-              <span>३. Google AdSense आणि DoubleClick DART Cookies धोरण</span>
+          <div className="space-y-2 p-3.5 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl">
+            <h4 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              <span>३. Google AdSense, Cookies आणि तृतीय-पक्ष जाहिराती</span>
             </h4>
             <p>
-              <b>mauliservices.in</b> वर तृतीय-पक्ष जाहिराती प्रदर्शित करण्यासाठी <b>Google AdSense</b> चा वापर केला जाऊ शकतो.
+              <b>MAULISERVICES.IN</b> वर सेवा मोफत ठेवण्यासाठी आणि खर्चाची पूर्तता करण्यासाठी <b>Google AdSense</b> व इतर तृतीय-पक्ष जाहिरात भागीदारांचा वापर केला जातो.
             </p>
-            <ul className="list-disc pl-5 space-y-1 text-slate-600">
+            <ul className="list-disc pl-5 space-y-1.5 text-slate-600 dark:text-slate-300">
               <li>
-                Google हा तृतीय-पक्ष विक्रेता म्हणून आमच्या संकेतस्थळावर जाहिराती दाखवण्यासाठी कुकीज (Cookies) चा वापर करतो.
+                Google सह तृतीय-पक्ष विक्रेते (Third-party vendors) वापरकर्त्याने या किंवा इतर संकेतस्थळांना दिलेल्या पूर्वीच्या भेटींवर आधारित जाहिराती दाखवण्यासाठी <b>Cookies (DART Cookie)</b> वापरतात.
               </li>
               <li>
-                Google द्वारे <b>DoubleClick DART Cookie</b> चा वापर केला जातो, ज्यामुळे वापरकर्त्यांना <b>mauliservices.in</b> किंवा इंटरनेटवरील इतर संकेतस्थळांच्या भेटींवर आधारित संबंधित जाहिराती दाखवता येतात.
+                जाहिरात कुकीजमुळे Google व त्याचे भागीदार वापरकर्त्यांच्या आवडीनुसार संबंधित जाहिराती प्रदर्शित करू शकतात.
               </li>
               <li>
-                वापरकर्ते हवे असल्यास Google च्या जाहिरात गोपनीयता धोरणाला <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noreferrer" className="text-indigo-600 font-bold underline">https://policies.google.com/technologies/ads</a> येथे भेट देऊन DART कुकीचा वापर नाकारू (Opt-out) शकतात.
+                तुम्ही <a href="https://adssettings.google.com" target="_blank" rel="noreferrer" className="text-indigo-600 dark:text-indigo-400 font-bold underline">Google Ads Settings</a> येथे जाऊन वैयक्तिकृत जाहिराती (Personalized Advertising) बंद करू शकता किंवा <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noreferrer" className="text-indigo-600 dark:text-indigo-400 font-bold underline">Google Advertising Policy</a> वाचू शकता.
+              </li>
+              <li>
+                अधिकृत तृतीय-पक्ष ऑप्ट-आउटसाठी तुम्ही <a href="https://www.aboutads.info/choices/" target="_blank" rel="noreferrer" className="text-indigo-600 dark:text-indigo-400 font-bold underline">www.aboutads.info</a> वापरू शकता.
               </li>
             </ul>
           </div>
 
-          {/* 4. Log Files & Analytics */}
+          {/* 4. Log Files */}
           <div className="space-y-1.5">
-            <h4 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
-              <FileText className="w-4 h-4 text-blue-600" />
-              <span>४. लॉग फाईल्स व तांत्रिक माहिती (Log Files)</span>
+            <h4 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+              <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <span>४. लॉग फाईल्स (Log Files)</span>
             </h4>
             <p>
-              इतर अनेक संकेतस्थळांप्रमाणे <b>mauliservices.in</b> मानक लॉग फाईल्सचा वापर करू शकते. यामध्ये इंटरनेट प्रोटोकॉल (IP) पत्ते, ब्राऊझर प्रकार, इंटरनेट सेवा प्रदाता (ISP), तारीख/वेळ स्टॅम्प, आणि रेफरिंग पेजेस यांचा समावेश असतो. ही माहिती कोणत्याही व्यक्तीच्या वैयक्तिक ओळखीशी जोडलेली नसते आणि फक्त पोर्टलची सुरक्षितता व कामगिरी तपासण्यासाठी वापरली जाते.
+              <b>MAULISERVICES.IN</b> मानक वेब होस्टिंग लॉग फाईल्स वापरते, ज्यात IP पत्ता, ब्राऊझर प्रकार, ISP, दिनांक/वेळ आणि भेट दिलेली पृष्ठे यांचा समावेश असू शकतो. या माहितीचा उपयोग केवळ सुरक्षा, तांत्रिक दुरुस्ती आणि ट्रॅफिक विश्लेषणासाठी होतो; वैयक्तिक ओळखीशी तिचा संबंध जोडला जात नाही.
             </p>
           </div>
 
           {/* 5. Payment Security */}
           <div className="space-y-1.5">
-            <h4 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
-              <Eye className="w-4 h-4 text-teal-600" />
-              <span>५. पेमेंट सुरक्षा (AmPay / MixPay & UPI Security)</span>
+            <h4 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+              <Eye className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+              <span>५. पेमेंट सुरक्षा (AmPay / MixPay & UPI)</span>
             </h4>
             <p>
-              PDF डाऊनलोडसाठी आकारले जाणारे कोणतेही शुल्क हे <b>AmPay / MixPay</b> पेमेंट गेटवे किंवा थेट <b>UPI QR Code</b> द्वारे सुरक्षितपणे स्वीकारले जाते.
+              काही प्रीमियम डाउनलोड किंवा टूल्ससाठी आकारले जाणारे सेवा शुल्क हे सुरक्षित <b>AmPay / MixPay</b> पेमेंट गेटवे किंवा UPI द्वारे प्रक्रिया केले जाते. तुमचा बँक खाते क्रमांक, कार्ड CVV किंवा UPI PIN आमच्याकडे कधीही साठवला जात नाही.
             </p>
-            <ul className="list-disc pl-5 space-y-1 text-slate-600">
-              <li>तुमचे बँक खाते क्रमांक, डेबिट/क्रेडिट कार्ड CVV किंवा UPI PIN आमच्याकडे कधीही संकलित किंवा साठवले जात नाहीत.</li>
-              <li>सर्व ऑनलाइन व्यवहार बँकिंग मानकांनुसार १२८/२५६-बिट एन्क्रिप्टेड सुरक्षित चॅनेलद्वारे होतात.</li>
-            </ul>
           </div>
 
-          {/* 6. Contact Details for mauliservices.in */}
-          <div className="p-3.5 bg-indigo-50 border border-indigo-200 rounded-xl space-y-1.5">
-            <div className="font-black text-xs text-indigo-950 flex items-center gap-1.5">
-              <Mail className="w-4 h-4 text-indigo-600" />
-              <span>गोपनीयता अधिकारी व संपर्क माहिती (Contact for mauliservices.in)</span>
+          {/* 6. Children's Privacy & User Rights */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="p-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl space-y-1">
+              <h5 className="font-bold text-slate-900 dark:text-white text-xs">६. लहान मुलांची गोपनीयता</h5>
+              <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                आम्ही जाणीवपूर्वक १३ वर्षांखालील मुलांची कोणतीही वैयक्तिक माहिती संकलित करत नाही. असे आढळल्यास कृपया आम्हाला ईमेल करा; आम्ही ती माहिती तात्काळ काढून टाकू.
+              </p>
             </div>
-            <p className="text-[11px] text-indigo-900">
-              आमच्या गोपनीयता धोरणाबद्दल आपल्या मनात काही शंका किंवा प्रश्न असल्यास आपण खालील अधिकृत पत्त्यावर आमच्याशी थेट संपर्क साधू शकता:
-            </p>
-            <div className="text-[11px] text-slate-700 font-medium space-y-0.5 pt-1">
-              <div><b>संकेतस्थळ:</b> <a href={websiteUrl} className="text-indigo-600 underline font-mono">{websiteUrl}</a></div>
-              <div><b>केंद्र:</b> {centerName} (संचालक: प्रशांत वाळू भोये)</div>
+            <div className="p-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl space-y-1">
+              <h5 className="font-bold text-slate-900 dark:text-white text-xs">७. वापरकर्ता अधिकार व धोरण बदल</h5>
+              <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                आम्ही या गोपनीयता धोरणात वेळोवेळी सुधारणा करू शकतो. अद्ययावत धोरण नेहमी या पृष्ठावर प्रभावी दिनांकासह प्रसिद्ध केले जाईल.
+              </p>
+            </div>
+          </div>
+
+          {/* 8. Contact Details */}
+          <div className="p-3.5 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 rounded-xl space-y-1.5">
+            <div className="font-black text-xs text-indigo-950 dark:text-indigo-200 flex items-center gap-1.5">
+              <Mail className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+              <span>संपर्क व तक्रार निवारण अधिकारी (Privacy Contact)</span>
+            </div>
+            <div className="text-[11px] text-slate-700 dark:text-slate-300 font-medium space-y-0.5 pt-0.5">
+              <div><b>संकेतस्थळ:</b> <a href={websiteUrl} className="text-indigo-600 dark:text-indigo-400 underline font-mono">{websiteUrl}</a></div>
+              <div><b>संस्था:</b> {centerName} (संचालक: प्रशांत वाळू भोये)</div>
               <div><b>पत्ता:</b> {centerAddress}</div>
-              <div><b>अधिकृत ईमेल:</b> <span className="font-mono font-bold text-slate-900">prashantbhoye098@gmail.com</span></div>
-              <div><b>हेल्पलाईन फोन:</b> <span className="font-mono font-bold text-slate-900">{centerContact}</span></div>
+              <div><b>ईमेल:</b> <a href="mailto:prashantbhoye098@gmail.com" className="font-mono font-bold text-slate-900 dark:text-white underline">prashantbhoye098@gmail.com</a></div>
+              <div><b>मोबाईल / WhatsApp:</b> <span className="font-mono font-bold text-slate-900 dark:text-white">{centerContact}</span></div>
             </div>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="p-3 sm:p-4 bg-slate-100 border-t border-slate-200 flex items-center justify-between shrink-0">
-          <span className="text-[11px] text-slate-500 font-mono">
-            © {new Date().getFullYear()} mauliservices.in · सर्व हक्क राखीव
+        <div className="p-3 sm:p-4 bg-slate-100 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+            © {new Date().getFullYear()} MAULISERVICES.IN · सर्व हक्क राखीव
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 bg-slate-900 hover:bg-black text-white text-xs font-bold rounded-lg cursor-pointer transition-colors"
+            className="px-4 py-1.5 bg-slate-900 dark:bg-amber-500 hover:bg-black dark:hover:bg-amber-400 text-white dark:text-slate-950 text-xs font-bold rounded-lg cursor-pointer transition-colors"
           >
             बंद करा
           </button>

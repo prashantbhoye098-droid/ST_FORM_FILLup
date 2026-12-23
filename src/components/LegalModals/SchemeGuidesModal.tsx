@@ -185,8 +185,8 @@ export const SchemeGuidesModal: React.FC<SchemeGuidesModalProps> = ({
     SCHEME_GUIDES.find((g) => g.id === selectedGuideId) || SCHEME_GUIDES[0];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xs p-3 sm:p-5 no-print animate-fade-in">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col border border-slate-200 overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xs p-3 sm:p-5 no-print">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col border border-slate-200 dark:border-slate-800 overflow-hidden">
         {/* Header */}
         <div className="bg-gradient-to-r from-indigo-900 via-blue-900 to-indigo-950 text-white p-4 sm:p-5 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
@@ -195,10 +195,10 @@ export const SchemeGuidesModal: React.FC<SchemeGuidesModalProps> = ({
             </div>
             <div>
               <h3 className="font-black text-base sm:text-lg tracking-tight leading-tight text-white">
-                शासकीय दाखले माहिती व कागदपत्रे मार्गदर्शक (Knowledge Base)
+                दाखले माहिती व कागदपत्रे मार्गदर्शक (Knowledge Base)
               </h3>
               <p className="text-xs text-blue-200">
-                दाखल्यांसाठी लागणारी कागदपत्रे, नियम, अटी व वंशावळ पुरावे संपूर्ण माहिती
+                लागणारी कागदपत्रे, नियम, अटी व वंशावळ पुरावे संपूर्ण माहिती
               </p>
             </div>
           </div>
@@ -212,7 +212,7 @@ export const SchemeGuidesModal: React.FC<SchemeGuidesModalProps> = ({
         </div>
 
         {/* Search Bar */}
-        <div className="p-3 bg-slate-50 border-b border-slate-200 shrink-0">
+        <div className="p-3 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 shrink-0">
           <div className="relative max-w-md">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
             <input
@@ -220,7 +220,7 @@ export const SchemeGuidesModal: React.FC<SchemeGuidesModalProps> = ({
               placeholder="दाखल्याचे नाव किंवा कागदपत्र शोधा (उदा. ST जात, उत्पन्न, पॅन)..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-hidden focus:border-indigo-600"
+              className="w-full pl-9 pr-3 py-1.5 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-hidden focus:border-indigo-600"
             />
           </div>
         </div>
@@ -228,8 +228,8 @@ export const SchemeGuidesModal: React.FC<SchemeGuidesModalProps> = ({
         {/* Main Body (Left category list + Right detail) */}
         <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
           {/* Left Category Navigation */}
-          <div className="w-full md:w-72 border-r border-slate-200 bg-slate-50/60 p-2 overflow-y-auto shrink-0 space-y-1">
-            <div className="text-[10px] font-black text-slate-500 uppercase px-2 py-1">
+          <div className="w-full md:w-72 border-r border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/60 p-2 overflow-y-auto shrink-0 space-y-1">
+            <div className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase px-2 py-1">
               दाखल्यांचे प्रकार ({filteredGuides.length})
             </div>
             {filteredGuides.map((guide) => (
@@ -240,7 +240,7 @@ export const SchemeGuidesModal: React.FC<SchemeGuidesModalProps> = ({
                 className={`w-full text-left p-2.5 rounded-xl transition-all cursor-pointer flex flex-col gap-0.5 ${
                   selectedGuideId === guide.id
                     ? 'bg-indigo-600 text-white shadow-xs font-bold'
-                    : 'text-slate-700 hover:bg-slate-200/70'
+                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800'
                 }`}
               >
                 <span className="text-xs font-bold leading-tight line-clamp-1">
@@ -250,7 +250,7 @@ export const SchemeGuidesModal: React.FC<SchemeGuidesModalProps> = ({
                   className={`text-[10px] leading-tight line-clamp-1 ${
                     selectedGuideId === guide.id
                       ? 'text-indigo-200'
-                      : 'text-slate-500'
+                      : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
                   {guide.subtitle}
@@ -260,40 +260,40 @@ export const SchemeGuidesModal: React.FC<SchemeGuidesModalProps> = ({
           </div>
 
           {/* Right Guide Content */}
-          <div className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-5 text-xs text-slate-700 leading-relaxed bg-white">
+          <div className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-5 text-xs text-slate-700 dark:text-slate-300 leading-relaxed bg-white dark:bg-slate-900">
             {/* Title & Badge */}
-            <div className="border-b border-slate-200 pb-3">
-              <span className="px-2 py-0.5 bg-indigo-100 text-indigo-900 rounded-md text-[10px] font-black uppercase tracking-wider inline-block mb-1.5">
+            <div className="border-b border-slate-200 dark:border-slate-800 pb-3">
+              <span className="px-2 py-0.5 bg-indigo-100 dark:bg-indigo-950 text-indigo-900 dark:text-indigo-200 rounded-md text-[10px] font-black uppercase tracking-wider inline-block mb-1.5">
                 {activeGuide.category}
               </span>
-              <h4 className="text-base sm:text-lg font-black text-slate-900 leading-tight">
+              <h4 className="text-base sm:text-lg font-black text-slate-900 dark:text-white leading-tight">
                 {activeGuide.title}
               </h4>
-              <p className="text-xs text-slate-500 mt-1">{activeGuide.subtitle}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{activeGuide.subtitle}</p>
 
               {/* Meta Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3 pt-3 border-t border-slate-100 text-[11px]">
-                <div className="p-2 bg-slate-50 rounded-lg">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px]">
+                <div className="p-2 bg-slate-50 dark:bg-slate-800/70 rounded-lg">
                   <span className="text-slate-400 block text-[10px]">सक्षम प्राधिकारी:</span>
-                  <span className="font-bold text-slate-800">{activeGuide.officialAuthority}</span>
+                  <span className="font-bold text-slate-800 dark:text-slate-100">{activeGuide.officialAuthority}</span>
                 </div>
-                <div className="p-2 bg-slate-50 rounded-lg">
+                <div className="p-2 bg-slate-50 dark:bg-slate-800/70 rounded-lg">
                   <span className="text-slate-400 block text-[10px]">वैधता कालावधी:</span>
-                  <span className="font-bold text-slate-800">{activeGuide.validity}</span>
+                  <span className="font-bold text-slate-800 dark:text-slate-100">{activeGuide.validity}</span>
                 </div>
               </div>
             </div>
 
             {/* Required Documents */}
             <div className="space-y-2">
-              <h5 className="font-black text-sm text-slate-900 flex items-center gap-1.5">
-                <FileCheck2 className="w-4 h-4 text-emerald-600" />
+              <h5 className="font-black text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
+                <FileCheck2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 <span>आवश्यक कागदपत्रांची यादी (Required Documents):</span>
               </h5>
-              <div className="bg-emerald-50/50 border border-emerald-200 rounded-xl p-3 space-y-2">
+              <div className="bg-emerald-50/50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl p-3 space-y-2">
                 {activeGuide.requiredDocuments.map((doc, idx) => (
-                  <div key={idx} className="flex items-start gap-2 text-slate-800 text-xs">
-                    <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <div key={idx} className="flex items-start gap-2 text-slate-800 dark:text-emerald-100 text-xs">
+                    <CheckCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                     <span>{doc}</span>
                   </div>
                 ))}
@@ -302,15 +302,15 @@ export const SchemeGuidesModal: React.FC<SchemeGuidesModalProps> = ({
 
             {/* Important Rules */}
             <div className="space-y-2">
-              <h5 className="font-black text-sm text-slate-900 flex items-center gap-1.5">
-                <HelpCircle className="w-4 h-4 text-amber-600" />
+              <h5 className="font-black text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
+                <HelpCircle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                 <span>महत्त्वाचे नियम व अटी (Rules & Instructions):</span>
               </h5>
-              <div className="bg-amber-50/50 border border-amber-200 rounded-xl p-3 space-y-1.5 text-amber-950">
+              <div className="bg-amber-50/50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl p-3 space-y-1.5 text-amber-950 dark:text-amber-100">
                 {activeGuide.rules.map((rule, idx) => (
                   <div key={idx} className="flex items-start gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-600 shrink-0 mt-1.5"></span>
-                    <span>{rule}</span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-600 dark:bg-amber-400 shrink-0 mt-1.5"></span>
+                    <span>{rule.replace(/\$\\rightarrow\$/g, '→')}</span>
                   </div>
                 ))}
               </div>
@@ -319,12 +319,12 @@ export const SchemeGuidesModal: React.FC<SchemeGuidesModalProps> = ({
             {/* FAQs */}
             {activeGuide.faqs.length > 0 && (
               <div className="space-y-2">
-                <h5 className="font-black text-sm text-slate-900">वारंवार विचारले जाणारे प्रश्न (FAQ):</h5>
+                <h5 className="font-black text-sm text-slate-900 dark:text-white">वारंवार विचारले जाणारे प्रश्न (FAQ):</h5>
                 <div className="space-y-2">
                   {activeGuide.faqs.map((faq, idx) => (
-                    <div key={idx} className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
-                      <div className="font-bold text-slate-900 text-xs">प्र. {faq.q}</div>
-                      <div className="text-slate-600 text-[11px] leading-relaxed">उत्तर: {faq.a}</div>
+                    <div key={idx} className="p-3 bg-slate-50 dark:bg-slate-800/70 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1">
+                      <div className="font-bold text-slate-900 dark:text-white text-xs">प्र. {faq.q}</div>
+                      <div className="text-slate-600 dark:text-slate-300 text-[11px] leading-relaxed">उत्तर: {faq.a}</div>
                     </div>
                   ))}
                 </div>
@@ -334,14 +334,14 @@ export const SchemeGuidesModal: React.FC<SchemeGuidesModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-3 sm:p-4 bg-slate-100 border-t border-slate-200 flex items-center justify-between shrink-0">
-          <span className="text-[11px] text-slate-500">
-            माहिती स्रोत: महाराष्ट्र शासन अधिकृत मार्गदर्शक तत्त्वे व शासन निर्णय (GR)
+        <div className="p-3 sm:p-4 bg-slate-100 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+            सार्वजनिक शासन निर्णय व मार्गदर्शक माहितीवर आधारित (केवळ माहितीपूर्ण उद्देशासाठी)
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 bg-slate-900 hover:bg-black text-white text-xs font-bold rounded-lg cursor-pointer transition-colors"
+            className="px-4 py-1.5 bg-slate-900 dark:bg-amber-500 hover:bg-black dark:hover:bg-amber-400 text-white dark:text-slate-950 text-xs font-bold rounded-lg cursor-pointer transition-colors"
           >
             बंद करा
           </button>

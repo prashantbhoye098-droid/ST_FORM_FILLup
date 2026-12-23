@@ -29,7 +29,7 @@ import { IncomeForm } from './components/FormPreview/IncomeForm';
 import { OBCForm } from './components/FormPreview/OBCForm';
 import { SelfDeclarationForm } from './components/FormPreview/SelfDeclarationForm';
 import { PanCardForm } from './components/FormPreview/PanCardForm';
-import { DigitalToolsHub } from './components/DigitalTools/DigitalToolsHub';
+import { DigitalToolsHub, DigitalToolType } from './components/DigitalTools/DigitalToolsHub';
 
 import { AdminPanelModal } from './components/AdminPanelModal';
 import { AuthModal } from './components/AuthModal';
@@ -41,6 +41,12 @@ import { SchemeGuidesModal } from './components/LegalModals/SchemeGuidesModal';
 import { AdSenseBanner } from './components/AdSenseBanner';
 import { Footer } from './components/Footer';
 import { SubscribedCenter } from './types/admin';
+import {
+  ThemeMode,
+  readStoredThemeMode,
+  applyThemeMode,
+  nextThemeMode
+} from './utils/theme';
 
 import {
   Building2,
@@ -65,7 +71,7 @@ import {
 
 const LOCAL_STORAGE_FORM_KEY = 'st_caste_form_data_draft_v4';
 const LOCAL_STORAGE_PROFILES_KEY = 'village_saved_profiles_v4';
-const LOCAL_STORAGE_ADMIN_KEY = 'assk_admin_settings_v4';
+const LOCAL_STORAGE_ADMIN_KEY = 'assk_admin_settings_v5';
 const LOCAL_STORAGE_USER_KEY = 'assk_user_profile_v4';
 const LOCAL_STORAGE_SUBSCRIBED_CENTERS_KEY = 'assk_subscribed_centers_v4';
 
@@ -135,7 +141,12 @@ export default function App() {
             enableShopQrPayment: parsed.payment?.enableShopQrPayment ?? DEFAULT_ADMIN_SETTINGS.payment.enableShopQrPayment,
             requireStrictUtrVerification: parsed.payment?.requireStrictUtrVerification ?? false,
             mixpay: {
-              enabled: Boolean(parsed.payment?.mixpay?.enabled ?? false)
+              enabled: Boolean(parsed.payment?.mixpay?.enabled ?? DEFAULT_ADMIN_SETTINGS.payment.mixpay?.enabled ?? true)
+            },
+            toolFeesEnabled: parsed.payment?.toolFeesEnabled ?? DEFAULT_ADMIN_SETTINGS.payment.toolFeesEnabled ?? true,
+            toolFees: {
+              ...DEFAULT_ADMIN_SETTINGS.payment.toolFees!,
+              ...(parsed.payment?.toolFees || {})
             }
           },
           adsense: {
@@ -145,7 +156,13 @@ export default function App() {
           },
           branding: {
             ...DEFAULT_ADMIN_SETTINGS.branding,
-            ...(parsed.branding || {})
+            ...(parsed.branding || {}),
+            portalTitle:
+              !parsed.branding?.portalTitle ||
+              parsed.branding.portalTitle === 'आपले सरकार सेवा केंद्र' ||
+              parsed.branding.portalTitle === 'mauliservices.in - आपले सरकार सेवा केंद्र'
+                ? 'MAULISERVICES.IN'
+                : parsed.branding.portalTitle
           }
         };
         return merged;
@@ -240,9 +257,41 @@ export default function App() {
   const [isSchemeGuidesModalOpen, setIsSchemeGuidesModalOpen] = useState(false);
   const [pendingMixpayRef, setPendingMixpayRef] = useState<string | null>(null);
   const [paymentConfirmedNotice, setPaymentConfirmedNotice] = useState(false);
+  const [pendingToolPayment, setPendingToolPayment] = useState<{
+    toolId: DigitalToolType;
+    toolName: string;
+    amount: number;
+  } | null>(null);
+  const [activeToolToOpen, setActiveToolToOpen] = useState<DigitalToolType>('pvc-crop');
+  const [unlockedTools, setUnlockedTools] = useState<Record<string, boolean>>(() => {
+    try {
+      const saved = sessionStorage.getItem('unlocked_digital_tools_v1');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
   const [adminToken, setAdminToken] = useState<string | null>(null);
   const [adminIdActive, setAdminIdActive] = useState<string>('admin');
   const [serverStorageMode, setServerStorageMode] = useState<'file' | 'ephemeral' | null>(null);
+  const [themeMode, setThemeMode] = useState<ThemeMode>(() => readStoredThemeMode());
+
+  useEffect(() => {
+    applyThemeMode(themeMode);
+    if (themeMode !== 'auto' || typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => applyThemeMode('auto');
+    if (mq.addEventListener) {
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    mq.addListener(onChange);
+    return () => mq.removeListener(onChange);
+  }, [themeMode]);
+
+  const handleCycleTheme = () => {
+    setThemeMode((prev) => nextThemeMode(prev));
+  };
   const subscribedCentersRef = useRef<SubscribedCenter[]>(subscribedCenters);
 
   useEffect(() => {
@@ -252,6 +301,7 @@ export default function App() {
   const mergeIncomingSettings = (current: AdminSettings, incoming: Record<string, any>): AdminSettings => {
     const p = incoming.payment && typeof incoming.payment === 'object' ? incoming.payment : {};
     const f = p.docFees && typeof p.docFees === 'object' ? p.docFees : {};
+    const tf = p.toolFees && typeof p.toolFees === 'object' ? p.toolFees : {};
     const m = p.mixpay && typeof p.mixpay === 'object' ? p.mixpay : {};
     return {
       ...DEFAULT_ADMIN_SETTINGS,
@@ -262,10 +312,21 @@ export default function App() {
         ...DEFAULT_ADMIN_SETTINGS.payment,
         ...p,
         docFees: { ...DEFAULT_ADMIN_SETTINGS.payment.docFees, ...f },
-        mixpay: { enabled: Boolean(m.enabled ?? DEFAULT_ADMIN_SETTINGS.payment.mixpay?.enabled ?? false) }
+        mixpay: { enabled: Boolean(m.enabled ?? DEFAULT_ADMIN_SETTINGS.payment.mixpay?.enabled ?? true) },
+        toolFeesEnabled: p.toolFeesEnabled ?? DEFAULT_ADMIN_SETTINGS.payment.toolFeesEnabled ?? true,
+        toolFees: { ...DEFAULT_ADMIN_SETTINGS.payment.toolFees!, ...tf }
       },
       antiCopy: { ...DEFAULT_ADMIN_SETTINGS.antiCopy, ...(incoming.antiCopy || {}) },
-      branding: { ...DEFAULT_ADMIN_SETTINGS.branding, ...(incoming.branding || {}) },
+      branding: {
+        ...DEFAULT_ADMIN_SETTINGS.branding,
+        ...(incoming.branding || {}),
+        portalTitle:
+          !incoming.branding?.portalTitle ||
+          incoming.branding.portalTitle === 'आपले सरकार सेवा केंद्र' ||
+          incoming.branding.portalTitle === 'mauliservices.in - आपले सरकार सेवा केंद्र'
+            ? 'MAULISERVICES.IN'
+            : incoming.branding.portalTitle
+      },
       headerButtons: { ...DEFAULT_ADMIN_SETTINGS.headerButtons, ...(incoming.headerButtons || {}) },
       announcement: { ...DEFAULT_ADMIN_SETTINGS.announcement, ...(incoming.announcement || {}) },
       tabs: { ...DEFAULT_ADMIN_SETTINGS.tabs, ...(incoming.tabs || {}) },
@@ -389,18 +450,46 @@ export default function App() {
       .then((data) => {
         if (cancelled || !data) return;
         if (data.status === 'paid') {
-          setHasPaidCurrentDoc(true);
-          setPaymentConfirmedNotice(true);
+          let paidToolId = '';
           try {
+            paidToolId = sessionStorage.getItem('last_mixpay_tool') || '';
             sessionStorage.removeItem('last_mixpay_ref');
+            sessionStorage.removeItem('last_mixpay_tool');
           } catch {
             // ignore
+          }
+          if (paidToolId) {
+            setUnlockedTools((prev) => {
+              const next = { ...prev, [paidToolId]: true };
+              try {
+                sessionStorage.setItem('unlocked_digital_tools_v1', JSON.stringify(next));
+              } catch {
+                // ignore
+              }
+              return next;
+            });
+            setActiveToolToOpen(paidToolId as DigitalToolType);
+            setFormData((prev) => ({ ...prev, activeFormCategory: 'DIGITAL_TOOLS' }));
+            setPaymentConfirmedNotice(true);
+          } else {
+            setHasPaidCurrentDoc(true);
+            setPaymentConfirmedNotice(true);
           }
           if (urlRef) {
             const cleanUrl = `${window.location.pathname}${window.location.hash}`;
             window.history.replaceState({}, '', cleanUrl);
           }
         } else if (urlRef && data.status === 'pending') {
+          let pendingToolId = '';
+          try {
+            pendingToolId = sessionStorage.getItem('last_mixpay_tool') || '';
+          } catch {
+            // ignore
+          }
+          if (pendingToolId) {
+            setActiveToolToOpen(pendingToolId as DigitalToolType);
+            setFormData((prev) => ({ ...prev, activeFormCategory: 'DIGITAL_TOOLS' }));
+          }
           setPendingMixpayRef(refToCheck);
           setIsPaymentModalOpen(true);
           const cleanUrl = `${window.location.pathname}${window.location.hash}`;
@@ -716,7 +805,7 @@ export default function App() {
     <>
       {/* SCREEN INTERACTION WORKSPACE (Hidden on Print) */}
       <div
-        className="screen-layout print:hidden min-h-screen flex flex-col bg-slate-100 font-devanagari text-slate-900 select-text"
+        className="screen-layout print:hidden min-h-screen flex flex-col bg-slate-100 dark:bg-slate-950 font-devanagari text-slate-900 dark:text-slate-100 select-text transition-colors"
         onContextMenu={(e) => {
           if (adminSettings.watermark.antiScreenshotEnabled && !isWatermarkRemoved) {
             e.preventDefault();
@@ -741,6 +830,8 @@ export default function App() {
           totalPages={totalPages}
           user={userProfile}
           adminSettings={adminSettings}
+          themeMode={themeMode}
+          onCycleTheme={handleCycleTheme}
         />
 
         {/* Dynamic Top Announcement Banner (Controlled via Admin Panel) */}
@@ -790,17 +881,32 @@ export default function App() {
 
         {/* Two-Column Form Builder & Live Preview OR Digital Tools Hub */}
         {formData.activeFormCategory === 'DIGITAL_TOOLS' ? (
-          <main className="flex-1 w-full overflow-y-auto bg-slate-100">
-            <DigitalToolsHub onBackToForms={() => handleCategoryChange('ST_CASTE')} />
+          <main className="flex-1 w-full overflow-y-auto bg-slate-100 dark:bg-slate-950 transition-colors">
+            <DigitalToolsHub
+              initialTool={activeToolToOpen}
+              adminSettings={adminSettings}
+              unlockedTools={unlockedTools}
+              onRequestToolPayment={(toolId, toolName, amount) => {
+                setActiveToolToOpen(toolId);
+                setPendingToolPayment({ toolId, toolName, amount });
+                try {
+                  sessionStorage.setItem('last_mixpay_tool', toolId);
+                } catch {
+                  // ignore
+                }
+                setIsPaymentModalOpen(true);
+              }}
+              onBackToForms={() => handleCategoryChange('ST_CASTE')}
+            />
           </main>
         ) : (
         <main className="flex-1 flex flex-col lg:flex-row overflow-hidden max-w-[1750px] w-full mx-auto">
           
           {/* LEFT COLUMN: Tabbed Editor */}
-          <div className="w-full lg:w-[480px] xl:w-[530px] shrink-0 border-r border-slate-200 bg-white flex flex-col h-[calc(100vh-65px)] shadow-xs">
+          <div className="w-full lg:w-[480px] xl:w-[530px] shrink-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col h-[calc(100vh-65px)] shadow-xs transition-colors">
             
             {/* Tabs Bar */}
-            <div className="flex overflow-x-auto border-b border-slate-200 p-1.5 gap-1 bg-slate-50 shrink-0">
+            <div className="flex overflow-x-auto border-b border-slate-200 dark:border-slate-800 p-1.5 gap-1 bg-slate-50 dark:bg-slate-950/60 shrink-0">
               {currentTabs.map((tab) => {
                 const Icon = tab.icon;
                 const isActive = activeTab === tab.key;
@@ -812,7 +918,7 @@ export default function App() {
                     className={`flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-bold whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
                       isActive
                         ? 'bg-indigo-600 text-white shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5" />
@@ -823,7 +929,7 @@ export default function App() {
             </div>
 
             {/* Tab Content */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 bg-white text-slate-900">
               {activeTab === 'center' && (
                 <CenterTab data={formData} onChange={updateFormData} />
               )}
@@ -869,9 +975,9 @@ export default function App() {
             </div>
 
             {/* Bottom Actions Bar */}
-            <div className="p-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs shrink-0">
-              <div className="flex items-center gap-1.5 text-slate-600">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <div className="p-3 bg-slate-50 dark:bg-slate-950/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs shrink-0">
+              <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
+                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
                 <span className="text-[11px] font-medium">माहिती आपोआप सेव्ह होते</span>
               </div>
               <div className="flex items-center gap-2">
@@ -888,15 +994,15 @@ export default function App() {
           </div>
 
           {/* RIGHT COLUMN: Real-Time A4 Live Document Preview Canvas */}
-          <div className="flex-1 bg-slate-200 flex flex-col h-[calc(100vh-65px)] overflow-hidden relative">
+          <div className="flex-1 bg-slate-200 dark:bg-slate-900/90 flex flex-col h-[calc(100vh-65px)] overflow-hidden relative transition-colors">
             
             {/* Top Preview Control Bar */}
-            <div className="bg-white/95 backdrop-blur-xs border-b border-slate-200 px-4 py-2 flex items-center justify-between shrink-0 shadow-2xs z-10">
+            <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-b border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center justify-between shrink-0 shadow-2xs z-10">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-slate-700 hidden sm:inline">
+                <span className="text-xs font-bold text-slate-700 dark:text-slate-300 hidden sm:inline">
                   थेट प्रिव्ह्यू:
                 </span>
-                <span className="text-xs font-extrabold text-indigo-900 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded">
+                <span className="text-xs font-extrabold text-indigo-900 dark:text-indigo-200 bg-indigo-50 dark:bg-indigo-950 border border-indigo-200 dark:border-indigo-800 px-2 py-0.5 rounded">
                   {formData.activeFormCategory === 'ST_CASTE' && 'अनुसूचित जमाती (ST) - ६ पृष्ठे'}
                   {formData.activeFormCategory === 'OBC_SC_CASTE' && 'OBC / SC / VJNT - ७ पृष्ठे'}
                   {formData.activeFormCategory === 'INCOME_DECLARATION' && 'उत्पन्न प्रपत्र-अ'}
@@ -1101,7 +1207,7 @@ export default function App() {
               </div>
 
               {/* Bottom Notice */}
-              <div className="text-center text-xs text-slate-500 py-4 max-w-lg">
+              <div className="text-center text-xs text-slate-500 dark:text-slate-400 py-4 max-w-lg">
                 'PDF डाउनलोड / प्रिंट' वर क्लिक केल्यावर उघडणाऱ्या विंडोमध्ये Destination / Printer मध्ये <b>"Save as PDF"</b> निवडून स्वच्छ A4 PDF डाऊनलोड करा.
               </div>
             </div>
@@ -1218,14 +1324,36 @@ export default function App() {
       {/* Payment & Watermark Unlock Modal (Per-Document Specific Pricing) */}
       <PaymentModal
         isOpen={isPaymentModalOpen}
-        onClose={() => setIsPaymentModalOpen(false)}
+        onClose={() => {
+          setIsPaymentModalOpen(false);
+          setPendingToolPayment(null);
+        }}
         user={userProfile}
         adminSettings={adminSettings}
-        currentCategory={formData.activeFormCategory}
+        currentCategory={pendingToolPayment ? 'DIGITAL_TOOLS' : formData.activeFormCategory}
+        customDocTitle={pendingToolPayment?.toolName}
+        customAmount={pendingToolPayment?.amount}
         pageCount={printTarget === 'single' ? 1 : totalPages}
         initialPaymentReference={pendingMixpayRef}
         onClearInitialReference={() => setPendingMixpayRef(null)}
         onUnlockWatermarkForPrint={() => {
+          if (pendingToolPayment) {
+            const toolId = pendingToolPayment.toolId;
+            setUnlockedTools((prev) => {
+              const next = { ...prev, [toolId]: true };
+              try {
+                sessionStorage.setItem('unlocked_digital_tools_v1', JSON.stringify(next));
+                sessionStorage.removeItem('last_mixpay_tool');
+              } catch {
+                // ignore
+              }
+              return next;
+            });
+            setActiveToolToOpen(toolId);
+            setPendingToolPayment(null);
+            setPaymentConfirmedNotice(true);
+            return;
+          }
           setHasPaidCurrentDoc(true);
           setPaymentConfirmedNotice(true);
           setTimeout(() => {
