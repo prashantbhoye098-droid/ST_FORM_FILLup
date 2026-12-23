@@ -107,6 +107,9 @@ export const Header: React.FC<HeaderProps> = ({
               {(adminSettings.tabs.panFormEnabled ?? true) && (
                 <option value="PAN_CARD_49A">{adminSettings.tabs.panFormLabel || '५. पॅन कार्ड (PAN) फोटो व सही पेस्ट'}</option>
               )}
+              {(adminSettings.tabs.digitalToolsEnabled ?? true) && (
+                <option value="DIGITAL_TOOLS">{adminSettings.tabs.digitalToolsLabel || '६. डिजिटल सेवा केंद्र टूल्स (PVC कार्ड, फोटो, PDF)'}</option>
+              )}
             </select>
             <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-2.5 pointer-events-none" />
           </div>
@@ -125,10 +128,31 @@ export const Header: React.FC<HeaderProps> = ({
             title="पॅन कार्ड (PAN Form 49A) २-पानी फोटो व सही पेस्टिंग टूल"
           >
             <FileText className="w-3.5 h-3.5 text-amber-300" />
-            <span className="hidden sm:inline">🪪 PAN फॉर्म (फोटो+सही)</span>
-            <span className="sm:hidden">🪪 PAN फॉर्म</span>
+            <span className="hidden sm:inline">🪪 PAN फॉर्म</span>
+            <span className="sm:hidden">🪪 PAN</span>
             {currentCategory === 'PAN_CARD_49A' && (
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            )}
+          </button>
+        )}
+
+        {/* Quick Digital Tools Hub Button */}
+        {(adminSettings.tabs.digitalToolsEnabled ?? true) && (
+          <button
+            type="button"
+            onClick={() => onSelectCategory('DIGITAL_TOOLS')}
+            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg font-black text-xs transition-all cursor-pointer shadow-xs whitespace-nowrap ${
+              currentCategory === 'DIGITAL_TOOLS'
+                ? 'bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white ring-2 ring-emerald-400 shadow-md'
+                : 'bg-emerald-950/80 hover:bg-emerald-900 text-emerald-200 border border-emerald-700/60'
+            }`}
+            title="PVC कार्ड मेकर, पासपोर्ट फोटो, बॅकग्राउंड रिमूव्हर, PDF कॉम्प्रेसर टूल्स"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+            <span className="hidden sm:inline">🛠️ सेवा केंद्र टूल्स</span>
+            <span className="sm:hidden">🛠️ टूल्स</span>
+            {currentCategory === 'DIGITAL_TOOLS' && (
+              <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
             )}
           </button>
         )}

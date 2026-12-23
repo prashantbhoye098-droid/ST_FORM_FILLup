@@ -1,17 +1,17 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { UserProfile, FormCategory } from '../types/form';
 import { AdminSettings } from '../types/admin';
 import {
   X,
-  QrCode,
   CheckCircle,
   ShieldCheck,
   Zap,
   Lock,
   Printer,
   FileText,
-  CreditCard,
-  AlertCircle
+  AlertCircle,
+  ExternalLink,
+  RefreshCw
 } from 'lucide-react';
 
 interface PaymentModalProps {
@@ -24,6 +24,8 @@ interface PaymentModalProps {
   currentCategory?: FormCategory;
   customDocTitle?: string;
   customAmount?: number;
+  initialPaymentReference?: string | null;
+  onClearInitialReference?: () => void;
 }
 
 export const PaymentModal: React.FC<PaymentModalProps> = ({
@@ -35,12 +37,88 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   pageCount = 1,
   currentCategory,
   customDocTitle,
-  customAmount
+  customAmount,
+  initialPaymentReference,
+  onClearInitialReference
 }) => {
   const [isVerifying, setIsVerifying] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
   const [utrNumber, setUtrNumber] = useState('');
   const [utrError, setUtrError] = useState('');
+
+  // AmPay / MixPay online checkout state
+  const [isCreatingOrder, setIsCreatingOrder] = useState(false);
+  const [mixpayOrder, setMixpayOrder] = useState<{ reference: string; paymentUrl: string } | null>(null);
+  const [mixpayError, setMixpayError] = useState('');
+  const [isCheckingStatus, setIsCheckingStatus] = useState(false);
+
+  const checkOrderStatus = useCallback(
+    async (reference: string) => {
+      try {
+        setIsCheckingStatus(true);
+        const res = await fetch(`/api/payment/status/${encodeURIComponent(reference)}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.status === 'paid') {
+          try {
+            sessionStorage.removeItem('last_mixpay_ref');
+          } catch {
+            // ignore
+          }
+          setPaymentSuccess(true);
+          setMixpayOrder(null);
+          onClearInitialReference?.();
+          setTimeout(() => {
+            setPaymentSuccess(false);
+            onUnlockWatermarkForPrint();
+            onClose();
+          }, 900);
+        } else if (data.status === 'failed') {
+          try {
+            sessionStorage.removeItem('last_mixpay_ref');
+          } catch {
+            // ignore
+          }
+          setMixpayError('पेमेंट अयशस्वी झाले किंवा वेळ संपली. कृपया पुन्हा प्रयत्न करा.');
+          setMixpayOrder(null);
+          onClearInitialReference?.();
+        }
+      } catch {
+        // Ignore transient network errors while polling
+      } finally {
+        setIsCheckingStatus(false);
+      }
+    },
+    [onClose, onUnlockWatermarkForPrint, onClearInitialReference]
+  );
+
+  // Restore pending reference when returning from AmPay redirect
+  useEffect(() => {
+    if (!isOpen || !initialPaymentReference) return;
+    setMixpayOrder((prev) =>
+      prev ? prev : { reference: initialPaymentReference, paymentUrl: '' }
+    );
+    checkOrderStatus(initialPaymentReference);
+  }, [isOpen, initialPaymentReference, checkOrderStatus]);
+
+  // Poll verified order status every 3 seconds while checkout link is active
+  useEffect(() => {
+    if (!isOpen || !mixpayOrder || paymentSuccess) return;
+    const timer = window.setInterval(() => {
+      checkOrderStatus(mixpayOrder.reference);
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [isOpen, mixpayOrder, paymentSuccess, checkOrderStatus]);
+
+  // Reset transient MixPay state when modal closes
+  useEffect(() => {
+    if (!isOpen) {
+      setMixpayOrder(null);
+      setMixpayError('');
+      setIsCreatingOrder(false);
+      setIsCheckingStatus(false);
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -103,11 +181,44 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   const upiId = adminSettings.payment.upiId || '';
   const payeeName = adminSettings.payment.payeeName || 'माऊली डिजिटल सेवा केंद्र (प्रशांत वाळू भोये)';
 
-  // Toggle checks:
-  const isRazorpayActive = Boolean(
-    adminSettings.payment.razorpay?.enabled && adminSettings.payment.razorpay?.keyId
-  );
+  const isMixpayActive = Boolean(adminSettings.payment.mixpay?.enabled);
   const isShopQrActive = Boolean(adminSettings.payment.enableShopQrPayment && upiId);
+
+  const handleStartMixpayPayment = async () => {
+    setMixpayError('');
+    setIsCreatingOrder(true);
+    try {
+      const returnUrl =
+        typeof window !== 'undefined'
+          ? `${window.location.origin}${window.location.pathname}`
+          : undefined;
+      const res = await fetch('/api/payment/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amount: totalAmount,
+          description: docDetails.title,
+          category: currentCategory,
+          returnUrl
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.paymentUrl || !data.reference) {
+        setMixpayError(data.error || 'पेमेंट लिंक तयार करताना त्रुटी आली.');
+        return;
+      }
+      try {
+        sessionStorage.setItem('last_mixpay_ref', data.reference);
+      } catch {
+        // ignore storage errors
+      }
+      setMixpayOrder({ reference: data.reference, paymentUrl: data.paymentUrl });
+    } catch {
+      setMixpayError('सर्व्हरशी संपर्क होऊ शकला नाही. कृपया पुन्हा प्रयत्न करा.');
+    } finally {
+      setIsCreatingOrder(false);
+    }
+  };
 
   // Dynamic UPI URL with real amount and note
   const orderRef = `ORD${Date.now().toString().slice(-6)}`;
@@ -123,54 +234,6 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   const phonePeIntent = `phonepe://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${totalAmount}&cu=INR&tr=${orderRef}`;
   const gPayIntent = `tez://upi/pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${totalAmount}&cu=INR&tr=${orderRef}`;
   const paytmIntent = `paytmmp://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${totalAmount}&cu=INR&tr=${orderRef}`;
-
-  const handlePayWithRazorpay = () => {
-    const keyId = adminSettings.payment.razorpay?.keyId;
-    if (!keyId) {
-      alert('कृपया ॲडमीन पॅनेलमध्ये जाऊन Razorpay Key ID सेट करा.');
-      return;
-    }
-
-    if (!(window as any).Razorpay) {
-      alert('Razorpay सिस्टीम लोड होत आहे. कृपया पुन्हा प्रयत्न करा.');
-      return;
-    }
-
-    try {
-      const options = {
-        key: keyId,
-        amount: totalAmount * 100, // in paise
-        currency: 'INR',
-        name: adminSettings.branding.centerName || 'माऊली डिजिटल सेवा केंद्र',
-        description: docDetails.title,
-        image: adminSettings.branding.centerLogoUrl || undefined,
-        handler: function (_response: any) {
-          setIsVerifying(true);
-          setTimeout(() => {
-            setIsVerifying(false);
-            setPaymentSuccess(true);
-            setTimeout(() => {
-              setPaymentSuccess(false);
-              onUnlockWatermarkForPrint();
-              onClose();
-            }, 800);
-          }, 400);
-        },
-        prefill: {
-          contact: adminSettings.branding.centerContact || ''
-        },
-        theme: {
-          color: '#2563eb'
-        }
-      };
-
-      const rzp = new (window as any).Razorpay(options);
-      rzp.open();
-    } catch (e) {
-      console.error('Razorpay open error', e);
-      alert('Razorpay उघडताना त्रुटी आली. कृपया ॲडमीन सेटिंग्ज तपासा.');
-    }
-  };
 
   const handleConfirmQrPayment = () => {
     setUtrError('');
@@ -261,36 +324,92 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             </div>
           </div>
 
-          {/* Option A: Razorpay Official 1-Click Instant Payment Card */}
-          {isRazorpayActive && (
-            <div className="p-4 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 rounded-2xl text-white shadow-lg space-y-2.5 animate-fade-in border border-blue-400">
+          {/* AmPay / MixPay Automated Server-Verified Payment Card */}
+          {isMixpayActive && (
+            <div className="p-4 bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-700 rounded-2xl text-white shadow-lg space-y-3 border border-indigo-400">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-blue-200">
-                  <CreditCard className="w-4 h-4 text-amber-300" />
-                  <span>अधिकृत Razorpay ऑटो-व्हेरीफाय</span>
+                <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-100">
+                  <Zap className="w-4 h-4 text-amber-300" />
+                  <span>AmPay / MixPay ऑटो-व्हेरीफाय पेमेंट</span>
                 </div>
-                <span className="bg-emerald-400 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full shadow-2xs">
-                  १ सेकंदात प्रिंट
+                <span className="bg-emerald-400 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full">
+                  सुरक्षित चेकआउट
                 </span>
               </div>
 
-              <button
-                type="button"
-                onClick={handlePayWithRazorpay}
-                className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-white hover:bg-slate-50 text-blue-900 font-black text-sm rounded-xl shadow-md transition-all active:scale-98 cursor-pointer hover:shadow-lg"
-              >
-                <CreditCard className="w-5 h-5 text-blue-600" />
-                <span>Razorpay ने ऑनलाईन भरा (₹{totalAmount})</span>
-              </button>
+              {!mixpayOrder ? (
+                <button
+                  type="button"
+                  disabled={isCreatingOrder}
+                  onClick={handleStartMixpayPayment}
+                  className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-white hover:bg-slate-50 text-indigo-950 font-black text-sm rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-60"
+                >
+                  {isCreatingOrder ? (
+                    <>
+                      <RefreshCw className="w-4 h-4 animate-spin text-indigo-600" />
+                      <span>पेमेंट लिंक तयार होत आहे...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Zap className="w-4 h-4 text-indigo-600" />
+                      <span>ऑनलाईन भरा (₹{totalAmount})</span>
+                    </>
+                  )}
+                </button>
+              ) : (
+                <div className="bg-white/10 rounded-xl p-3 space-y-2.5 border border-white/20">
+                  <div className="text-[11px] text-indigo-100 font-medium text-center">
+                    ऑर्डर संदर्भ: <span className="font-mono font-bold text-white">{mixpayOrder.reference}</span>
+                  </div>
+                  {mixpayOrder.paymentUrl && (
+                    <a
+                      href={mixpayOrder.paymentUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm rounded-xl shadow-md transition-colors"
+                    >
+                      <ExternalLink className="w-4 h-4" />
+                      <span>AmPay पेमेंट पेज उघडा (₹{totalAmount})</span>
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    disabled={isCheckingStatus}
+                    onClick={() => checkOrderStatus(mixpayOrder.reference)}
+                    className="w-full flex items-center justify-center gap-1.5 py-2 px-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs rounded-lg transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isCheckingStatus ? 'animate-spin' : ''}`} />
+                    <span>{isCheckingStatus ? 'तपासत आहे...' : 'मी पेमेंट केले आहे · स्थिती तपासा'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMixpayOrder(null);
+                      setMixpayError('');
+                      onClearInitialReference?.();
+                    }}
+                    className="w-full text-[11px] text-indigo-100 hover:text-white underline cursor-pointer"
+                  >
+                    नवीन पेमेंट लिंक तयार करा
+                  </button>
+                </div>
+              )}
 
-              <p className="text-[10px] text-blue-100 text-center leading-relaxed">
-                PhonePe, Google Pay, Paytm, डेबिट/क्रेडिट कार्ड किंवा नेटबँकिंग — पैसे भरताच आपोआप व्हेरिफाय होऊन वॉटरमार्क निघेल!
+              {mixpayError && (
+                <div className="p-2.5 bg-red-950/60 border border-red-400/50 rounded-xl text-[11px] font-bold text-red-100 flex items-center gap-1.5">
+                  <AlertCircle className="w-4 h-4 text-red-300 shrink-0" />
+                  <span>{mixpayError}</span>
+                </div>
+              )}
+
+              <p className="text-[10px] text-indigo-100 text-center leading-relaxed">
+                पेमेंट पूर्ण होताच Webhook द्वारे आपोआप पडताळणी होऊन वॉटरमार्क निघेल व प्रिंट सुरू होईल.
               </p>
             </div>
           )}
 
-          {/* Divider between Razorpay & Shop QR if both are active */}
-          {isRazorpayActive && isShopQrActive && (
+          {/* Divider when both MixPay and Shop QR are enabled */}
+          {isMixpayActive && isShopQrActive && (
             <div className="flex items-center gap-2">
               <div className="flex-1 h-px bg-slate-300"></div>
               <span className="text-[10px] font-bold text-slate-500 uppercase">
@@ -300,7 +419,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             </div>
           )}
 
-          {/* Option B: Shop QR Code Payment Box (Only rendered if enableShopQrPayment is ON in Admin) */}
+          {/* Shop QR Code Payment Box (Only rendered if enableShopQrPayment is ON in Admin) */}
           {isShopQrActive && (
             <div className="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 border border-slate-800 flex flex-col sm:flex-row items-center gap-4">
               <div className="relative bg-white p-2 rounded-xl shadow-md shrink-0">
@@ -386,12 +505,12 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             </div>
           )}
 
-          {/* When Shop QR is turned OFF by Admin, give a clean security assurance note */}
-          {!isShopQrActive && (
+          {/* When neither MixPay nor Shop QR is turned ON by Admin */}
+          {!isMixpayActive && !isShopQrActive && (
             <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-[11px] text-blue-900 flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0" />
               <span>
-                सुरक्षिततेसाठी पेमेंट Razorpay द्वारे स्वयंचलित पडताळले जाते. खोटा UTR नंबर वापरण्याची आवश्यकता नाही.
+                सध्या कोणताही पेमेंट पर्याय सुरू नाही. ॲडमीन पॅनेलमधून AmPay / MixPay किंवा UPI QR कोड सुरू करा.
               </span>
             </div>
           )}

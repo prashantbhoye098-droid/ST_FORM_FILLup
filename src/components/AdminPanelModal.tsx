@@ -1,5 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AdminSettings, SubscribedCenter } from '../types/admin';
+import { signInWithPopup, signOut } from 'firebase/auth';
+import { auth, googleProvider, isCloudAdminUser, ADMIN_EMAIL } from '../lib/firebase';
+import { compressImageToDataUrl } from '../lib/portalConfigSync';
 import {
   X,
   Lock,
@@ -41,10 +44,13 @@ interface AdminPanelModalProps {
   isOpen: boolean;
   onClose: () => void;
   settings: AdminSettings;
-  onSaveSettings: (newSettings: AdminSettings) => void;
-  onResetDefault: () => void;
+  onSaveSettings: (newSettings: AdminSettings) => Promise<'cloud' | 'local'> | void;
+  onResetDefault: () => Promise<'cloud' | 'local'> | void;
   subscribedCenters: SubscribedCenter[];
   onUpdateSubscribedCenters: (centers: SubscribedCenter[]) => void;
+  isCloudAdmin?: boolean;
+  cloudAdminEmail?: string | null;
+  hasCloudConfig?: boolean;
 }
 
 export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
@@ -54,7 +60,10 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   onSaveSettings,
   onResetDefault,
   subscribedCenters,
-  onUpdateSubscribedCenters
+  onUpdateSubscribedCenters,
+  isCloudAdmin = false,
+  cloudAdminEmail = null,
+  hasCloudConfig = false
 }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [adminIdInput, setAdminIdInput] = useState('');
@@ -66,6 +75,78 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   // Local draft of settings being edited in modal
   const [draft, setDraft] = useState<AdminSettings>(settings);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [saveMode, setSaveMode] = useState<'cloud' | 'local' | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [googleAuthLoading, setGoogleAuthLoading] = useState(false);
+  const [googleAuthError, setGoogleAuthError] = useState('');
+
+  // Keep draft synced with latest cloud settings whenever modal opens
+  useEffect(() => {
+    if (isOpen) {
+      setDraft(settings);
+      setChangeAdminId(settings.adminId || 'admin');
+      setSaveError('');
+      setGoogleAuthError('');
+    }
+  }, [isOpen, settings]);
+
+  // Auto-open dashboard when verified Google Admin signs in
+  useEffect(() => {
+    if (isOpen && isCloudAdmin) {
+      setIsAuthenticated(true);
+      setGoogleAuthError('');
+    }
+  }, [isOpen, isCloudAdmin]);
+
+  // Server-side MixPay / AmPay env configuration status (booleans only, never keys)
+  const [mixpayStatus, setMixpayStatus] = useState<{
+    loading: boolean;
+    apiConfigured: boolean;
+    keyConfigured: boolean;
+    webhookSecretConfigured: boolean;
+    ready: boolean;
+    error?: boolean;
+  }>({
+    loading: false,
+    apiConfigured: false,
+    keyConfigured: false,
+    webhookSecretConfigured: false,
+    ready: false
+  });
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    setMixpayStatus((prev) => ({ ...prev, loading: true, error: false }));
+    fetch('/api/payment/config')
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('bad status'))))
+      .then((data) => {
+        if (cancelled) return;
+        setMixpayStatus({
+          loading: false,
+          apiConfigured: Boolean(data.apiConfigured),
+          keyConfigured: Boolean(data.keyConfigured),
+          webhookSecretConfigured: Boolean(data.webhookSecretConfigured),
+          ready: Boolean(data.ready),
+          error: false
+        });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setMixpayStatus({
+          loading: false,
+          apiConfigured: false,
+          keyConfigured: false,
+          webhookSecretConfigured: false,
+          ready: false,
+          error: true
+        });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
 
   // Admin credentials change state for security tab
   const [changeAdminId, setChangeAdminId] = useState(draft.adminId || 'admin');
@@ -108,25 +189,73 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     }
   };
 
-  const handleSave = () => {
-    onSaveSettings(draft);
-    setSaveSuccess(true);
-    setTimeout(() => {
-      setSaveSuccess(false);
-    }, 2000);
+  const handleGoogleAdminSignIn = async () => {
+    setGoogleAuthLoading(true);
+    setGoogleAuthError('');
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      if (!isCloudAdminUser(cred.user)) {
+        await signOut(auth);
+        setGoogleAuthError(`फक्त अधिकृत ॲडमीन ईमेल (${ADMIN_EMAIL}) नेच क्लाउड सेव्ह करता येईल.`);
+        return;
+      }
+      setIsAuthenticated(true);
+      setPasswordError('');
+    } catch (err: any) {
+      const code = typeof err?.code === 'string' ? err.code : '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setGoogleAuthError('Google लॉगिन विंडो पूर्ण होण्याआधी बंद झाली. क्लाउडवर सेव्ह करण्यासाठी पुन्हा क्लिक करा.');
+      } else if (code === 'auth/popup-blocked') {
+        setGoogleAuthError('ब्राउझरने लॉगिन पॉपअप ब्लॉक केले आहे. कृपया पॉपअप Allow करून पुन्हा प्रयत्न करा.');
+      } else if (code === 'auth/unauthorized-domain') {
+        setGoogleAuthError('हे डोमेन Firebase Authorized Domains मध्ये जोडलेले नाही.');
+      } else {
+        setGoogleAuthError('Google लॉगिन पूर्ण झाले नाही. कृपया पुन्हा प्रयत्न करा.');
+        console.warn('Google admin sign-in failed:', code || (err instanceof Error ? err.message : String(err)));
+      }
+    } finally {
+      setGoogleAuthLoading(false);
+    }
+  };
+
+  const handleCloudSignOut = async () => {
+    try {
+      await signOut(auth);
+    } catch {
+      // ignore
+    }
+    setIsAuthenticated(false);
+  };
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    setSaveError('');
+    try {
+      const result = await onSaveSettings(draft);
+      setSaveMode(result === 'cloud' ? 'cloud' : 'local');
+      setSaveSuccess(true);
+      setTimeout(() => {
+        setSaveSuccess(false);
+      }, 3500);
+    } catch (err) {
+      console.error('Failed to save settings:', err);
+      setSaveError('क्लाउडवर सेव्ह करताना त्रुटी आली. कृपया इंटरनेट आणि Google लॉगिन तपासा.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleCredentialsChange = () => {
     if (!changeAdminId.trim()) {
-      alert('ॲडमीन आयडी रिकामा असू शकत नाही.');
+      setSaveError('ॲडमीन आयडी रिकामा असू शकत नाही.');
       return;
     }
     if (newPassword && newPassword.length < 4) {
-      alert('पासवर्ड किमान ४ अक्षरांचा असावा.');
+      setSaveError('पासवर्ड किमान ४ अक्षरांचा असावा.');
       return;
     }
     if (newPassword && newPassword !== confirmPassword) {
-      alert('नवीन पासवर्ड आणि कन्फर्म पासवर्ड जुळत नाहीत!');
+      setSaveError('नवीन पासवर्ड आणि कन्फर्म पासवर्ड जुळत नाहीत!');
       return;
     }
 
@@ -137,43 +266,45 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     };
 
     setDraft(updated);
-    onSaveSettings(updated);
+    void onSaveSettings(updated);
     setNewPassword('');
     setConfirmPassword('');
-    alert(`✓ ॲडमीन क्रेडेन्शियल्स यशस्वीरित्या बदलले!\nनवीन आयडी: ${updated.adminId}\nनवीन पासवर्ड: ${updated.adminPassword}`);
+    setSaveError('');
+    setSaveSuccess(true);
+    setTimeout(() => setSaveSuccess(false), 3000);
   };
 
-  const handleQrUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleQrUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setDraft((prev) => ({
-          ...prev,
-          payment: {
-            ...prev.payment,
-            customQrCodeUrl: event.target?.result as string
-          }
-        }));
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageToDataUrl(file, 640, 0.82, 320000);
+      setDraft((prev) => ({
+        ...prev,
+        payment: {
+          ...prev.payment,
+          customQrCodeUrl: dataUrl
+        }
+      }));
+    } catch {
+      setSaveError('QR फोटो वाचताना त्रुटी आली. कृपया JPG/PNG फोटो वापरा.');
     }
   };
 
-  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setDraft((prev) => ({
-          ...prev,
-          branding: {
-            ...prev.branding,
-            centerLogoUrl: event.target?.result as string
-          }
-        }));
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageToDataUrl(file, 480, 0.82, 200000);
+      setDraft((prev) => ({
+        ...prev,
+        branding: {
+          ...prev.branding,
+          centerLogoUrl: dataUrl
+        }
+      }));
+    } catch {
+      setSaveError('लोगो फोटो वाचताना त्रुटी आली. कृपया JPG/PNG फोटो वापरा.');
     }
   };
 
@@ -304,13 +435,19 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   मास्टर ॲडमीन कंट्रोल पॅनेल (A to Z Settings)
                 </h3>
                 {isAuthenticated && (
-                  <span className="bg-emerald-500/20 text-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-500/40">
-                    लॉगिन सक्रिय
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                    isCloudAdmin
+                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                      : 'bg-amber-500/20 text-amber-200 border-amber-400/40'
+                  }`}>
+                    {isCloudAdmin ? 'क्लाउड सिंक सक्रिय' : 'लोकल मोड'}
                   </span>
                 )}
               </div>
               <p className="text-xs text-slate-300">
-                सर्व टेक्स्ट, वॉटरमार्क, पेमेंट पद्धती व लेआउटचे संपूर्ण नियंत्रण
+                {isCloudAdmin && cloudAdminEmail
+                  ? `सर्व ब्राउझरवर सिंक सक्रिय (${cloudAdminEmail})`
+                  : 'सर्व टेक्स्ट, वॉटरमार्क, पेमेंट पद्धती व लेआउटचे संपूर्ण नियंत्रण'}
               </p>
             </div>
           </div>
@@ -336,8 +473,38 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                 मास्टर ॲडमीन लॉगिन (Master Admin Login)
               </h4>
               <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                ग्राहकांना आयडी-पासवर्ड देणे, QR पेमेंट व संपूर्ण पोर्टल सेटिंग्ज नियंत्रित करण्यासाठी लॉगिन करा.
+                सेटिंग्ज <strong>सर्व कॉम्प्युटर व ब्राउझरवर कायमस्वरूपी सेव्ह</strong> राहण्यासाठी Google ॲडमीन लॉगिन करा.
               </p>
+            </div>
+
+            <div className="w-full space-y-2">
+              <button
+                type="button"
+                onClick={handleGoogleAdminSignIn}
+                disabled={googleAuthLoading}
+                className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-black text-xs sm:text-sm rounded-xl shadow-md transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
+              >
+                <Globe className="w-4 h-4 text-emerald-400" />
+                <span>
+                  {googleAuthLoading
+                    ? 'Google लॉगिन सुरू आहे...'
+                    : 'Google ने ॲडमीन लॉगिन करा (क्लाउड सिंक)'}
+                </span>
+              </button>
+              <p className="text-[11px] text-slate-500">
+                अधिकृत ईमेल: <span className="font-mono font-bold text-slate-700">{ADMIN_EMAIL}</span>
+              </p>
+              {googleAuthError && (
+                <div className="p-2.5 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-bold flex items-center gap-1.5 text-left">
+                  <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+                  <span>{googleAuthError}</span>
+                </div>
+              )}
+              <div className="flex items-center gap-2 py-1">
+                <div className="h-px flex-1 bg-slate-200" />
+                <span className="text-[10px] font-bold text-slate-400">किंवा ID / पासवर्ड</span>
+                <div className="h-px flex-1 bg-slate-200" />
+              </div>
             </div>
 
             <form onSubmit={handleLogin} className="w-full space-y-3 pt-2 text-left">
@@ -531,11 +698,22 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               </button>
 
               {/* Quick Logout from Admin */}
-              <div className="pt-3 border-t border-slate-200">
+              <div className="pt-3 border-t border-slate-200 space-y-2">
+                {!isCloudAdmin && (
+                  <button
+                    type="button"
+                    onClick={handleGoogleAdminSignIn}
+                    disabled={googleAuthLoading}
+                    className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[11px] font-black transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    <Globe className="w-3.5 h-3.5" />
+                    <span>{googleAuthLoading ? 'जोडत आहे...' : 'क्लाउड सिंकसाठी Google लॉगिन'}</span>
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => setIsAuthenticated(false)}
-                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl text-xs font-bold transition-colors"
+                  onClick={handleCloudSignOut}
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl text-xs font-bold transition-colors cursor-pointer"
                 >
                   <Lock className="w-3.5 h-3.5" />
                   <span>लॉगआउट करा</span>
@@ -546,6 +724,26 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
 
             {/* Right Tab Content Panel */}
             <div className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-6">
+              {!isCloudAdmin && (
+                <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="text-xs text-amber-950 font-semibold">
+                    <strong>महत्त्वाचे:</strong> तुम्ही सध्या फक्त या ब्राउझरवर लॉगिन आहात. तुमचे बदल <strong>सर्व कॉम्प्युटर व ब्राउझरवर</strong> कायमचे दिसण्यासाठी Google ॲडमीन लॉगिन करा.
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleGoogleAdminSignIn}
+                    disabled={googleAuthLoading}
+                    className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-[11px] font-black shrink-0 cursor-pointer disabled:opacity-60"
+                  >
+                    Google लॉगिन करा
+                  </button>
+                </div>
+              )}
+              {isCloudAdmin && !hasCloudConfig && (
+                <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-xl text-xs text-emerald-900 font-semibold">
+                  क्लाउड डेटाबेस जोडलेला आहे! खालील <strong>“सर्व सेटिंग्ज क्लाउडवर सेव्ह करा”</strong> बटणावर एकदा क्लिक करताच या सेटिंग्ज सर्व कॉम्प्युटर व ब्राउझरवर कायमच्या लागू होतील.
+                </div>
+              )}
               
               {/* TAB 1: WATERMARK CONTROLS */}
               {activeTab === 'watermark' && (
@@ -802,7 +1000,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                           </div>
                           <p className="text-xs text-slate-600 mt-1 leading-relaxed">
                             {draft.payment.isPaymentSystemActive
-                              ? 'चालू असताना: ग्राहक किंवा ऑपरेटरने PDF डाउनलोड / प्रिंटवर क्लिक केल्यावर आधी Razorpay किंवा QR द्वारे पेमेंट करावे लागेल, मगच वॉटरमार्क निघून फाईल डाऊनलोड होईल.'
+                              ? 'चालू असताना: ग्राहक किंवा ऑपरेटरने PDF डाउनलोड / प्रिंटवर क्लिक केल्यावर आधी AmPay / MixPay किंवा UPI QR कोडद्वारे पेमेंट करावे लागेल, मगच वॉटरमार्क निघून फाईल डाऊनलोड होईल.'
                               : 'बंद असताना: कोणत्याही पेमेंटशिवाय सर्व अर्ज व PDF फाईल्स थेट विनामूल्य डाऊनलोड व प्रिंट होतील!'}
                           </p>
                         </div>
@@ -1104,13 +1302,13 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                                 ? 'bg-amber-500 text-slate-950'
                                 : 'bg-slate-400 text-white'
                             }`}>
-                              {draft.payment.enableShopQrPayment ? '● चालू (ON)' : '○ बंद (OFF - फक्त Razorpay)'}
+                              {draft.payment.enableShopQrPayment ? '● चालू (ON)' : '○ बंद (OFF)'}
                             </span>
                           </div>
                           <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
                             {draft.payment.enableShopQrPayment
                               ? 'चालू असताना: ग्राहकांना थेट तुमच्या PhonePe/GPay QR वर पैसे पाठवण्याचा पर्याय दिसेल. (१२-अंकी UTR नंबर सक्तीचा राहील).'
-                              : 'बंद असताना: हा पर्याय पूर्णपणे बंद राहील आणि ग्राहक फक्त अधिकृत Razorpay नेच ऑटो-व्हेरीफाय पेमेंट करू शकतील (बिगर UTR प्रिंट रोखण्यासाठी हा पर्याय बंद ठेवावा!).'}
+                              : 'बंद असताना: थेट दुकानाचा UPI QR कोड पेमेंट पर्याय बंद राहील आणि सर्व फॉर्म्स विनामूल्य प्रिंट/डाउनलोड होतील.'}
                           </p>
                         </div>
                       </div>
@@ -1267,102 +1465,97 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                     </span>
                   </label>
 
-                  {/* Official Razorpay Payment Gateway Integration */}
-                  <div className="p-4 bg-gradient-to-r from-blue-50/90 via-indigo-50/90 to-blue-100/90 border-2 border-blue-400 rounded-2xl space-y-3.5">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-blue-200 pb-2.5">
+                  {/* AmPay / MixPay Server-Side Gateway Toggle (NO Secret Keys in Browser!) */}
+                  <div className="p-4 bg-gradient-to-r from-indigo-50/90 via-blue-50/90 to-indigo-100/90 border-2 border-indigo-400 rounded-2xl space-y-3.5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-indigo-200 pb-2.5">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-black shadow-sm shrink-0">
-                          <CreditCard className="w-5 h-5" />
+                        <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-black shadow-sm shrink-0">
+                          <Zap className="w-5 h-5" />
                         </div>
                         <div>
-                          <span className="font-extrabold text-xs sm:text-sm text-blue-950 block">
-                            अधिकृत Razorpay पेमेंट गेटवे (Razorpay Integration)
-                          </span>
-                          <span className="text-[11px] text-blue-800">
-                            PhonePe, GPay, Paytm, कार्ड व नेटबँकिंगने १ सेकंदात ऑटो-व्हेरीफिकेशन (No UTR needed)
+                          <div className="text-xs sm:text-sm font-black text-indigo-950 flex flex-wrap items-center gap-2">
+                            <span>AmPay / MixPay पेमेंट गेटवे</span>
+                            <span
+                              className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                                draft.payment.mixpay?.enabled
+                                  ? 'bg-emerald-600 text-white'
+                                  : 'bg-slate-400 text-white'
+                              }`}
+                            >
+                              {draft.payment.mixpay?.enabled ? '● चालू (ON)' : '○ बंद (OFF)'}
+                            </span>
+                          </div>
+                          <span className="text-[11px] text-indigo-800 block mt-0.5">
+                            ऑटो-व्हेरीफाय UPI पेमेंट (Webhook signature तपासणीसह · Keys सर्व्हरवर सुरक्षित)
                           </span>
                         </div>
                       </div>
-                      <label className="flex items-center gap-1.5 cursor-pointer bg-white px-3 py-1.5 rounded-xl border border-blue-300 shadow-2xs self-start sm:self-auto">
+
+                      <label className="flex items-center gap-1.5 cursor-pointer bg-white px-3 py-1.5 rounded-xl border border-indigo-300 shadow-2xs self-start sm:self-auto">
                         <input
                           type="checkbox"
-                          checked={draft.payment.razorpay?.enabled ?? false}
+                          checked={draft.payment.mixpay?.enabled ?? false}
                           onChange={(e) =>
                             setDraft((prev) => ({
                               ...prev,
                               payment: {
                                 ...prev.payment,
-                                razorpay: {
-                                  enabled: e.target.checked,
-                                  keyId: prev.payment.razorpay?.keyId || '',
-                                  keySecret: prev.payment.razorpay?.keySecret || ''
-                                }
+                                mixpay: { enabled: e.target.checked }
                               }
                             }))
                           }
-                          className="w-4 h-4 text-blue-600 rounded"
+                          className="w-4 h-4 text-indigo-600 rounded"
                         />
-                        <span className="text-xs font-black text-blue-950">Razorpay चालू करा</span>
+                        <span className="text-xs font-black text-indigo-950">AmPay चालू करा</span>
                       </label>
                     </div>
 
-                    {draft.payment.razorpay?.enabled && (
-                      <div className="space-y-3 pt-1 animate-fade-in text-xs">
-                        <div>
-                          <label className="block text-[11px] font-bold text-slate-800 mb-1">
-                            Razorpay Key ID (API Key) *
-                          </label>
-                          <input
-                            type="text"
-                            value={draft.payment.razorpay?.keyId || ''}
-                            onChange={(e) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                payment: {
-                                  ...prev.payment,
-                                  razorpay: {
-                                    ...(prev.payment.razorpay || { enabled: true, keyId: '', keySecret: '' }),
-                                    keyId: e.target.value.trim()
-                                  }
-                                }
-                              }))
-                            }
-                            placeholder="उदा. rzp_live_xxxxxxxxxxxx किंवा rzp_test_xxxxxxxxxxxx"
-                            className="w-full text-xs font-mono font-bold px-3 py-2 border border-slate-300 rounded-lg bg-white text-slate-900"
-                          />
-                        </div>
-
-                        {draft.payment.razorpay?.keyId ? (
-                          <div className="p-2.5 bg-emerald-50 border border-emerald-300 rounded-xl text-emerald-900 text-xs font-bold flex items-center gap-2">
-                            <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
-                            <span>✓ Razorpay सक्रिय आहे! ग्राहकांना अधिकृत सुरक्षित चेकआउट विंडो थेट दिसेल.</span>
-                          </div>
-                        ) : (
-                          <div className="p-2.5 bg-amber-50 border border-amber-300 rounded-xl text-amber-900 text-xs font-bold flex items-center gap-2">
-                            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                            <span>कृपया तुमचा Razorpay Key ID वरील बॉक्समध्ये टाका.</span>
-                          </div>
-                        )}
-
-                        {/* 3 Step Simple Instructions */}
-                        <div className="bg-white p-3 rounded-xl border border-blue-200 space-y-1.5 text-[11px] text-slate-700">
-                          <span className="font-extrabold text-blue-950 block text-xs">
-                            💡 Razorpay Key ID कसा मिळवावा? (अवघ्या २ मिनिटांत):
+                    {/* Server Environment Variables Status */}
+                    <div className="bg-white p-3 rounded-xl border border-indigo-200 space-y-2 text-[11px] text-slate-700">
+                      <div className="flex items-center justify-between">
+                        <span className="font-extrabold text-indigo-950 text-xs">
+                          सर्व्हर Environment Variables स्थिती:
+                        </span>
+                        {mixpayStatus.loading ? (
+                          <span className="text-[10px] font-bold text-slate-500">तपासत आहे...</span>
+                        ) : mixpayStatus.ready ? (
+                          <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                            ✓ सर्व्हर तयार आहे
                           </span>
-                          <ol className="list-decimal pl-4 space-y-1 leading-relaxed">
-                            <li>
-                              <b>razorpay.com</b> वर जाऊन तुमचे मोफत खाते (Free Account) उघडा.
-                            </li>
-                            <li>
-                              डॅशबोर्डमध्ये डाव्या बाजूला <b>Account & Settings → API Keys</b> वर क्लिक करा.
-                            </li>
-                            <li>
-                              <b>"Generate Key"</b> दाबा; तेथे मिळणारा <b>Key ID</b> (उदा. <code className="bg-slate-100 px-1 py-0.5 rounded text-blue-700 font-mono">rzp_live_...</code>) कॉपी करून वरील बॉक्समध्ये पेस्ट करा.
-                            </li>
-                          </ol>
+                        ) : (
+                          <span className="text-[10px] font-black text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                            सर्व्हर Keys बाकी आहेत
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 font-mono text-[10px]">
+                        <div className={`px-2.5 py-1.5 rounded-lg border flex items-center justify-between ${mixpayStatus.apiConfigured ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-slate-50 border-slate-200 text-slate-600'}`}>
+                          <span>MIXPAY_API</span>
+                          <span className="font-bold">{mixpayStatus.apiConfigured ? '✓' : '—'}</span>
+                        </div>
+                        <div className={`px-2.5 py-1.5 rounded-lg border flex items-center justify-between ${mixpayStatus.keyConfigured ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-slate-50 border-slate-200 text-slate-600'}`}>
+                          <span>MIXPAY_KEY</span>
+                          <span className="font-bold">{mixpayStatus.keyConfigured ? '✓' : '—'}</span>
+                        </div>
+                        <div className={`px-2.5 py-1.5 rounded-lg border flex items-center justify-between ${mixpayStatus.webhookSecretConfigured ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-slate-50 border-slate-200 text-slate-600'}`}>
+                          <span>MIXPAY_WEBHOOK_SECRET</span>
+                          <span className="font-bold">{mixpayStatus.webhookSecretConfigured ? '✓' : '—'}</span>
                         </div>
                       </div>
-                    )}
+
+                      <div className="text-[11px] text-slate-600 leading-relaxed pt-1 border-t border-slate-100 space-y-1">
+                        <div>
+                          <b>सुरक्षितता:</b> या Keys येथे ब्राउझरमध्ये टाकायच्या नाहीत. त्या तुमच्या होस्टिंग / सर्व्हरच्या <b>Environment Variables</b> (AI Studio Secrets किंवा Vercel Settings) मध्ये जोडा.
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-bold text-slate-800">Webhook URL:</span>
+                          <code className="bg-slate-100 px-1.5 py-0.5 rounded text-indigo-800 font-mono text-[10px] break-all">
+                            {typeof window !== 'undefined' ? `${window.location.origin}/api/payment/webhook` : '/api/payment/webhook'}
+                          </code>
+                        </div>
+                      </div>
+                    </div>
                   </div>
 
                   {/* Google AdSense Monetization Card */}
@@ -2854,11 +3047,21 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap justify-end">
+            {saveError && (
+              <span className="text-xs font-bold text-red-600 flex items-center gap-1">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{saveError}</span>
+              </span>
+            )}
             {saveSuccess && (
-              <span className="text-xs font-bold text-emerald-600 flex items-center gap-1">
-                <CheckCircle className="w-4 h-4" />
-                <span>बदल यशस्वीरित्या जतन झाले!</span>
+              <span className={`text-xs font-bold flex items-center gap-1 ${saveMode === 'cloud' ? 'text-emerald-700' : 'text-amber-700'}`}>
+                <CheckCircle className="w-4 h-4 shrink-0" />
+                <span>
+                  {saveMode === 'cloud'
+                    ? 'सर्व कॉम्प्युटरसाठी क्लाउडवर जतन झाले!'
+                    : 'फक्त या ब्राउझरवर जतन झाले (Google लॉगिन करा)'}
+                </span>
               </span>
             )}
             <button
@@ -2872,10 +3075,17 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               <button
                 type="button"
                 onClick={handleSave}
-                className="inline-flex items-center gap-1.5 px-5 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black text-xs rounded-xl shadow-md transition-all cursor-pointer hover:shadow-lg"
+                disabled={isSaving}
+                className="inline-flex items-center gap-1.5 px-5 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black text-xs rounded-xl shadow-md transition-all cursor-pointer hover:shadow-lg disabled:opacity-60"
               >
                 <Save className="w-4 h-4" />
-                <span>सर्व सेटिंग्ज सेव्ह करा</span>
+                <span>
+                  {isSaving
+                    ? 'सेव्ह होत आहे...'
+                    : isCloudAdmin
+                      ? 'सर्व सेटिंग्ज क्लाउडवर सेव्ह करा'
+                      : 'सर्व सेटिंग्ज सेव्ह करा'}
+                </span>
               </button>
             )}
           </div>

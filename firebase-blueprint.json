@@ -1,0 +1,200 @@
+{
+  "entities": {
+    "PortalPublicConfig": {
+      "title": "PortalPublicConfig",
+      "description": "Shared non-secret site configuration, payment toggles, branding, watermark, tabs, announcement, AdSense, and text overrides synced across all browsers and devices. Never contains passwords or secret API keys.",
+      "type": "object",
+      "properties": {
+        "watermark": {
+          "type": "object",
+          "description": "Watermark display settings"
+        },
+        "payment": {
+          "type": "object",
+          "description": "Public payment toggles, UPI ID, payee name, QR code URL, pricing, and MixPay ON/OFF toggle (no secret keys)"
+        },
+        "antiCopy": {
+          "type": "object",
+          "description": "Right-click and copy protection toggles"
+        },
+        "branding": {
+          "type": "object",
+          "description": "Portal title, tagline, badges, center branding, and logos"
+        },
+        "headerButtons": {
+          "type": "object",
+          "description": "Visibility toggles for header action buttons"
+        },
+        "announcement": {
+          "type": "object",
+          "description": "Top announcement banner configuration"
+        },
+        "tabs": {
+          "type": "object",
+          "description": "Enabled form categories and tab label text"
+        },
+        "adsense": {
+          "type": "object",
+          "description": "Google AdSense publisher ID and banner toggles"
+        },
+        "textOverrides": {
+          "type": "object",
+          "description": "Custom Marathi headings and button labels"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the admin who last saved settings"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last settings update"
+        }
+      },
+      "required": [
+        "watermark",
+        "payment",
+        "antiCopy",
+        "branding",
+        "headerButtons",
+        "announcement",
+        "tabs",
+        "adsense",
+        "textOverrides",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "SubscribedCenter": {
+      "title": "SubscribedCenter",
+      "description": "Admin-managed subscribed center account records (contains operator phone and credentials, strictly restricted to admin reads and writes).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "password": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "centerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "mobile": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 25
+        },
+        "village": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "taluka": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "district": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["monthly", "quarterly", "yearly", "lifetime"]
+        },
+        "amountPaid": {
+          "type": "number"
+        },
+        "utrNumber": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "registeredAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "expiresAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "pending", "suspended"]
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "password",
+        "centerName",
+        "ownerName",
+        "mobile",
+        "village",
+        "taluka",
+        "district",
+        "plan",
+        "amountPaid",
+        "utrNumber",
+        "registeredAt",
+        "expiresAt",
+        "status",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted admin role marker document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/portalConfig/{configId}": {
+      "schema": { "$ref": "#/entities/PortalPublicConfig" },
+      "description": "Single public config document ('public') holding non-secret site look, branding, watermark, payment settings, tabs, banner, and AdSense config."
+    },
+    "/subscribedCenters/{centerId}": {
+      "schema": { "$ref": "#/entities/SubscribedCenter" },
+      "description": "Private admin-only collection of subscribed service centers."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Trusted admin UID registry (read-only for self/admin, writes blocked from client SDK)."
+    }
+  }
+}

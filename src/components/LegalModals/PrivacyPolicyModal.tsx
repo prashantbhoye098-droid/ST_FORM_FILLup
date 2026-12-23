@@ -134,10 +134,10 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({
           <div className="space-y-1.5">
             <h4 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
               <Eye className="w-4 h-4 text-teal-600" />
-              <span>५. पेमेंट गेटवे सुरक्षा (Razorpay & UPI Security)</span>
+              <span>५. पेमेंट सुरक्षा (AmPay / MixPay & UPI Security)</span>
             </h4>
             <p>
-              PDF डाऊनलोडसाठी आकारले जाणारे नाममात्र शुल्क हे <b>Razorpay Payment Gateway</b> किंवा थेट <b>UPI QR Code</b> द्वारे स्वीकारले जाते.
+              PDF डाऊनलोडसाठी आकारले जाणारे कोणतेही शुल्क हे <b>AmPay / MixPay</b> पेमेंट गेटवे किंवा थेट <b>UPI QR Code</b> द्वारे सुरक्षितपणे स्वीकारले जाते.
             </p>
             <ul className="list-disc pl-5 space-y-1 text-slate-600">
               <li>तुमचे बँक खाते क्रमांक, डेबिट/क्रेडिट कार्ड CVV किंवा UPI PIN आमच्याकडे कधीही संकलित किंवा साठवले जात नाहीत.</li>

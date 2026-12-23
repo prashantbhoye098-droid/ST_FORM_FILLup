@@ -170,11 +170,6 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
 
   // 5. Download Completed 2-Page PDF
   const handleDownloadGeneratedPdf = async () => {
-    // If Admin enabled Master Payment Box and user has not paid yet, trigger Razorpay/QR payment modal
-    if (isPaymentActive && !isPaid) {
-      onRequirePayment?.();
-      return;
-    }
 
     if (!data.panPdfBytes) {
       alert('कृपया आधी अर्जदाराचा २-पानी PAN PDF फॉर्म अपलोड करा. त्यानंतर त्यावर फोटो व सही आपोआप जोडून पूर्ण फाईल डाउनलोड होईल.');

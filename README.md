@@ -9,7 +9,7 @@
 - पॅन कार्ड अर्ज (नवीन Form 49A व दुरुस्ती CR-01) - फोटो व सही स्वयंचलित जोडणी
 - १६ शासकीय स्वयंघोषणापत्रे
 - Google AdSense Ready (Privacy Policy, Disclaimer, Terms, About Us, Scheme Guides)
-- Razorpay Payment Gateway & Admin Control Panel
+- Admin Control Panel & Digital Tools Hub (PVC Card, Passport Photo, PDF Tools)
 
 ## Run Locally
 ```bash

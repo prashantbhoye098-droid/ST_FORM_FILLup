@@ -29,6 +29,7 @@ import { IncomeForm } from './components/FormPreview/IncomeForm';
 import { OBCForm } from './components/FormPreview/OBCForm';
 import { SelfDeclarationForm } from './components/FormPreview/SelfDeclarationForm';
 import { PanCardForm } from './components/FormPreview/PanCardForm';
+import { DigitalToolsHub } from './components/DigitalTools/DigitalToolsHub';
 
 import { AdminPanelModal } from './components/AdminPanelModal';
 import { AuthModal } from './components/AuthModal';
@@ -40,6 +41,15 @@ import { SchemeGuidesModal } from './components/LegalModals/SchemeGuidesModal';
 import { AdSenseBanner } from './components/AdSenseBanner';
 import { Footer } from './components/Footer';
 import { SubscribedCenter } from './types/admin';
+import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
+import { auth, isCloudAdminUser } from './lib/firebase';
+import {
+  subscribeToPortalConfig,
+  mergeCloudConfigIntoAdminSettings,
+  savePortalConfigToCloud,
+  loadSubscribedCentersFromCloud,
+  syncSubscribedCentersToCloud
+} from './lib/portalConfigSync';
 
 import {
   Building2,
@@ -115,42 +125,36 @@ export default function App() {
             ...DEFAULT_ADMIN_SETTINGS.tabs,
             ...(parsed.tabs || {}),
             panFormEnabled: parsed.tabs?.panFormEnabled ?? true,
-            panFormLabel: parsed.tabs?.panFormLabel || DEFAULT_ADMIN_SETTINGS.tabs.panFormLabel
+            panFormLabel: parsed.tabs?.panFormLabel || DEFAULT_ADMIN_SETTINGS.tabs.panFormLabel,
+            digitalToolsEnabled: parsed.tabs?.digitalToolsEnabled ?? true,
+            digitalToolsLabel: parsed.tabs?.digitalToolsLabel || DEFAULT_ADMIN_SETTINGS.tabs.digitalToolsLabel
           },
           payment: {
             ...DEFAULT_ADMIN_SETTINGS.payment,
-            ...(parsed.payment || {}),
+            ...(() => {
+              const p = { ...(parsed.payment || {}) };
+              delete p.razorpay;
+              return p;
+            })(),
+            isPaymentSystemActive: Boolean(parsed.payment?.isPaymentSystemActive ?? DEFAULT_ADMIN_SETTINGS.payment.isPaymentSystemActive),
             docFees: {
               ...DEFAULT_ADMIN_SETTINGS.payment.docFees,
               ...(parsed.payment?.docFees || {})
             },
             enableShopQrPayment: parsed.payment?.enableShopQrPayment ?? DEFAULT_ADMIN_SETTINGS.payment.enableShopQrPayment,
-            requireStrictUtrVerification: parsed.payment?.requireStrictUtrVerification ?? true,
-            razorpay: {
-              enabled: parsed.payment?.razorpay?.enabled ?? DEFAULT_ADMIN_SETTINGS.payment.razorpay?.enabled ?? true,
-              keyId: parsed.payment?.razorpay?.keyId || DEFAULT_ADMIN_SETTINGS.payment.razorpay?.keyId || 'rzp_test_TxBucNNFf7RzjN',
-              keySecret: parsed.payment?.razorpay?.keySecret || DEFAULT_ADMIN_SETTINGS.payment.razorpay?.keySecret || 'lRYJan90Xt97vqGtnkzVQVWe'
+            requireStrictUtrVerification: parsed.payment?.requireStrictUtrVerification ?? false,
+            mixpay: {
+              enabled: Boolean(parsed.payment?.mixpay?.enabled ?? false)
             }
           },
           adsense: {
             ...DEFAULT_ADMIN_SETTINGS.adsense,
-            ...(parsed.adsense || {})
+            ...(parsed.adsense || {}),
+            publisherId: parsed.adsense?.publisherId || DEFAULT_ADMIN_SETTINGS.adsense.publisherId
           },
           branding: {
             ...DEFAULT_ADMIN_SETTINGS.branding,
-            ...(parsed.branding || {}),
-            centerName: parsed.branding?.centerName && !parsed.branding.centerName.includes('पाथवे')
-              ? parsed.branding.centerName
-              : DEFAULT_ADMIN_SETTINGS.branding.centerName,
-            centerAddress: parsed.branding?.centerAddress && !parsed.branding.centerAddress.includes('पाथवे')
-              ? parsed.branding.centerAddress
-              : DEFAULT_ADMIN_SETTINGS.branding.centerAddress,
-            centerContact: parsed.branding?.centerContact && parsed.branding.centerContact !== '९८२२xxxxxx'
-              ? parsed.branding.centerContact
-              : DEFAULT_ADMIN_SETTINGS.branding.centerContact,
-            supportWhatsapp: parsed.branding?.supportWhatsapp && parsed.branding.supportWhatsapp !== '९८२२xxxxxx'
-              ? parsed.branding.supportWhatsapp
-              : DEFAULT_ADMIN_SETTINGS.branding.supportWhatsapp
+            ...(parsed.branding || {})
           }
         };
         return merged;
@@ -243,6 +247,138 @@ export default function App() {
   const [isTermsModalOpen, setIsTermsModalOpen] = useState(false);
   const [termsDefaultTab, setTermsDefaultTab] = useState<'terms' | 'disclaimer' | 'about'>('terms');
   const [isSchemeGuidesModalOpen, setIsSchemeGuidesModalOpen] = useState(false);
+  const [pendingMixpayRef, setPendingMixpayRef] = useState<string | null>(null);
+  const [paymentConfirmedNotice, setPaymentConfirmedNotice] = useState(false);
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [hasCloudConfig, setHasCloudConfig] = useState(false);
+  const isCloudAdmin = isCloudAdminUser(firebaseUser);
+  const subscribedCentersRef = useRef<SubscribedCenter[]>(subscribedCenters);
+
+  useEffect(() => {
+    subscribedCentersRef.current = subscribedCenters;
+  }, [subscribedCenters]);
+
+  // Listen to Firebase Auth state for verified cloud admin writes
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (user) => {
+      setFirebaseUser(user);
+      setAuthReady(true);
+    });
+    return unsub;
+  }, []);
+
+  // Subscribe to shared public portal configuration across all browsers & computers
+  useEffect(() => {
+    const unsub = subscribeToPortalConfig((cloudData, exists) => {
+      if (exists && cloudData) {
+        setHasCloudConfig(true);
+        setAdminSettings((prev) => mergeCloudConfigIntoAdminSettings(prev, cloudData));
+      } else {
+        setHasCloudConfig(false);
+      }
+    });
+    return unsub;
+  }, []);
+
+  // Load admin-only subscribed centers from Firestore once verified admin signs in
+  useEffect(() => {
+    if (!authReady || !isCloudAdmin) return;
+    let cancelled = false;
+    loadSubscribedCentersFromCloud()
+      .then((cloudCenters) => {
+        if (cancelled) return;
+        if (cloudCenters.length > 0) {
+          setSubscribedCenters(cloudCenters);
+        }
+      })
+      .catch(() => {
+        // Error already logged in structured handler
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, isCloudAdmin]);
+
+  const handleSaveAdminSettings = async (newSettings: AdminSettings): Promise<'cloud' | 'local'> => {
+    setAdminSettings(newSettings);
+    if (isCloudAdminUser(auth.currentUser)) {
+      await savePortalConfigToCloud(newSettings);
+      setHasCloudConfig(true);
+      return 'cloud';
+    }
+    return 'local';
+  };
+
+  const handleResetAdminSettings = async (): Promise<'cloud' | 'local'> => {
+    setAdminSettings(DEFAULT_ADMIN_SETTINGS);
+    if (isCloudAdminUser(auth.currentUser)) {
+      await savePortalConfigToCloud(DEFAULT_ADMIN_SETTINGS);
+      setHasCloudConfig(true);
+      return 'cloud';
+    }
+    return 'local';
+  };
+
+  const handleUpdateSubscribedCenters = (centers: SubscribedCenter[]) => {
+    const prev = subscribedCentersRef.current;
+    setSubscribedCenters(centers);
+    if (isCloudAdminUser(auth.currentUser)) {
+      void syncSubscribedCentersToCloud(prev, centers).catch(() => {
+        // Error already logged in structured handler
+      });
+    }
+  };
+
+  // Detect return from AmPay / MixPay checkout (?payment_ref=...) or saved sessionStorage ref
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const urlRef =
+      params.get('payment_ref') ||
+      params.get('reference') ||
+      params.get('order_id') ||
+      '';
+    let savedRef = '';
+    try {
+      savedRef = sessionStorage.getItem('last_mixpay_ref') || '';
+    } catch {
+      savedRef = '';
+    }
+    const refToCheck = (urlRef || savedRef).trim();
+    if (!refToCheck || !/^[a-zA-Z0-9_-]{4,80}$/.test(refToCheck)) return;
+
+    let cancelled = false;
+    fetch(`/api/payment/status/${encodeURIComponent(refToCheck)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        if (data.status === 'paid') {
+          setHasPaidCurrentDoc(true);
+          setPaymentConfirmedNotice(true);
+          try {
+            sessionStorage.removeItem('last_mixpay_ref');
+          } catch {
+            // ignore
+          }
+          if (urlRef) {
+            const cleanUrl = `${window.location.pathname}${window.location.hash}`;
+            window.history.replaceState({}, '', cleanUrl);
+          }
+        } else if (urlRef && data.status === 'pending') {
+          setPendingMixpayRef(refToCheck);
+          setIsPaymentModalOpen(true);
+          const cleanUrl = `${window.location.pathname}${window.location.hash}`;
+          window.history.replaceState({}, '', cleanUrl);
+        }
+      })
+      .catch(() => {
+        // Ignore transient network errors on initial return check
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Anti-Theft & Copy Protection Listeners
   useEffect(() => {
@@ -326,6 +462,7 @@ export default function App() {
 
   // Total pages based on category
   const getTotalPages = (category: FormCategory): number => {
+    if (category === 'DIGITAL_TOOLS') return 0;
     if (category === 'ST_CASTE') return 6;
     if (category === 'OBC_SC_CASTE') return 7;
     if (category === 'PAN_CARD_49A') return 2;
@@ -591,12 +728,36 @@ export default function App() {
           </div>
         )}
 
+        {/* Payment Return Confirmation Banner */}
+        {paymentConfirmedNotice && (
+          <div className="no-print bg-emerald-600 text-white py-2 px-4 text-xs sm:text-sm font-bold flex items-center justify-between border-b border-emerald-700 shadow-sm">
+            <div className="flex items-center gap-2 max-w-7xl mx-auto w-full">
+              <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-100" />
+              <span className="flex-1">
+                पेमेंट यशस्वी झाले! वॉटरमार्क काढून टाकला आहे — आता तुम्ही स्वच्छ PDF डाउनलोड / प्रिंट करू शकता.
+              </span>
+              <button
+                type="button"
+                onClick={() => setPaymentConfirmedNotice(false)}
+                className="text-xs bg-white/20 hover:bg-white/30 px-2.5 py-0.5 rounded font-bold cursor-pointer"
+              >
+                बंद करा
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Top Google AdSense Leaderboard Banner (Admin Controllable) */}
         <div className="max-w-[1750px] w-full mx-auto px-2 sm:px-4">
           <AdSenseBanner adminSettings={adminSettings} position="top" />
         </div>
 
-        {/* Two-Column Form Builder & Live Preview */}
+        {/* Two-Column Form Builder & Live Preview OR Digital Tools Hub */}
+        {formData.activeFormCategory === 'DIGITAL_TOOLS' ? (
+          <main className="flex-1 w-full overflow-y-auto bg-slate-100">
+            <DigitalToolsHub onBackToForms={() => handleCategoryChange('ST_CASTE')} />
+          </main>
+        ) : (
         <main className="flex-1 flex flex-col lg:flex-row overflow-hidden max-w-[1750px] w-full mx-auto">
           
           {/* LEFT COLUMN: Tabbed Editor */}
@@ -910,6 +1071,7 @@ export default function App() {
             </div>
           </div>
         </main>
+        )}
 
         {/* Bottom Google AdSense Leaderboard Banner */}
         <div className="max-w-[1750px] w-full mx-auto px-2 sm:px-4 py-1">
@@ -994,10 +1156,13 @@ export default function App() {
         isOpen={isAdminModalOpen}
         onClose={() => setIsAdminModalOpen(false)}
         settings={adminSettings}
-        onSaveSettings={(newSettings) => setAdminSettings(newSettings)}
-        onResetDefault={() => setAdminSettings(DEFAULT_ADMIN_SETTINGS)}
+        onSaveSettings={handleSaveAdminSettings}
+        onResetDefault={handleResetAdminSettings}
         subscribedCenters={subscribedCenters}
-        onUpdateSubscribedCenters={(centers) => setSubscribedCenters(centers)}
+        onUpdateSubscribedCenters={handleUpdateSubscribedCenters}
+        isCloudAdmin={isCloudAdmin}
+        cloudAdminEmail={firebaseUser?.email || null}
+        hasCloudConfig={hasCloudConfig}
       />
 
       {/* Google User Profile & Login Modal */}
@@ -1017,8 +1182,11 @@ export default function App() {
         adminSettings={adminSettings}
         currentCategory={formData.activeFormCategory}
         pageCount={printTarget === 'single' ? 1 : totalPages}
+        initialPaymentReference={pendingMixpayRef}
+        onClearInitialReference={() => setPendingMixpayRef(null)}
         onUnlockWatermarkForPrint={() => {
           setHasPaidCurrentDoc(true);
+          setPaymentConfirmedNotice(true);
           setTimeout(() => {
             executePrint(printTarget === 'all');
           }, 350);

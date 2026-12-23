@@ -66,14 +66,12 @@ export interface AdminSettings {
     };
 
     // Shop UPI QR Code Option On/Off Toggle (बिगर UTR प्रिंट रोखण्यासाठी)
-    enableShopQrPayment: boolean; // जर बंद असेल तर थेट दुकानाचा QR लपवला जाईल व फक्त Razorpay ऑटो-व्हेरीफाय दिसेल
+    enableShopQrPayment: boolean; // चालू असल्यास ग्राहकांना थेट UPI QR कोड पेमेंट पर्याय दिसेल
     requireStrictUtrVerification: boolean; // QR चालू असताना किमान १२-अंकी UTR नंबर सक्तीचा
 
-    // Razorpay Payment Gateway Integration
-    razorpay?: {
+    // AmPay / MixPay Payment Gateway Toggle (Secret keys live ONLY in server env vars)
+    mixpay?: {
       enabled: boolean;
-      keyId: string; // e.g. rzp_live_xxxxxxxx or rzp_test_xxxxxxxx
-      keySecret?: string;
     };
   };
 
@@ -130,6 +128,8 @@ export interface AdminSettings {
     selfDeclFormLabel: string;
     panFormEnabled: boolean;
     panFormLabel: string;
+    digitalToolsEnabled: boolean;
+    digitalToolsLabel: string;
 
     // Left Tab Titles
     tabCenter: string;
@@ -179,34 +179,32 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   },
 
   payment: {
-    isPaymentSystemActive: true,
-    enforcePaidLogin: false, // Turned OFF as requested: anyone can fill any form freely!
+    isPaymentSystemActive: false, // Turned OFF: Free access for all forms without any payment gate
+    enforcePaidLogin: false,
     autoApproveNewRegistrations: true,
-    isPayPerPageActive: true,
-    perPageFee: 10,
+    isPayPerPageActive: false, // Turned OFF: No pay-per-page
+    perPageFee: 0,
     isWalletActive: false,
-    isSubscriptionActive: false, // Turned OFF as requested
-    monthlyPlanPrice: 199,
-    quarterlyPlanPrice: 499,
-    yearlyPlanPrice: 1499,
-    lifetimePlanPrice: 2999,
-    upiId: '', // चुकीचा UPI ID काढण्यात आला आहे (वापरकर्त्याच्या विनंतीनुसार)
+    isSubscriptionActive: false,
+    monthlyPlanPrice: 0,
+    quarterlyPlanPrice: 0,
+    yearlyPlanPrice: 0,
+    lifetimePlanPrice: 0,
+    upiId: '',
     payeeName: 'माऊली डिजिटल सेवा केंद्र (प्रशांत वाळू भोये)',
     customQrCodeUrl: '',
-    allowFreeWatermarkedPrint: false, // Must pay before print to remove watermark!
+    allowFreeWatermarkedPrint: true, // Free prints without payment
     docFees: {
-      stCasteFee: 20,
-      obcScFee: 20,
-      incomeFee: 10,
-      selfDeclFee: 10,
-      panCardFee: 15
+      stCasteFee: 0,
+      obcScFee: 0,
+      incomeFee: 0,
+      selfDeclFee: 0,
+      panCardFee: 0
     },
-    enableShopQrPayment: false, // Default: OFF (फक्त अधिकृत Razorpay ऑटो-व्हेरीफाय दिसेल जेणेकरून कोणीही खोटा UTR न टाकता प्रिंट करू शकणार नाही)
-    requireStrictUtrVerification: true,
-    razorpay: {
-      enabled: true,
-      keyId: 'rzp_test_TxBucNNFf7RzjN',
-      keySecret: 'lRYJan90Xt97vqGtnkzVQVWe'
+    enableShopQrPayment: false,
+    requireStrictUtrVerification: false,
+    mixpay: {
+      enabled: false
     }
   },
 
@@ -257,6 +255,8 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
     selfDeclFormLabel: '४. शासकीय स्वयं घोषणापत्र (१६ दाखले)',
     panFormEnabled: true,
     panFormLabel: '५. पॅन कार्ड (PAN) फोटो व सही पेस्ट',
+    digitalToolsEnabled: true,
+    digitalToolsLabel: '६. डिजिटल सेवा केंद्र टूल्स (PVC कार्ड, फोटो, PDF)',
 
     tabCenter: 'केंद्र व लोगो',
     tabApplicant: '१. अर्जदार',
@@ -272,7 +272,7 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
 
   adsense: {
     enabled: true,
-    publisherId: '', // Set your ca-pub-XXXXXXXXXXXXXXXX once approved
+    publisherId: 'ca-pub-7119343724100715',
     showTopBanner: true,
     showSidebarBanner: true,
     showBottomBanner: true

@@ -18,22 +18,24 @@ export const AdSenseBanner: React.FC<AdSenseBannerProps> = ({
   const isEnabled = adminSettings.adsense?.enabled ?? true;
   const publisherId = adminSettings.adsense?.publisherId?.trim();
 
-  // Position-specific visibility check
-  if (!isEnabled) return null;
-  if (position === 'top' && !adminSettings.adsense?.showTopBanner) return null;
-  if (position === 'sidebar' && !adminSettings.adsense?.showSidebarBanner) return null;
-  if (position === 'bottom' && !adminSettings.adsense?.showBottomBanner) return null;
+  const shouldShow =
+    isEnabled &&
+    !(position === 'top' && !adminSettings.adsense?.showTopBanner) &&
+    !(position === 'sidebar' && !adminSettings.adsense?.showSidebarBanner) &&
+    !(position === 'bottom' && !adminSettings.adsense?.showBottomBanner);
 
   useEffect(() => {
     // If publisherId is provided and adsbygoogle exists, trigger ad push
-    if (publisherId && typeof window !== 'undefined') {
+    if (shouldShow && publisherId && typeof window !== 'undefined') {
       try {
         ((window as any).adsbygoogle = (window as any).adsbygoogle || []).push({});
       } catch (e) {
         // Suppress repeated push errors in dev
       }
     }
-  }, [publisherId]);
+  }, [shouldShow, publisherId]);
+
+  if (!shouldShow) return null;
 
   // If user has entered real publisher ID
   if (publisherId) {

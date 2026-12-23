@@ -1,0 +1,348 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Reusable Hardened Primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'prashantbhoye098@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isValidWatermark(w) {
+      return w is map &&
+        w.keys().hasAll(['enabled', 'text', 'subText', 'opacity', 'color', 'fontSize', 'rotation', 'antiScreenshotEnabled']) &&
+        w.keys().hasOnly(['enabled', 'text', 'subText', 'opacity', 'color', 'fontSize', 'rotation', 'antiScreenshotEnabled']) &&
+        w.enabled is bool &&
+        isBoundedString(w.text, 300) &&
+        isBoundedString(w.subText, 400) &&
+        w.opacity is number && w.opacity >= 0 && w.opacity <= 1 &&
+        isBoundedString(w.color, 32) &&
+        w.fontSize is number && w.fontSize >= 8 && w.fontSize <= 120 &&
+        w.rotation is number && w.rotation >= -180 && w.rotation <= 180 &&
+        w.antiScreenshotEnabled is bool;
+    }
+
+    function isValidDocFees(f) {
+      return f is map &&
+        f.keys().hasAll(['stCasteFee', 'obcScFee', 'incomeFee', 'selfDeclFee', 'panCardFee']) &&
+        f.keys().hasOnly(['stCasteFee', 'obcScFee', 'incomeFee', 'selfDeclFee', 'panCardFee']) &&
+        f.stCasteFee is number && f.stCasteFee >= 0 && f.stCasteFee <= 50000 &&
+        f.obcScFee is number && f.obcScFee >= 0 && f.obcScFee <= 50000 &&
+        f.incomeFee is number && f.incomeFee >= 0 && f.incomeFee <= 50000 &&
+        f.selfDeclFee is number && f.selfDeclFee >= 0 && f.selfDeclFee <= 50000 &&
+        f.panCardFee is number && f.panCardFee >= 0 && f.panCardFee <= 50000;
+    }
+
+    function isValidMixpayToggle(m) {
+      return m is map &&
+        m.keys().hasAll(['enabled']) &&
+        m.keys().hasOnly(['enabled']) &&
+        m.enabled is bool;
+    }
+
+    function isValidPayment(p) {
+      return p is map &&
+        p.keys().hasAll([
+          'isPaymentSystemActive', 'enforcePaidLogin', 'autoApproveNewRegistrations',
+          'isPayPerPageActive', 'perPageFee', 'isWalletActive', 'isSubscriptionActive',
+          'monthlyPlanPrice', 'quarterlyPlanPrice', 'yearlyPlanPrice', 'lifetimePlanPrice',
+          'upiId', 'payeeName', 'customQrCodeUrl', 'allowFreeWatermarkedPrint',
+          'docFees', 'enableShopQrPayment', 'requireStrictUtrVerification', 'mixpay'
+        ]) &&
+        p.keys().hasOnly([
+          'isPaymentSystemActive', 'enforcePaidLogin', 'autoApproveNewRegistrations',
+          'isPayPerPageActive', 'perPageFee', 'isWalletActive', 'isSubscriptionActive',
+          'monthlyPlanPrice', 'quarterlyPlanPrice', 'yearlyPlanPrice', 'lifetimePlanPrice',
+          'upiId', 'payeeName', 'customQrCodeUrl', 'allowFreeWatermarkedPrint',
+          'docFees', 'enableShopQrPayment', 'requireStrictUtrVerification', 'mixpay'
+        ]) &&
+        p.isPaymentSystemActive is bool &&
+        p.enforcePaidLogin is bool &&
+        p.autoApproveNewRegistrations is bool &&
+        p.isPayPerPageActive is bool &&
+        p.perPageFee is number && p.perPageFee >= 0 && p.perPageFee <= 50000 &&
+        p.isWalletActive is bool &&
+        p.isSubscriptionActive is bool &&
+        p.monthlyPlanPrice is number && p.monthlyPlanPrice >= 0 && p.monthlyPlanPrice <= 100000 &&
+        p.quarterlyPlanPrice is number && p.quarterlyPlanPrice >= 0 && p.quarterlyPlanPrice <= 100000 &&
+        p.yearlyPlanPrice is number && p.yearlyPlanPrice >= 0 && p.yearlyPlanPrice <= 200000 &&
+        p.lifetimePlanPrice is number && p.lifetimePlanPrice >= 0 && p.lifetimePlanPrice <= 500000 &&
+        isBoundedString(p.upiId, 120) &&
+        isBoundedString(p.payeeName, 200) &&
+        isBoundedString(p.customQrCodeUrl, 400000) &&
+        p.allowFreeWatermarkedPrint is bool &&
+        isValidDocFees(p.docFees) &&
+        p.enableShopQrPayment is bool &&
+        p.requireStrictUtrVerification is bool &&
+        isValidMixpayToggle(p.mixpay);
+    }
+
+    function isValidAntiCopy(a) {
+      return a is map &&
+        a.keys().hasAll(['disableRightClick', 'disableInspectShortcuts', 'disableTextSelection']) &&
+        a.keys().hasOnly(['disableRightClick', 'disableInspectShortcuts', 'disableTextSelection']) &&
+        a.disableRightClick is bool &&
+        a.disableInspectShortcuts is bool &&
+        a.disableTextSelection is bool;
+    }
+
+    function isValidBranding(b) {
+      return b is map &&
+        b.keys().hasAll([
+          'portalTitle', 'portalTagline', 'headerBadgeText', 'headerLogoText',
+          'centerName', 'centerAddress', 'centerContact', 'supportWhatsapp',
+          'centerLogoUrl', 'asskLogoOption', 'customAsskLogoUrl'
+        ]) &&
+        b.keys().hasOnly([
+          'portalTitle', 'portalTagline', 'headerBadgeText', 'headerLogoText',
+          'centerName', 'centerAddress', 'centerContact', 'supportWhatsapp',
+          'centerLogoUrl', 'asskLogoOption', 'customAsskLogoUrl'
+        ]) &&
+        isBoundedString(b.portalTitle, 200) &&
+        isBoundedString(b.portalTagline, 300) &&
+        isBoundedString(b.headerBadgeText, 100) &&
+        isBoundedString(b.headerLogoText, 40) &&
+        isBoundedString(b.centerName, 250) &&
+        isBoundedString(b.centerAddress, 400) &&
+        isBoundedString(b.centerContact, 60) &&
+        isBoundedString(b.supportWhatsapp, 60) &&
+        isBoundedString(b.centerLogoUrl, 250000) &&
+        b.asskLogoOption in ['official_assk', 'custom_uploaded', 'csc_logo', 'none'] &&
+        isBoundedString(b.customAsskLogoUrl, 250000);
+    }
+
+    function isValidHeaderButtons(h) {
+      return h is map &&
+        h.keys().hasAll([
+          'showDemoButton', 'showResetButton', 'showProfilesButton',
+          'showWalletButton', 'showAuthButton', 'showPageNavigation', 'showFormSelector'
+        ]) &&
+        h.keys().hasOnly([
+          'showDemoButton', 'showResetButton', 'showProfilesButton',
+          'showWalletButton', 'showAuthButton', 'showPageNavigation', 'showFormSelector'
+        ]) &&
+        h.showDemoButton is bool &&
+        h.showResetButton is bool &&
+        h.showProfilesButton is bool &&
+        h.showWalletButton is bool &&
+        h.showAuthButton is bool &&
+        h.showPageNavigation is bool &&
+        h.showFormSelector is bool;
+    }
+
+    function isValidAnnouncement(an) {
+      return an is map &&
+        an.keys().hasAll(['enabled', 'message', 'type']) &&
+        an.keys().hasOnly(['enabled', 'message', 'type']) &&
+        an.enabled is bool &&
+        isBoundedString(an.message, 600) &&
+        an.type in ['info', 'warning', 'success'];
+    }
+
+    function isValidTabs(t) {
+      return t is map &&
+        t.keys().hasAll([
+          'stFormEnabled', 'stFormLabel', 'obcFormEnabled', 'obcFormLabel',
+          'incomeFormEnabled', 'incomeFormLabel', 'selfDeclFormEnabled', 'selfDeclFormLabel',
+          'panFormEnabled', 'panFormLabel', 'digitalToolsEnabled', 'digitalToolsLabel',
+          'tabCenter', 'tabApplicant', 'tabFamily', 'tabEducation', 'tabOther',
+          'tabVanshaval', 'tabSignatures', 'tabIncome', 'tabSelfDecl', 'tabPanCard'
+        ]) &&
+        t.keys().hasOnly([
+          'stFormEnabled', 'stFormLabel', 'obcFormEnabled', 'obcFormLabel',
+          'incomeFormEnabled', 'incomeFormLabel', 'selfDeclFormEnabled', 'selfDeclFormLabel',
+          'panFormEnabled', 'panFormLabel', 'digitalToolsEnabled', 'digitalToolsLabel',
+          'tabCenter', 'tabApplicant', 'tabFamily', 'tabEducation', 'tabOther',
+          'tabVanshaval', 'tabSignatures', 'tabIncome', 'tabSelfDecl', 'tabPanCard'
+        ]) &&
+        t.stFormEnabled is bool && isBoundedString(t.stFormLabel, 180) &&
+        t.obcFormEnabled is bool && isBoundedString(t.obcFormLabel, 180) &&
+        t.incomeFormEnabled is bool && isBoundedString(t.incomeFormLabel, 180) &&
+        t.selfDeclFormEnabled is bool && isBoundedString(t.selfDeclFormLabel, 180) &&
+        t.panFormEnabled is bool && isBoundedString(t.panFormLabel, 180) &&
+        t.digitalToolsEnabled is bool && isBoundedString(t.digitalToolsLabel, 180) &&
+        isBoundedString(t.tabCenter, 80) &&
+        isBoundedString(t.tabApplicant, 80) &&
+        isBoundedString(t.tabFamily, 80) &&
+        isBoundedString(t.tabEducation, 80) &&
+        isBoundedString(t.tabOther, 80) &&
+        isBoundedString(t.tabVanshaval, 80) &&
+        isBoundedString(t.tabSignatures, 80) &&
+        isBoundedString(t.tabIncome, 80) &&
+        isBoundedString(t.tabSelfDecl, 80) &&
+        isBoundedString(t.tabPanCard, 80);
+    }
+
+    function isValidAdsense(ad) {
+      return ad is map &&
+        ad.keys().hasAll(['enabled', 'publisherId', 'showTopBanner', 'showSidebarBanner', 'showBottomBanner']) &&
+        ad.keys().hasOnly(['enabled', 'publisherId', 'showTopBanner', 'showSidebarBanner', 'showBottomBanner']) &&
+        ad.enabled is bool &&
+        isBoundedString(ad.publisherId, 80) &&
+        ad.showTopBanner is bool &&
+        ad.showSidebarBanner is bool &&
+        ad.showBottomBanner is bool;
+    }
+
+    function isValidTextOverrides(to) {
+      return to is map &&
+        to.keys().hasAll(['governmentTitle', 'affidavitTitle', 'vanshavalTitle', 'submitButtonText', 'printButtonText']) &&
+        to.keys().hasOnly(['governmentTitle', 'affidavitTitle', 'vanshavalTitle', 'submitButtonText', 'printButtonText']) &&
+        isBoundedString(to.governmentTitle, 160) &&
+        isBoundedString(to.affidavitTitle, 160) &&
+        isBoundedString(to.vanshavalTitle, 160) &&
+        isBoundedString(to.submitButtonText, 80) &&
+        isBoundedString(to.printButtonText, 120);
+    }
+
+    function isValidPortalPublicConfig(data) {
+      return data.keys().hasAll([
+          'watermark', 'payment', 'antiCopy', 'branding', 'headerButtons',
+          'announcement', 'tabs', 'adsense', 'textOverrides', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'watermark', 'payment', 'antiCopy', 'branding', 'headerButtons',
+          'announcement', 'tabs', 'adsense', 'textOverrides', 'updatedBy', 'updatedAt'
+        ]) &&
+        isValidWatermark(data.watermark) &&
+        isValidPayment(data.payment) &&
+        isValidAntiCopy(data.antiCopy) &&
+        isValidBranding(data.branding) &&
+        isValidHeaderButtons(data.headerButtons) &&
+        isValidAnnouncement(data.announcement) &&
+        isValidTabs(data.tabs) &&
+        isValidAdsense(data.adsense) &&
+        isValidTextOverrides(data.textOverrides) &&
+        isValidId(data.updatedBy) &&
+        data.updatedBy == request.auth.uid &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidSubscribedCenter(data, centerId) {
+      return data.keys().hasAll([
+          'id', 'password', 'centerName', 'ownerName', 'mobile',
+          'village', 'taluka', 'district', 'plan', 'amountPaid',
+          'utrNumber', 'registeredAt', 'expiresAt', 'status', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'password', 'centerName', 'ownerName', 'mobile',
+          'village', 'taluka', 'district', 'plan', 'amountPaid',
+          'utrNumber', 'registeredAt', 'expiresAt', 'status', 'lastLoginAt',
+          'updatedBy', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == centerId &&
+        data.password is string && data.password.size() >= 1 && data.password.size() <= 128 &&
+        data.centerName is string && data.centerName.size() >= 1 && data.centerName.size() <= 200 &&
+        data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 150 &&
+        data.mobile is string && data.mobile.size() >= 4 && data.mobile.size() <= 25 &&
+        isBoundedString(data.village, 120) &&
+        isBoundedString(data.taluka, 120) &&
+        isBoundedString(data.district, 120) &&
+        data.plan in ['monthly', 'quarterly', 'yearly', 'lifetime'] &&
+        data.amountPaid is number && data.amountPaid >= 0 && data.amountPaid <= 500000 &&
+        isBoundedString(data.utrNumber, 80) &&
+        isBoundedString(data.registeredAt, 64) &&
+        isBoundedString(data.expiresAt, 64) &&
+        data.status in ['active', 'pending', 'suspended'] &&
+        (!('lastLoginAt' in data) || isBoundedString(data.lastLoginAt, 64)) &&
+        isValidId(data.updatedBy) &&
+        data.updatedBy == request.auth.uid &&
+        data.updatedAt == request.time;
+    }
+
+    // ---- 1. Public Portal Configuration (non-secret settings synced across all browsers) ----
+    match /portalConfig/{configId} {
+      allow get: if isValidId(configId) && configId == 'public';
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+        isValidId(configId) &&
+        configId == 'public' &&
+        isValidPortalPublicConfig(incoming()) &&
+        isAdmin();
+
+      allow update: if isSignedIn() &&
+        isValidId(configId) &&
+        configId == 'public' &&
+        isValidPortalPublicConfig(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'watermark', 'payment', 'antiCopy', 'branding', 'headerButtons',
+          'announcement', 'tabs', 'adsense', 'textOverrides', 'updatedBy', 'updatedAt'
+        ]) &&
+        isAdmin();
+
+      allow delete: if false;
+    }
+
+    // ---- 2. Subscribed Centers (PII + credentials: Admin only) ----
+    match /subscribedCenters/{centerId} {
+      allow get: if isSignedIn() && isValidId(centerId) && isAdmin();
+      allow list: if isSignedIn() && isAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidId(centerId) &&
+        isValidSubscribedCenter(incoming(), centerId) &&
+        isAdmin();
+
+      allow update: if isSignedIn() &&
+        isValidId(centerId) &&
+        isValidSubscribedCenter(incoming(), centerId) &&
+        incoming().id == existing().id &&
+        incoming().registeredAt == existing().registeredAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'password', 'centerName', 'ownerName', 'mobile',
+          'village', 'taluka', 'district', 'plan', 'amountPaid',
+          'utrNumber', 'expiresAt', 'status', 'lastLoginAt',
+          'updatedBy', 'updatedAt'
+        ]) &&
+        isAdmin();
+
+      allow delete: if isSignedIn() && isValidId(centerId) && isAdmin();
+    }
+
+    // ---- 3. Trusted Admin Registry (read own only, no client writes) ----
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+  }
+}
