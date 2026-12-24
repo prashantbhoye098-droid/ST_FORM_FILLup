@@ -2,48 +2,74 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root,
+[data-accent='royal'] {
+  --brand-primary: #1d4ed8;
+  --brand-primary-hover: #1e40af;
+  --brand-soft: #dbeafe;
+  --brand-soft-text: #1e3a8a;
+  --brand-accent-gold: #f59e0b;
+  --brand-hero-a: #0a1628;
+  --brand-hero-b: #102a5c;
+  --brand-hero-c: #1d4ed8;
+}
+
 [data-accent='ocean'] {
-  --brand-primary: #0369a1;
-  --brand-primary-hover: #075985;
+  --brand-primary: #0284c7;
+  --brand-primary-hover: #0369a1;
   --brand-soft: #e0f2fe;
   --brand-soft-text: #0c4a6e;
-  --brand-hero-a: #0f172a;
+  --brand-accent-gold: #fbbf24;
+  --brand-hero-a: #082032;
   --brand-hero-b: #0c4a6e;
-  --brand-hero-c: #075985;
+  --brand-hero-c: #0284c7;
 }
 
 [data-accent='emerald'] {
-  --brand-primary: #047857;
-  --brand-primary-hover: #065f46;
+  --brand-primary: #059669;
+  --brand-primary-hover: #047857;
   --brand-soft: #d1fae5;
   --brand-soft-text: #064e3b;
-  --brand-hero-a: #0f172a;
+  --brand-accent-gold: #fbbf24;
+  --brand-hero-a: #05221a;
   --brand-hero-b: #064e3b;
-  --brand-hero-c: #065f46;
+  --brand-hero-c: #059669;
 }
 
 [data-accent='indigo'] {
-  --brand-primary: #4338ca;
-  --brand-primary-hover: #3730a3;
+  --brand-primary: #4f46e5;
+  --brand-primary-hover: #4338ca;
   --brand-soft: #e0e7ff;
   --brand-soft-text: #312e81;
-  --brand-hero-a: #0f172a;
-  --brand-hero-b: #1e1b4b;
-  --brand-hero-c: #312e81;
+  --brand-accent-gold: #fbbf24;
+  --brand-hero-a: #120f2b;
+  --brand-hero-b: #2e1f6e;
+  --brand-hero-c: #4f46e5;
 }
 
 [data-accent='saffron'] {
-  --brand-primary: #b45309;
-  --brand-primary-hover: #92400e;
-  --brand-soft: #fef3c7;
-  --brand-soft-text: #78350f;
-  --brand-hero-a: #1c1917;
-  --brand-hero-b: #451a03;
-  --brand-hero-c: #78350f;
+  --brand-primary: #ea580c;
+  --brand-primary-hover: #c2410c;
+  --brand-soft: #ffedd5;
+  --brand-soft-text: #7c2d12;
+  --brand-accent-gold: #fde047;
+  --brand-hero-a: #1f1108;
+  --brand-hero-b: #7c2d12;
+  --brand-hero-c: #ea580c;
+}
+
+[data-accent='crimson'] {
+  --brand-primary: #e11d48;
+  --brand-primary-hover: #be123c;
+  --brand-soft: #ffe4e6;
+  --brand-soft-text: #881337;
+  --brand-accent-gold: #fbbf24;
+  --brand-hero-a: #1f0a12;
+  --brand-hero-b: #7f1d38;
+  --brand-hero-c: #e11d48;
 }
 
 .brand-hero {
-  background: linear-gradient(135deg, var(--brand-hero-a) 0%, var(--brand-hero-b) 55%, var(--brand-hero-c) 100%);
+  background: linear-gradient(125deg, var(--brand-hero-a) 0%, var(--brand-hero-b) 56%, var(--brand-hero-c) 100%);
 }
 
 .brand-btn {
@@ -60,15 +86,15 @@
 }
 
 .dark .brand-soft-surface {
-  background-color: rgba(255, 255, 255, 0.08);
+  background-color: rgba(255, 255, 255, 0.1);
   color: #f8fafc;
 }
 
 @layer base {
   body {
-    font-family: 'Noto Sans Devanagari', 'Mukta', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    color: #1e293b;
-    background-color: #f1f5f9;
+    font-family: 'Plus Jakarta Sans', 'Mukta', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: #0f172a;
+    background-color: #f4f6fb;
     overflow-x: hidden;
   }
 

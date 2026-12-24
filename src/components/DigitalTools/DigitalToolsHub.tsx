@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { AdminSettings } from '../../types/admin';
 import { ToolLogoIcon } from './ToolLogoIcons';
+import { HowToUseDiagram, getToolDiagramConfig } from '../HowToUseDiagram';
 import { PvcCardMakerTool } from './PvcCardMakerTool';
 import { PassportPhotoMakerTool } from './PassportPhotoMakerTool';
 import { BackgroundRemoverTool } from './BackgroundRemoverTool';
@@ -106,36 +107,71 @@ interface DigitalToolsHubProps {
   onRequestToolPayment?: (toolId: DigitalToolType, toolName: string, amount: number) => void;
 }
 
-const SECTION_META: Record<ToolSection, { title: string; barColor: string; cardHover: string }> = {
+const SECTION_META: Record<
+  ToolSection,
+  {
+    title: string;
+    subtitle: string;
+    barColor: string;
+    headerTint: string;
+    pedestal: string;
+    cardHover: string;
+    tabActive: string;
+  }
+> = {
   seva: {
     title: 'Essential आणि सेवा केंद्र टूल्स',
+    subtitle: 'PVC कार्ड, स्कॅनर, पासपोर्ट फोटो, बिल व शासकीय मसुदे',
     barColor: 'bg-blue-600',
-    cardHover: 'hover:border-blue-300 hover:shadow-md'
+    headerTint: 'bg-blue-50/80 dark:bg-blue-950/30 border-blue-200/80 dark:border-blue-800/60',
+    pedestal: 'bg-blue-50 dark:bg-blue-950/50',
+    cardHover: 'hover:border-blue-400 dark:hover:border-blue-500 hover:bg-blue-50/30 hover:shadow-lg',
+    tabActive: 'bg-blue-600 text-white'
   },
   photo: {
     title: 'Photo Print आणि स्मार्ट फोटो टूल्स',
+    subtitle: 'बॅकग्राउंड रिमूव्ह, नोटरी फोटो, जॉईंट फोटो व 4×6 प्रिंट शीट',
     barColor: 'bg-emerald-600',
-    cardHover: 'hover:border-emerald-300 hover:shadow-md'
+    headerTint: 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200/80 dark:border-emerald-800/60',
+    pedestal: 'bg-emerald-50 dark:bg-emerald-950/50',
+    cardHover: 'hover:border-emerald-400 dark:hover:border-emerald-500 hover:bg-emerald-50/30 hover:shadow-lg',
+    tabActive: 'bg-emerald-600 text-white'
   },
   creative: {
     title: 'Creative Design स्टुडिओ',
+    subtitle: 'बायोडेटा, रेझ्युमे CV, ID कार्ड, अर्ज व दुकान पोस्टर',
     barColor: 'bg-purple-600',
-    cardHover: 'hover:border-purple-300 hover:shadow-md'
+    headerTint: 'bg-purple-50/80 dark:bg-purple-950/30 border-purple-200/80 dark:border-purple-800/60',
+    pedestal: 'bg-purple-50 dark:bg-purple-950/50',
+    cardHover: 'hover:border-purple-400 dark:hover:border-purple-500 hover:bg-purple-50/30 hover:shadow-lg',
+    tabActive: 'bg-purple-600 text-white'
   },
   pdf: {
     title: 'Smart PDF टूल्स',
+    subtitle: 'कॉम्प्रेस KB, मर्ज, स्प्लिट, क्रॉप, वॉटरमार्क व अनलॉक',
     barColor: 'bg-orange-500',
-    cardHover: 'hover:border-orange-300 hover:shadow-md'
+    headerTint: 'bg-orange-50/85 dark:bg-orange-950/30 border-orange-200/80 dark:border-orange-800/60',
+    pedestal: 'bg-orange-50 dark:bg-orange-950/50',
+    cardHover: 'hover:border-orange-400 dark:hover:border-orange-500 hover:bg-orange-50/30 hover:shadow-lg',
+    tabActive: 'bg-orange-500 text-white'
   },
   image: {
     title: 'Image एडिट व कन्व्हर्ट टूल्स',
+    subtitle: 'बॅच कॉम्प्रेस, फॉरमॅट बदल, क्रॉप, सर्कल व कोलाज',
     barColor: 'bg-sky-600',
-    cardHover: 'hover:border-sky-300 hover:shadow-md'
+    headerTint: 'bg-sky-50/80 dark:bg-sky-950/30 border-sky-200/80 dark:border-sky-800/60',
+    pedestal: 'bg-sky-50 dark:bg-sky-950/50',
+    cardHover: 'hover:border-sky-400 dark:hover:border-sky-500 hover:bg-sky-50/30 hover:shadow-lg',
+    tabActive: 'bg-sky-600 text-white'
   },
   utility: {
     title: 'GIF, ZIP व युटिलिटी टूल्स',
+    subtitle: 'ट्रान्सलेटर, कॅल्क्युलेटर्स, मराठी टायपिंग, बारकोड व ZIP',
     barColor: 'bg-amber-500',
-    cardHover: 'hover:border-amber-300 hover:shadow-md'
+    headerTint: 'bg-amber-50/85 dark:bg-amber-950/30 border-amber-200/80 dark:border-amber-800/60',
+    pedestal: 'bg-amber-50 dark:bg-amber-950/50',
+    cardHover: 'hover:border-amber-400 dark:hover:border-amber-500 hover:bg-amber-50/30 hover:shadow-lg',
+    tabActive: 'bg-amber-500 text-slate-950'
   }
 };
 
@@ -396,9 +432,13 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
 
       {/* Category Filter + Live Search */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-900 border border-transparent dark:border-slate-800 rounded-xl overflow-x-auto">
+        <div className="flex items-center gap-1 p-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto shadow-2xs">
           {CATEGORY_TABS.map((tab) => {
             const isSelected = categoryFilter === tab.id;
+            const activeCls =
+              tab.id === 'all'
+                ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 shadow-xs'
+                : `${SECTION_META[tab.id].tabActive} shadow-xs`;
             return (
               <button
                 key={tab.id}
@@ -407,10 +447,10 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                   setCategoryFilter(tab.id);
                   setShowWorkspace(false);
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   isSelected
-                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    ? activeCls
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
                 {tab.label}
@@ -443,12 +483,19 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
             const sMeta = SECTION_META[sec];
             return (
               <section key={sec} className="space-y-4">
-                <div className="flex items-center gap-2.5">
-                  <span className={`w-1 h-5 rounded-full ${sMeta.barColor}`} aria-hidden="true" />
-                  <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-                    {sMeta.title}
-                  </h2>
-                  <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">({items.length})</span>
+                <div
+                  className={`rounded-2xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1 ${sMeta.headerTint}`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className={`w-2.5 h-2.5 rounded-full ${sMeta.barColor}`} aria-hidden="true" />
+                    <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
+                      {sMeta.title}
+                    </h2>
+                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                      ({items.length})
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">{sMeta.subtitle}</p>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5">
@@ -463,17 +510,22 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                           setActiveTool(tool.id);
                           setShowWorkspace(true);
                         }}
-                        className={`group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-3 py-5 flex flex-col items-center justify-center text-center gap-3 transition-all duration-150 cursor-pointer ${sMeta.cardHover} dark:hover:bg-slate-800/80`}
+                        className={`group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-3 py-4.5 flex flex-col items-center justify-center text-center gap-2.5 transition-all duration-150 hover:-translate-y-0.5 cursor-pointer ${sMeta.cardHover}`}
                       >
-                        <div className="h-12 flex items-center justify-center transition-transform duration-150 group-hover:scale-105">
-                          <ToolLogoIcon toolId={tool.id} className="w-12 h-12" />
+                        <div
+                          className={`w-14 h-14 rounded-2xl flex items-center justify-center transition-transform duration-150 group-hover:scale-105 ${sMeta.pedestal}`}
+                        >
+                          <ToolLogoIcon toolId={tool.id} className="w-10 h-10" />
                         </div>
                         <div className="space-y-0.5 min-w-0 w-full">
-                          <div className="text-[13px] font-bold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2">
+                          <div className="text-[12.5px] font-bold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2">
                             {tool.name}
                           </div>
+                          <div className="text-[10.5px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                            {tool.sub}
+                          </div>
                           {fee > 0 && (
-                            <div className="text-[11px] font-semibold tabular-nums text-indigo-700 dark:text-amber-400">
+                            <div className="text-[11px] font-extrabold tabular-nums text-blue-700 dark:text-amber-400 pt-0.5">
                               {isUnlocked ? 'अनलॉक झाले' : `₹${fee}`}
                             </div>
                           )}
@@ -507,6 +559,12 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
       {/* Active Tool Workspace */}
       {showWorkspace && (
         <div className="space-y-4">
+          {/* Colorful Marathi Step-by-Step Diagram Box for Active Tool */}
+          <HowToUseDiagram
+            {...getToolDiagramConfig(activeTool, currentToolMeta.section)}
+            defaultOpen={true}
+          />
+
           {currentToolFee > 0 && unlockedTools[activeTool] && (
             <div className="bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 rounded-xl px-4 py-2.5 flex items-center gap-2 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -515,7 +573,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
           )}
 
           {isCurrentToolLocked ? (
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 sm:p-10 max-w-xl mx-auto text-center space-y-5">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 sm:p-10 max-w-xl mx-auto text-center space-y-5 shadow-md">
               <div className="w-20 h-20 mx-auto rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center relative">
                 <ToolLogoIcon toolId={activeTool} className="w-12 h-12" />
                 <div className="absolute -bottom-2 -right-2 w-7 h-7 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center border-2 border-white dark:border-slate-900">

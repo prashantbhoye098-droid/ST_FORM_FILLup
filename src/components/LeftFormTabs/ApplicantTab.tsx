@@ -1,7 +1,8 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { STFormData } from '../../types/form';
 import { calculateAgeFromBirthdate } from '../../constants/initialData';
-import { User, Upload, Trash2, AlertCircle } from 'lucide-react';
+import { User, Upload, Trash2, AlertCircle, Crop } from 'lucide-react';
+import { ImageCropModal } from '../ImageCropModal';
 
 interface ApplicantTabProps {
   data: STFormData;
@@ -10,16 +11,18 @@ interface ApplicantTabProps {
 
 export const ApplicantTab: React.FC<ApplicantTabProps> = ({ data, onChange }) => {
   const photoInputRef = useRef<HTMLInputElement>(null);
+  const [cropSrc, setCropSrc] = useState<string | null>(null);
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       const reader = new FileReader();
       reader.onload = () => {
-        onChange({ applicantPhotoUrl: reader.result as string });
+        setCropSrc(reader.result as string);
       };
       reader.readAsDataURL(file);
     }
+    e.target.value = '';
   };
 
   const handleBirthDateChange = (dateVal: string) => {
@@ -93,16 +96,28 @@ export const ApplicantTab: React.FC<ApplicantTabProps> = ({ data, onChange }) =>
               accept="image/*"
               className="hidden"
             />
-            <button
-              type="button"
-              onClick={() => photoInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 rounded-md text-slate-700 font-medium hover:bg-slate-50 transition-colors"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              पासपोर्ट फोटो निवडा
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => photoInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 rounded-md text-slate-700 font-medium hover:bg-slate-50 transition-colors cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                {data.applicantPhotoUrl ? 'फोटो बदला' : 'पासपोर्ट फोटो निवडा'}
+              </button>
+              {data.applicantPhotoUrl && (
+                <button
+                  type="button"
+                  onClick={() => setCropSrc(data.applicantPhotoUrl)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 rounded-md font-bold text-[11px] cursor-pointer transition-colors"
+                >
+                  <Crop className="w-3.5 h-3.5" />
+                  फोटो क्रॉप करा
+                </button>
+              )}
+            </div>
             <p className="text-[10px] text-slate-500 mt-1">
-              JPG किंवा PNG (पासपोर्ट साईज ३.५ × ४.५ सेमी) • थेट ड्रॅग-अँड-ड्रॉप करा
+              फोटो निवडताच क्रॉप टूल उघडेल (पासपोर्ट साईज ३.५ × ४.५ सेमी) • थेट ड्रॅग-अँड-ड्रॉप करा
             </p>
           </div>
         </div>
@@ -261,6 +276,17 @@ export const ApplicantTab: React.FC<ApplicantTabProps> = ({ data, onChange }) =>
           </select>
         </div>
       </div>
+
+      {/* Auto Photo Cropper Modal */}
+      <ImageCropModal
+        isOpen={cropSrc !== null}
+        imageSrc={cropSrc || ''}
+        mode="photo"
+        title="अर्जदाराचा पासपोर्ट फोटो क्रॉप करा"
+        onConfirm={(croppedUrl) => onChange({ applicantPhotoUrl: croppedUrl })}
+        onSkip={(originalUrl) => onChange({ applicantPhotoUrl: originalUrl })}
+        onClose={() => setCropSrc(null)}
+      />
     </div>
   );
 };

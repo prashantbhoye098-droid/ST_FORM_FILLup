@@ -21,11 +21,12 @@ import {
   FileText,
   Loader2,
   FileCheck2,
-  HelpCircle,
   Trash2,
   ShieldCheck,
-  Lock
+  Lock,
+  Crop
 } from 'lucide-react';
+import { ImageCropModal, CropMode } from '../ImageCropModal';
 
 interface PanCardTabProps {
   data: STFormData;
@@ -46,7 +47,9 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
 }) => {
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [isLoadingPdf, setIsLoadingPdf] = useState(false);
-  const [showAdjustments, setShowAdjustments] = useState(false);
+  const [showPhotoAdjustments, setShowPhotoAdjustments] = useState(true);
+  const [showSignAdjustments, setShowSignAdjustments] = useState(false);
+  const [cropState, setCropState] = useState<{ src: string; mode: CropMode } | null>(null);
   const [downloadSuccess, setDownloadSuccess] = useState(false);
   const [downloadedSizeKb, setDownloadedSizeKb] = useState<number | null>(null);
   const [panPageSelection, setPanPageSelection] = useState<'both' | '1' | '2'>('both');
@@ -152,28 +155,30 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
     }
   };
 
-  // 3. Handle Photo Upload
+  // 3. Handle Photo Upload -> Opens Cropper Automatically
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       const reader = new FileReader();
       reader.onload = () => {
-        onChange({ applicantPhotoUrl: reader.result as string });
+        setCropState({ src: reader.result as string, mode: 'photo' });
       };
       reader.readAsDataURL(file);
     }
+    e.target.value = '';
   };
 
-  // 4. Handle Signature Upload
+  // 4. Handle Signature Upload -> Opens Cropper Automatically
   const handleSignatureUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       const reader = new FileReader();
       reader.onload = () => {
-        onChange({ applicantSignatureUrl: reader.result as string });
+        setCropState({ src: reader.result as string, mode: 'signature' });
       };
       reader.readAsDataURL(file);
     }
+    e.target.value = '';
   };
 
   // 5. Download Completed PAN PDF (STRICTLY Payment-Gated, 500 KB – 1024 KB)
@@ -245,7 +250,7 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
     }
   };
 
-  const handleResetPositions = () => {
+  const handleResetPhotoPositions = () => {
     onChange({
       panPhoto1X: 4.2,
       panPhoto1Y: 13.0,
@@ -254,12 +259,16 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
       panPhoto2X: 79.5,
       panPhoto2Y: 13.0,
       panPhoto2Width: 16.5,
-      panPhoto2Height: 15.2,
+      panPhoto2Height: 15.2
+    });
+  };
+
+  const handleResetSignaturePositions = () => {
+    onChange({
       panSignPage2X: isCorrection ? 53.5 : 56.5,
       panSignPage2Y: isCorrection ? 41.0 : 90.0,
       panSignPage2Width: isCorrection ? 38.0 : 36.5,
-      panSignPage2Height: isCorrection ? 5.2 : 5.0,
-      panCrossSignEnabled: true
+      panSignPage2Height: isCorrection ? 5.2 : 5.0
     });
   };
 
@@ -400,7 +409,7 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
         </div>
       </div>
 
-      {/* STEP 2: PASSPORT PHOTO UPLOAD (Page 1 Left & Right Boxes) */}
+      {/* STEP 2: PASSPORT PHOTO UPLOAD + PHOTO 1 & 2 SETTINGS */}
       <div className="border-2 border-blue-300 rounded-xl p-3.5 bg-blue-50/50 space-y-2.5 shadow-xs">
         <div className="flex items-center justify-between">
           <label className="font-extrabold text-blue-950 text-xs flex items-center gap-1.5">
@@ -428,24 +437,201 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
           </div>
 
           <div className="flex-1 space-y-1.5">
-            <label className="inline-flex items-center gap-2 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-xs cursor-pointer shadow-xs transition-colors">
-              <Upload className="w-3.5 h-3.5" />
-              <span>पासपोर्ट फोटो निवडा</span>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handlePhotoUpload}
-                className="hidden"
-              />
-            </label>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-xs cursor-pointer shadow-xs transition-colors">
+                <Upload className="w-3.5 h-3.5" />
+                <span>{data.applicantPhotoUrl ? 'फोटो बदला' : 'पासपोर्ट फोटो निवडा'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePhotoUpload}
+                  className="hidden"
+                />
+              </label>
+              {data.applicantPhotoUrl && (
+                <button
+                  type="button"
+                  onClick={() => setCropState({ src: data.applicantPhotoUrl, mode: 'photo' })}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 rounded-lg font-bold text-[11px] cursor-pointer transition-colors"
+                  title="फोटो पुन्हा क्रॉप करा"
+                >
+                  <Crop className="w-3.5 h-3.5" />
+                  <span>क्रॉप करा</span>
+                </button>
+              )}
+            </div>
             <p className="text-[10px] text-slate-600 leading-relaxed font-medium">
-              ✓ Page 1 वर डाव्या व उजव्या दोन्ही अधिकृत बॉक्समध्ये आपोआप बसेल. (ड्रॅग-अँड-ड्रॉप उपलब्ध)
+              ✓ फोटो निवडताच <b>क्रॉप टूल</b> आपोआप उघडेल. WhatsApp वरचा कोणताही फोटो फिरवून अचूक क्रॉप करा. (ड्रॅग-अँड-ड्रॉप उपलब्ध)
             </p>
           </div>
         </div>
+
+        {/* Photo 1 & Photo 2 Fine Adjustments (Directly under Photo Upload) */}
+        <div className="border border-blue-200 rounded-lg p-2.5 bg-white/90 space-y-2 mt-2">
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setShowPhotoAdjustments(!showPhotoAdjustments)}
+              className="font-bold text-blue-950 text-[11px] flex items-center gap-1.5 hover:text-blue-700 cursor-pointer"
+            >
+              <Sliders className="w-3.5 h-3.5 text-blue-600" />
+              <span>
+                {showPhotoAdjustments
+                  ? 'फोटो १ व फोटो २ सेटिंग लपवा'
+                  : 'फोटो १ व फोटो २ ची जागा व आकार सेट करा (+/-)'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={handleResetPhotoPositions}
+              className="text-[10px] text-slate-500 hover:text-red-600 flex items-center gap-1 cursor-pointer font-bold"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>रीसेट</span>
+            </button>
+          </div>
+
+          {showPhotoAdjustments && (
+            <div className="space-y-2 pt-2 border-t border-blue-100 text-[11px]">
+              {/* Left Photo (Photo 1) */}
+              <div className="bg-blue-50/60 p-2 rounded border border-blue-200 space-y-1.5">
+                <span className="font-black text-blue-950 block">फोटो १ (Page 1 डावा फोटो)</span>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[10px] text-slate-600 flex justify-between">
+                      <span>डावीकडून (X):</span>
+                      <span className="font-bold">{(data.panPhoto1X ?? 4.2).toFixed(1)}%</span>
+                    </label>
+                    <input
+                      type="range"
+                      min="1"
+                      max="20"
+                      step="0.2"
+                      value={data.panPhoto1X ?? 4.2}
+                      onChange={(e) => onChange({ panPhoto1X: Number(e.target.value) })}
+                      className="w-full accent-blue-600 cursor-pointer"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-600 flex justify-between">
+                      <span>वरून (Y):</span>
+                      <span className="font-bold">{(data.panPhoto1Y ?? 13.0).toFixed(1)}%</span>
+                    </label>
+                    <input
+                      type="range"
+                      min="5"
+                      max="25"
+                      step="0.2"
+                      value={data.panPhoto1Y ?? 13.0}
+                      onChange={(e) => onChange({ panPhoto1Y: Number(e.target.value) })}
+                      className="w-full accent-blue-600 cursor-pointer"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-600 flex justify-between">
+                      <span>रुंदी (Width):</span>
+                      <span className="font-bold">{(data.panPhoto1Width ?? 16.5).toFixed(1)}%</span>
+                    </label>
+                    <input
+                      type="range"
+                      min="10"
+                      max="24"
+                      step="0.2"
+                      value={data.panPhoto1Width ?? 16.5}
+                      onChange={(e) => onChange({ panPhoto1Width: Number(e.target.value) })}
+                      className="w-full accent-blue-600 cursor-pointer"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-600 flex justify-between">
+                      <span>उंची (Height):</span>
+                      <span className="font-bold">{(data.panPhoto1Height ?? 15.2).toFixed(1)}%</span>
+                    </label>
+                    <input
+                      type="range"
+                      min="10"
+                      max="22"
+                      step="0.2"
+                      value={data.panPhoto1Height ?? 15.2}
+                      onChange={(e) => onChange({ panPhoto1Height: Number(e.target.value) })}
+                      className="w-full accent-blue-600 cursor-pointer"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Photo (Photo 2) */}
+              <div className="bg-blue-50/60 p-2 rounded border border-blue-200 space-y-1.5">
+                <span className="font-black text-blue-950 block">फोटो २ (Page 1 उजवा फोटो)</span>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[10px] text-slate-600 flex justify-between">
+                      <span>डावीकडून (X):</span>
+                      <span className="font-bold">{(data.panPhoto2X ?? 79.5).toFixed(1)}%</span>
+                    </label>
+                    <input
+                      type="range"
+                      min="65"
+                      max="95"
+                      step="0.2"
+                      value={data.panPhoto2X ?? 79.5}
+                      onChange={(e) => onChange({ panPhoto2X: Number(e.target.value) })}
+                      className="w-full accent-blue-600 cursor-pointer"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-600 flex justify-between">
+                      <span>वरून (Y):</span>
+                      <span className="font-bold">{(data.panPhoto2Y ?? 13.0).toFixed(1)}%</span>
+                    </label>
+                    <input
+                      type="range"
+                      min="5"
+                      max="25"
+                      step="0.2"
+                      value={data.panPhoto2Y ?? 13.0}
+                      onChange={(e) => onChange({ panPhoto2Y: Number(e.target.value) })}
+                      className="w-full accent-blue-600 cursor-pointer"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-600 flex justify-between">
+                      <span>रुंदी (Width):</span>
+                      <span className="font-bold">{(data.panPhoto2Width ?? 16.5).toFixed(1)}%</span>
+                    </label>
+                    <input
+                      type="range"
+                      min="10"
+                      max="24"
+                      step="0.2"
+                      value={data.panPhoto2Width ?? 16.5}
+                      onChange={(e) => onChange({ panPhoto2Width: Number(e.target.value) })}
+                      className="w-full accent-blue-600 cursor-pointer"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-600 flex justify-between">
+                      <span>उंची (Height):</span>
+                      <span className="font-bold">{(data.panPhoto2Height ?? 15.2).toFixed(1)}%</span>
+                    </label>
+                    <input
+                      type="range"
+                      min="10"
+                      max="22"
+                      step="0.2"
+                      value={data.panPhoto2Height ?? 15.2}
+                      onChange={(e) => onChange({ panPhoto2Height: Number(e.target.value) })}
+                      className="w-full accent-blue-600 cursor-pointer"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* STEP 3: SIGNATURE UPLOAD (Page 2 Signature Box) */}
+      {/* STEP 3: SIGNATURE UPLOAD + SIGNATURE SETTINGS */}
       <div className="border-2 border-emerald-300 rounded-xl p-3.5 bg-emerald-50/50 space-y-2.5 shadow-xs">
         <div className="flex items-center justify-between">
           <label className="font-extrabold text-emerald-950 text-xs flex items-center gap-1.5">
@@ -473,18 +659,31 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
           </div>
 
           <div className="flex-1 space-y-1.5">
-            <label className="inline-flex items-center gap-2 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-xs cursor-pointer shadow-xs transition-colors">
-              <Upload className="w-3.5 h-3.5" />
-              <span>स्वाक्षरी अपलोड करा</span>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleSignatureUpload}
-                className="hidden"
-              />
-            </label>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-xs cursor-pointer shadow-xs transition-colors">
+                <Upload className="w-3.5 h-3.5" />
+                <span>{data.applicantSignatureUrl ? 'स्वाक्षरी बदला' : 'स्वाक्षरी अपलोड करा'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleSignatureUpload}
+                  className="hidden"
+                />
+              </label>
+              {data.applicantSignatureUrl && (
+                <button
+                  type="button"
+                  onClick={() => setCropState({ src: data.applicantSignatureUrl, mode: 'signature' })}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 rounded-lg font-bold text-[11px] cursor-pointer transition-colors"
+                  title="सही पुन्हा क्रॉप व स्वच्छ करा"
+                >
+                  <Crop className="w-3.5 h-3.5" />
+                  <span>क्रॉप करा</span>
+                </button>
+              )}
+            </div>
             <p className="text-[10px] text-slate-600 leading-relaxed font-medium">
-              ✓ Page 2 वर (Signature of Applicant) च्या अधिकृत जागेवर आपोआप बसेल. (ड्रॅग-अँड-ड्रॉप उपलब्ध)
+              ✓ सही निवडताच <b>क्रॉप व स्वच्छ B&amp;W टूल</b> आपोआप उघडेल. (ड्रॅग-अँड-ड्रॉप उपलब्ध)
             </p>
           </div>
         </div>
@@ -496,46 +695,52 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
               type="checkbox"
               checked={data.panCrossSignEnabled !== false}
               onChange={(e) => onChange({ panCrossSignEnabled: e.target.checked })}
-              className="w-4 h-4 text-emerald-600 rounded"
+              className="w-4 h-4 text-emerald-600 rounded accent-emerald-600"
             />
             <span className="text-[11px] font-bold text-slate-800">
               Page 1 वरील डाव्या फोटोवर नियमानुसार तिरपी क्रॉस सही (Cross Sign) लावा
             </span>
           </label>
         </div>
-      </div>
 
-      {/* STEP 4: FINE ADJUSTMENTS (+/- Positioning) */}
-      <div className="border border-slate-200 rounded-xl p-3 bg-slate-50 space-y-2">
-        <div className="flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => setShowAdjustments(!showAdjustments)}
-            className="font-bold text-slate-700 text-xs flex items-center gap-1.5 hover:text-indigo-600 cursor-pointer"
-          >
-            <Sliders className="w-3.5 h-3.5" />
-            <span>{showAdjustments ? 'बारीक जागा ॲडजस्टमेंट लपवा' : 'फोटो व सहीची जागा बारीक सरकवा (+/-)'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleResetPositions}
-            className="text-[10px] text-slate-500 hover:text-red-600 flex items-center gap-1 cursor-pointer font-bold"
-          >
-            <RotateCcw className="w-3 h-3" />
-            <span>रीसेट</span>
-          </button>
-        </div>
+        {/* Page 2 Signature Fine Adjustments (Directly under Signature Upload) */}
+        <div className="border border-emerald-200 rounded-lg p-2.5 bg-white/90 space-y-2">
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setShowSignAdjustments(!showSignAdjustments)}
+              className="font-bold text-emerald-950 text-[11px] flex items-center gap-1.5 hover:text-emerald-700 cursor-pointer"
+            >
+              <Sliders className="w-3.5 h-3.5 text-emerald-600" />
+              <span>
+                {showSignAdjustments
+                  ? 'स्वाक्षरी सेटिंग लपवा'
+                  : 'Page 2 स्वाक्षरीची जागा बारीक सरकवा (+/-)'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={handleResetSignaturePositions}
+              className="text-[10px] text-slate-500 hover:text-red-600 flex items-center gap-1 cursor-pointer font-bold"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>रीसेट</span>
+            </button>
+          </div>
 
-        {showAdjustments && (
-          <div className="space-y-2.5 pt-2 border-t border-slate-200 animate-fade-in text-[11px]">
-            {/* Page 2 Signature Position slider */}
-            <div className="bg-white p-2 rounded border border-slate-200 space-y-1">
-              <span className="font-black text-slate-800 block">
+          {showSignAdjustments && (
+            <div className="bg-emerald-50/60 p-2 rounded border border-emerald-200 space-y-1.5 text-[11px]">
+              <span className="font-black text-emerald-950 block">
                 Page 2 स्वाक्षरी जागा (सध्या: {isCorrection ? 'दुरुस्ती फॉर्म' : 'नवीन फॉर्म'})
               </span>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-[10px] text-slate-500">डावीकडून अंतर (X %):</label>
+                  <label className="text-[10px] text-slate-600 flex justify-between">
+                    <span>डावीकडून (X):</span>
+                    <span className="font-bold">
+                      {(data.panSignPage2X ?? (isCorrection ? 53.5 : 56.5)).toFixed(1)}%
+                    </span>
+                  </label>
                   <input
                     type="range"
                     min="35"
@@ -543,11 +748,16 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
                     step="0.2"
                     value={data.panSignPage2X ?? (isCorrection ? 53.5 : 56.5)}
                     onChange={(e) => onChange({ panSignPage2X: Number(e.target.value) })}
-                    className="w-full"
+                    className="w-full accent-emerald-600 cursor-pointer"
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] text-slate-500">वरून अंतर (Y %):</label>
+                  <label className="text-[10px] text-slate-600 flex justify-between">
+                    <span>वरून (Y):</span>
+                    <span className="font-bold">
+                      {(data.panSignPage2Y ?? (isCorrection ? 41.0 : 90.0)).toFixed(1)}%
+                    </span>
+                  </label>
                   <input
                     type="range"
                     min="20"
@@ -555,78 +765,50 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
                     step="0.2"
                     value={data.panSignPage2Y ?? (isCorrection ? 41.0 : 90.0)}
                     onChange={(e) => onChange({ panSignPage2Y: Number(e.target.value) })}
-                    className="w-full"
+                    className="w-full accent-emerald-600 cursor-pointer"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] text-slate-600 flex justify-between">
+                    <span>रुंदी (Width):</span>
+                    <span className="font-bold">
+                      {(data.panSignPage2Width ?? (isCorrection ? 38.0 : 36.5)).toFixed(1)}%
+                    </span>
+                  </label>
+                  <input
+                    type="range"
+                    min="18"
+                    max="50"
+                    step="0.5"
+                    value={data.panSignPage2Width ?? (isCorrection ? 38.0 : 36.5)}
+                    onChange={(e) => onChange({ panSignPage2Width: Number(e.target.value) })}
+                    className="w-full accent-emerald-600 cursor-pointer"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] text-slate-600 flex justify-between">
+                    <span>उंची (Height):</span>
+                    <span className="font-bold">
+                      {(data.panSignPage2Height ?? (isCorrection ? 5.2 : 5.0)).toFixed(1)}%
+                    </span>
+                  </label>
+                  <input
+                    type="range"
+                    min="3"
+                    max="12"
+                    step="0.2"
+                    value={data.panSignPage2Height ?? (isCorrection ? 5.2 : 5.0)}
+                    onChange={(e) => onChange({ panSignPage2Height: Number(e.target.value) })}
+                    className="w-full accent-emerald-600 cursor-pointer"
                   />
                 </div>
               </div>
             </div>
-
-            {/* Left Photo */}
-            <div className="bg-white p-2 rounded border border-slate-200 space-y-1">
-              <span className="font-black text-slate-800 block">फोटो १ (Page 1 डावा फोटो)</span>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-[10px] text-slate-500">डावीकडून अंतर (X %):</label>
-                  <input
-                    type="range"
-                    min="1"
-                    max="20"
-                    step="0.2"
-                    value={data.panPhoto1X ?? 4.2}
-                    onChange={(e) => onChange({ panPhoto1X: Number(e.target.value) })}
-                    className="w-full"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] text-slate-500">वरून अंतर (Y %):</label>
-                  <input
-                    type="range"
-                    min="5"
-                    max="25"
-                    step="0.2"
-                    value={data.panPhoto1Y ?? 13.0}
-                    onChange={(e) => onChange({ panPhoto1Y: Number(e.target.value) })}
-                    className="w-full"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Right Photo */}
-            <div className="bg-white p-2 rounded border border-slate-200 space-y-1">
-              <span className="font-black text-slate-800 block">फोटो २ (Page 1 उजवा फोटो)</span>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-[10px] text-slate-500">डावीकडून अंतर (X %):</label>
-                  <input
-                    type="range"
-                    min="65"
-                    max="95"
-                    step="0.2"
-                    value={data.panPhoto2X ?? 79.5}
-                    onChange={(e) => onChange({ panPhoto2X: Number(e.target.value) })}
-                    className="w-full"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] text-slate-500">वरून अंतर (Y %):</label>
-                  <input
-                    type="range"
-                    min="5"
-                    max="25"
-                    step="0.2"
-                    value={data.panPhoto2Y ?? 13.0}
-                    onChange={(e) => onChange({ panPhoto2Y: Number(e.target.value) })}
-                    className="w-full"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
-      {/* STEP 5: DOWNLOAD & PRINT ACTIONS */}
+      {/* STEP 4: DOWNLOAD & PRINT ACTIONS */}
       <div className="space-y-2.5 pt-1">
         {/* Page selection for PAN PDF */}
         <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-1.5">
@@ -709,6 +891,28 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
           </button>
         )}
       </div>
+
+      {/* Interactive Auto-Crop Modal for Photo & Signature */}
+      <ImageCropModal
+        isOpen={cropState !== null}
+        imageSrc={cropState?.src || ''}
+        mode={cropState?.mode || 'photo'}
+        onConfirm={(croppedUrl) => {
+          if (cropState?.mode === 'photo') {
+            onChange({ applicantPhotoUrl: croppedUrl });
+          } else if (cropState?.mode === 'signature') {
+            onChange({ applicantSignatureUrl: croppedUrl });
+          }
+        }}
+        onSkip={(originalUrl) => {
+          if (cropState?.mode === 'photo') {
+            onChange({ applicantPhotoUrl: originalUrl });
+          } else if (cropState?.mode === 'signature') {
+            onChange({ applicantSignatureUrl: originalUrl });
+          }
+        }}
+        onClose={() => setCropState(null)}
+      />
     </div>
   );
 };

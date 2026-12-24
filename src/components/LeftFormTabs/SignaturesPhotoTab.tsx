@@ -1,12 +1,15 @@
 import React, { useRef, useState } from 'react';
 import { STFormData } from '../../types/form';
 import { SignatureModal } from '../SignatureModal';
-import { PenTool, Upload, Trash2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { ImageCropModal } from '../ImageCropModal';
+import { PenTool, Upload, Trash2, CheckCircle2, AlertCircle, Crop } from 'lucide-react';
 
 interface SignaturesPhotoTabProps {
   data: STFormData;
   onChange: (updates: Partial<STFormData>) => void;
 }
+
+type SignatureField = 'applicantSignatureUrl' | 'fatherSignatureUrl' | 'witnessSignatureUrl';
 
 export const SignaturesPhotoTab: React.FC<SignaturesPhotoTabProps> = ({ data, onChange }) => {
   const applicantSigInputRef = useRef<HTMLInputElement>(null);
@@ -14,21 +17,23 @@ export const SignaturesPhotoTab: React.FC<SignaturesPhotoTabProps> = ({ data, on
   const witnessSigInputRef = useRef<HTMLInputElement>(null);
 
   const [activeModal, setActiveModal] = useState<'applicant' | 'father' | 'witness' | null>(null);
+  const [cropState, setCropState] = useState<{ src: string; field: SignatureField } | null>(null);
 
   const isMinor = data.age < 18;
 
   const handleFileUpload = (
     e: React.ChangeEvent<HTMLInputElement>,
-    field: keyof STFormData
+    field: SignatureField
   ) => {
     const file = e.target.files?.[0];
     if (file) {
       const reader = new FileReader();
       reader.onload = () => {
-        onChange({ [field]: reader.result as string });
+        setCropState({ src: reader.result as string, field });
       };
       reader.readAsDataURL(file);
     }
+    e.target.value = '';
   };
 
   return (
@@ -95,11 +100,11 @@ export const SignaturesPhotoTab: React.FC<SignaturesPhotoTabProps> = ({ data, on
               accept="image/*"
               className="hidden"
             />
-            <div className="flex gap-1.5">
+            <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
                 onClick={() => applicantSigInputRef.current?.click()}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium rounded-md transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium rounded-md transition-colors cursor-pointer"
               >
                 <Upload className="w-3.5 h-3.5" />
                 फाईल अपलोड
@@ -107,13 +112,25 @@ export const SignaturesPhotoTab: React.FC<SignaturesPhotoTabProps> = ({ data, on
               <button
                 type="button"
                 onClick={() => setActiveModal('applicant')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-indigo-700 font-medium rounded-md transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-indigo-700 font-medium rounded-md transition-colors cursor-pointer"
               >
                 <PenTool className="w-3.5 h-3.5" />
                 स्क्रीनवर सही करा
               </button>
+              {data.applicantSignatureUrl && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCropState({ src: data.applicantSignatureUrl, field: 'applicantSignatureUrl' })
+                  }
+                  className="inline-flex items-center gap-1 px-2 py-1.5 bg-amber-100 border border-amber-300 hover:bg-amber-200 text-amber-950 font-bold rounded-md transition-colors cursor-pointer"
+                >
+                  <Crop className="w-3.5 h-3.5" />
+                  क्रॉप
+                </button>
+              )}
             </div>
-            <span className="text-[9.5px] text-slate-500">किंवा सहीचा फोटो येथे ड्रॅग-अँड-ड्रॉप करा</span>
+            <span className="text-[9.5px] text-slate-500">फोटो अपलोड करताच क्रॉप व स्वच्छ B&amp;W टूल उघडेल • ड्रॅग-अँड-ड्रॉप उपलब्ध</span>
           </div>
         </div>
       </div>
@@ -162,11 +179,11 @@ export const SignaturesPhotoTab: React.FC<SignaturesPhotoTabProps> = ({ data, on
               accept="image/*"
               className="hidden"
             />
-            <div className="flex gap-1.5">
+            <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
                 onClick={() => fatherSigInputRef.current?.click()}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium rounded-md transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium rounded-md transition-colors cursor-pointer"
               >
                 <Upload className="w-3.5 h-3.5" />
                 फाईल अपलोड
@@ -174,13 +191,25 @@ export const SignaturesPhotoTab: React.FC<SignaturesPhotoTabProps> = ({ data, on
               <button
                 type="button"
                 onClick={() => setActiveModal('father')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-amber-50 border border-amber-300 hover:bg-amber-100 text-amber-900 font-medium rounded-md transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-amber-50 border border-amber-300 hover:bg-amber-100 text-amber-900 font-medium rounded-md transition-colors cursor-pointer"
               >
                 <PenTool className="w-3.5 h-3.5" />
                 स्क्रीनवर सही करा
               </button>
+              {data.fatherSignatureUrl && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCropState({ src: data.fatherSignatureUrl, field: 'fatherSignatureUrl' })
+                  }
+                  className="inline-flex items-center gap-1 px-2 py-1.5 bg-amber-100 border border-amber-300 hover:bg-amber-200 text-amber-950 font-bold rounded-md transition-colors cursor-pointer"
+                >
+                  <Crop className="w-3.5 h-3.5" />
+                  क्रॉप
+                </button>
+              )}
             </div>
-            <span className="text-[9.5px] text-slate-500">किंवा सहीचा फोटो येथे ड्रॅग-अँड-ड्रॉप करा</span>
+            <span className="text-[9.5px] text-slate-500">फोटो अपलोड करताच क्रॉप व स्वच्छ B&amp;W टूल उघडेल • ड्रॅग-अँड-ड्रॉप उपलब्ध</span>
           </div>
         </div>
       </div>
@@ -222,11 +251,11 @@ export const SignaturesPhotoTab: React.FC<SignaturesPhotoTabProps> = ({ data, on
               accept="image/*"
               className="hidden"
             />
-            <div className="flex gap-1.5">
+            <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
                 onClick={() => witnessSigInputRef.current?.click()}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium rounded-md transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium rounded-md transition-colors cursor-pointer"
               >
                 <Upload className="w-3.5 h-3.5" />
                 फाईल अपलोड
@@ -234,13 +263,25 @@ export const SignaturesPhotoTab: React.FC<SignaturesPhotoTabProps> = ({ data, on
               <button
                 type="button"
                 onClick={() => setActiveModal('witness')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-700 font-medium rounded-md transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-700 font-medium rounded-md transition-colors cursor-pointer"
               >
                 <PenTool className="w-3.5 h-3.5" />
                 स्क्रीनवर सही करा
               </button>
+              {data.witnessSignatureUrl && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCropState({ src: data.witnessSignatureUrl, field: 'witnessSignatureUrl' })
+                  }
+                  className="inline-flex items-center gap-1 px-2 py-1.5 bg-amber-100 border border-amber-300 hover:bg-amber-200 text-amber-950 font-bold rounded-md transition-colors cursor-pointer"
+                >
+                  <Crop className="w-3.5 h-3.5" />
+                  क्रॉप
+                </button>
+              )}
             </div>
-            <span className="text-[9.5px] text-slate-500">किंवा सहीचा फोटो येथे ड्रॅग-अँड-ड्रॉप करा</span>
+            <span className="text-[9.5px] text-slate-500">फोटो अपलोड करताच क्रॉप व स्वच्छ B&amp;W टूल उघडेल • ड्रॅग-अँड-ड्रॉप उपलब्ध</span>
           </div>
         </div>
       </div>
@@ -261,6 +302,27 @@ export const SignaturesPhotoTab: React.FC<SignaturesPhotoTabProps> = ({ data, on
           if (activeModal === 'father') onChange({ fatherSignatureUrl: dataUrl });
           if (activeModal === 'witness') onChange({ witnessSignatureUrl: dataUrl });
         }}
+      />
+
+      {/* Auto Signature Cropper Modal */}
+      <ImageCropModal
+        isOpen={cropState !== null}
+        imageSrc={cropState?.src || ''}
+        mode="signature"
+        title={
+          cropState?.field === 'applicantSignatureUrl'
+            ? 'अर्जदाराची स्वाक्षरी क्रॉप व स्वच्छ करा'
+            : cropState?.field === 'fatherSignatureUrl'
+            ? 'वडिलांची / पालकांची स्वाक्षरी क्रॉप व स्वच्छ करा'
+            : 'साक्षीदाराची स्वाक्षरी क्रॉप व स्वच्छ करा'
+        }
+        onConfirm={(croppedUrl) => {
+          if (cropState) onChange({ [cropState.field]: croppedUrl });
+        }}
+        onSkip={(originalUrl) => {
+          if (cropState) onChange({ [cropState.field]: originalUrl });
+        }}
+        onClose={() => setCropState(null)}
       />
     </div>
   );

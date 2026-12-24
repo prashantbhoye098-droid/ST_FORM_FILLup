@@ -59,6 +59,7 @@ import { FormPdfDownloadModal } from './components/FormPdfDownloadModal';
 import { AdSenseBanner } from './components/AdSenseBanner';
 import { Footer } from './components/Footer';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { HowToUseDiagram, getFormDiagramConfig } from './components/HowToUseDiagram';
 import { SubscribedCenter } from './types/admin';
 import {
   AccentTheme,
@@ -1218,15 +1219,15 @@ export default function App() {
             } w-full lg:w-[480px] xl:w-[530px] shrink-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex-col lg:h-[calc(100vh-65px)] shadow-xs transition-colors`}
           >
             
-            {/* Compact Department Quick-Switch Bar */}
-            <div className="flex overflow-x-auto border-b border-slate-200 dark:border-slate-800 px-2 py-1.5 gap-1 bg-slate-100 dark:bg-slate-950 shrink-0">
+            {/* Compact Colorful Department Quick-Switch Bar */}
+            <div className="flex overflow-x-auto border-b border-slate-200 dark:border-slate-800 px-2 py-2 gap-1.5 bg-slate-100 dark:bg-slate-950 shrink-0">
               {(
                 [
-                  { id: 'ST_CASTE' as FormCategory, label: 'महसूल / जात' },
-                  { id: 'KRUSHI_FORMS' as FormCategory, label: 'कृषी विभाग' },
-                  { id: 'GHARKUL_FORMS' as FormCategory, label: 'घरकुल संच' },
-                  { id: 'PAN_CARD_49A' as FormCategory, label: 'पॅन कार्ड' },
-                  { id: 'SHOKSANDESH' as FormCategory, label: 'शोकसंदेश' }
+                  { id: 'ST_CASTE' as FormCategory, label: 'महसूल / जात', activeCls: 'bg-blue-600 text-white shadow-xs' },
+                  { id: 'KRUSHI_FORMS' as FormCategory, label: 'कृषी विभाग', activeCls: 'bg-emerald-600 text-white shadow-xs' },
+                  { id: 'GHARKUL_FORMS' as FormCategory, label: 'घरकुल संच', activeCls: 'bg-amber-500 text-slate-950 shadow-xs' },
+                  { id: 'PAN_CARD_49A' as FormCategory, label: 'पॅन कार्ड', activeCls: 'bg-purple-600 text-white shadow-xs' },
+                  { id: 'SHOKSANDESH' as FormCategory, label: 'शोकसंदेश', activeCls: 'bg-rose-600 text-white shadow-xs' }
                 ]
               ).map((dept) => {
                 const isDeptActive =
@@ -1238,10 +1239,10 @@ export default function App() {
                     key={dept.id}
                     type="button"
                     onClick={() => handleCategoryChange(dept.id)}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-black whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                    className={`px-3 py-1.5 rounded-lg text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
                       isDeptActive
-                        ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 shadow-2xs'
-                        : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800'
+                        ? dept.activeCls
+                        : 'text-slate-600 dark:text-slate-300 bg-white/70 dark:bg-slate-900 hover:bg-white dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800'
                     }`}
                   >
                     {dept.label}
@@ -1260,10 +1261,10 @@ export default function App() {
                     type="button"
                     key={tab.key}
                     onClick={() => setActiveTab(tab.key)}
-                    className={`flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-bold whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
+                    className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
                       isActive
-                        ? 'bg-indigo-600 text-white shadow-xs'
-                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800'
+                        ? 'brand-btn shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5" />
@@ -1274,7 +1275,13 @@ export default function App() {
             </div>
 
             {/* Tab Content */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5 bg-white text-slate-900">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 bg-white text-slate-900 space-y-4">
+              {/* Compact Visual Marathi How-To-Use Diagram for Active Form */}
+              <HowToUseDiagram
+                {...getFormDiagramConfig(formData.activeFormCategory)}
+                compact
+                defaultOpen={false}
+              />
               {activeTab === 'center' && (
                 <CenterTab data={formData} onChange={updateFormData} />
               )}

@@ -35,8 +35,8 @@
           var isDark = mode === 'dark' || (mode === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
           if (isDark) document.documentElement.classList.add('dark');
           else document.documentElement.classList.remove('dark');
-          var accent = localStorage.getItem('mauli_accent_theme') || 'ocean';
-          if (['ocean', 'emerald', 'indigo', 'saffron'].indexOf(accent) === -1) accent = 'ocean';
+          var accent = localStorage.getItem('mauli_accent_theme') || 'royal';
+          if (['royal', 'ocean', 'emerald', 'indigo', 'saffron', 'crimson'].indexOf(accent) === -1) accent = 'royal';
           document.documentElement.setAttribute('data-accent', accent);
         } catch (e) {}
       })();

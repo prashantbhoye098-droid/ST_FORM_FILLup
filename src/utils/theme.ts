@@ -1,5 +1,5 @@
 export type ThemeMode = 'auto' | 'light' | 'dark';
-export type AccentTheme = 'ocean' | 'saffron' | 'emerald' | 'indigo';
+export type AccentTheme = 'royal' | 'ocean' | 'emerald' | 'indigo' | 'saffron' | 'crimson';
 
 export const THEME_STORAGE_KEY = 'mauli_theme_mode';
 export const ACCENT_STORAGE_KEY = 'mauli_accent_theme';
@@ -9,11 +9,15 @@ export const ACCENT_THEMES: Array<{
   label: string;
   swatch: string;
 }> = [
-  { id: 'ocean', label: 'निळा', swatch: '#0284c7' },
+  { id: 'royal', label: 'शाही निळा', swatch: '#1d4ed8' },
+  { id: 'ocean', label: 'आकाशी', swatch: '#0284c7' },
   { id: 'emerald', label: 'हिरवा', swatch: '#059669' },
   { id: 'indigo', label: 'जांभळा', swatch: '#4f46e5' },
-  { id: 'saffron', label: 'केशरी', swatch: '#d97706' }
+  { id: 'saffron', label: 'केशरी', swatch: '#ea580c' },
+  { id: 'crimson', label: 'रूबी', swatch: '#e11d48' }
 ];
+
+const VALID_ACCENTS: AccentTheme[] = ['royal', 'ocean', 'emerald', 'indigo', 'saffron', 'crimson'];
 
 export function readStoredThemeMode(): ThemeMode {
   try {
@@ -29,14 +33,14 @@ export function readStoredThemeMode(): ThemeMode {
 
 export function readStoredAccentTheme(): AccentTheme {
   try {
-    const val = localStorage.getItem(ACCENT_STORAGE_KEY);
-    if (val === 'ocean' || val === 'saffron' || val === 'emerald' || val === 'indigo') {
+    const val = localStorage.getItem(ACCENT_STORAGE_KEY) as AccentTheme | null;
+    if (val && VALID_ACCENTS.includes(val)) {
       return val;
     }
   } catch {
     // ignore storage errors
   }
-  return 'ocean';
+  return 'royal';
 }
 
 export function resolveIsDark(mode: ThemeMode): boolean {

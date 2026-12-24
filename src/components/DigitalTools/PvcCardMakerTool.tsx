@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import {
   CreditCard,
   Upload,
@@ -18,7 +18,13 @@ import {
   KeyRound,
   AlertCircle,
   Sparkles,
-  Copy
+  Copy,
+  Trash2,
+  Users,
+  Plus,
+  ChevronLeft,
+  ChevronRight,
+  CheckCircle2
 } from 'lucide-react';
 import { PDFDocument, rgb } from 'pdf-lib';
 import {
@@ -42,9 +48,36 @@ export interface GovCardPreset {
   sub: string;
   accent: string;
   passwordHint?: string;
-  frontBox: { x: number; y: number; w: number; h: number }; // fractions of natural image
-  backBox: { x: number; y: number; w: number; h: number };
+  frontBox: FractionalBox;
+  backBox: FractionalBox;
   pageForBack?: number;
+}
+
+interface FractionalBox {
+  x: number; // 0..1 fraction of natural width
+  y: number; // 0..1 fraction of natural height
+  w: number; // 0..1 fraction of natural width
+  h: number; // 0..1 fraction of natural height
+}
+
+interface BatchCardItem {
+  id: string;
+  fileName: string;
+  file: File;
+  isPdf: boolean;
+  pdfBytes?: Uint8Array;
+  pdfPassword: string;
+  needsPassword: boolean;
+  passwordError: string;
+  pdfPageCount: number;
+  selectedPage: number;
+  sourceImage: string;
+  natWidth: number;
+  natHeight: number;
+  frontImage: string;
+  backImage: string;
+  status: 'loading' | 'locked' | 'ready' | 'cropped' | 'error';
+  errorMsg?: string;
 }
 
 const CR80_RATIO = 85.6 / 53.98; // ~1.5858 (ISO/IEC 7810 ID-1)
@@ -52,6 +85,7 @@ const CARD_DPI_W = 1012; // 85.6mm at 300 DPI
 const CARD_DPI_H = 638;  // 53.98mm at 300 DPI
 const CARD_PT_W = 242.65; // 85.6mm in PDF points
 const CARD_PT_H = 153.01; // 53.98mm in PDF points
+const PDF_RENDER_SCALE = 3.5; // High-clarity rendering (~252-300+ DPI) for razor-sharp text & QR
 
 const GOV_CARD_PRESETS: GovCardPreset[] = [
   {
@@ -159,6 +193,7 @@ const GOV_CARD_PRESETS: GovCardPreset[] = [
 ];
 
 type SheetLayoutMode = 'single-pair' | 'a4-2' | 'a4-4' | 'a4-5';
+type ExportFormat = 'png' | 'jpg' | 'jpeg';
 
 function drawRoundedRectPath(
   ctx: CanvasRenderingContext2D,
@@ -182,25 +217,113 @@ function drawRoundedRectPath(
   ctx.closePath();
 }
 
+function getLayoutCapacity(mode: SheetLayoutMode): number {
+  if (mode === 'single-pair') return 1;
+  if (mode === 'a4-2') return 2;
+  if (mode === 'a4-4') return 4;
+  return 5;
+}
+
+function stripExtension(name: string): string {
+  return name.replace(/\.[^.]+$/, '');
+}
+
+function makeId(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+async function convertDataUrlToFormat(
+  dataUrl: string,
+  fmt: ExportFormat,
+  quality = 0.98
+): Promise<string> {
+  if (fmt === 'png' && dataUrl.startsWith('data:image/png')) return dataUrl;
+  const img = await loadImage(dataUrl);
+  const canvas = document.createElement('canvas');
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return dataUrl;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0);
+  const mime = fmt === 'png' ? 'image/png' : 'image/jpeg';
+  return canvas.toDataURL(mime, quality);
+}
+
+function clampFracBox(box: FractionalBox): FractionalBox {
+  const w = Math.min(1, Math.max(0.05, box.w));
+  const h = Math.min(1, Math.max(0.05, box.h));
+  const x = Math.min(1 - w, Math.max(0, box.x));
+  const y = Math.min(1 - h, Math.max(0, box.y));
+  return { x, y, w, h };
+}
+
+/**
+ * Computes output dimensions that preserve ORIGINAL clarity without downscaling
+ * crisp high-res cards, while ensuring at least 300 DPI CR-80 sharpness.
+ */
+function computeCardOutputSize(srcW: number, srcH: number): { width: number; height: number } {
+  const outW = Math.max(CARD_DPI_W, Math.round(srcW));
+  const outH = Math.max(CARD_DPI_H, Math.round(outW / CR80_RATIO));
+  // If user unlocked aspect ratio, respect natural cropped height when larger
+  const natRatio = srcW / Math.max(1, srcH);
+  if (Math.abs(natRatio - CR80_RATIO) > 0.12) {
+    return {
+      width: Math.max(CARD_DPI_W, Math.round(srcW)),
+      height: Math.max(CARD_DPI_H, Math.round(srcH))
+    };
+  }
+  return { width: outW, height: outH };
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(new Error('read_failed'));
+    reader.readAsDataURL(file);
+  });
+}
+
 export const PvcCardMakerTool: React.FC = () => {
   const [cardType, setCardType] = useState<string>('aadhaar');
-  const [sourceFile, setSourceFile] = useState<File | null>(null);
-  const [documentImage, setDocumentImage] = useState<string>('');
-  const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
-  const [pdfPassword, setPdfPassword] = useState<string>('');
-  const [needsPassword, setNeedsPassword] = useState<boolean>(false);
-  const [passwordError, setPasswordError] = useState<string>('');
-  const [pdfPageCount, setPdfPageCount] = useState<number>(1);
-  const [selectedPage, setSelectedPage] = useState<number>(1);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [errorMsg, setErrorMsg] = useState<string>('');
+  const activePreset = useMemo(
+    () => GOV_CARD_PRESETS.find((p) => p.id === cardType) || GOV_CARD_PRESETS[0],
+    [cardType]
+  );
 
-  // Workflow step
+  // Batch items queue (supports 1, 5, 10, 20+ persons!)
+  const [items, setItems] = useState<BatchCardItem[]>([]);
+  const [activeItemId, setActiveItemId] = useState<string | null>(null);
+  const itemsRef = useRef<BatchCardItem[]>([]);
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+
+  const activeItem = useMemo(
+    () => items.find((it) => it.id === activeItemId) || items[0] || null,
+    [items, activeItemId]
+  );
+
+  // Shared crop template applied across ALL uploaded persons!
+  const [frontTemplate, setFrontTemplate] = useState<FractionalBox>(activePreset.frontBox);
+  const [backTemplate, setBackTemplate] = useState<FractionalBox>(activePreset.backBox);
+  const [autoApplyOnUpload, setAutoApplyOnUpload] = useState<boolean>(true);
+  const [hasCustomTemplate, setHasCustomTemplate] = useState<boolean>(false);
+
+  // UI state
   const [activeStep, setActiveStep] = useState<'front' | 'back' | 'sheet'>('front');
-  const [frontImage, setFrontImage] = useState<string>('');
-  const [backImage, setBackImage] = useState<string>('');
+  const [isBatchProcessing, setIsBatchProcessing] = useState<boolean>(false);
+  const [batchProgressText, setBatchProgressText] = useState<string>('');
+  const [statusMessage, setStatusMessage] = useState<string>('');
+  const [errorMsg, setErrorMsg] = useState<string>('');
+  const [passwordDraft, setPasswordDraft] = useState<string>('');
+  const [isDragHover, setIsDragHover] = useState<boolean>(false);
 
-  // Cropper state
+  // Cropper UI box (in display px relative to imgRef)
   const [cropBox, setCropBox] = useState<CropRect>({ x: 32, y: 32, width: 280, height: 177 });
   const [aspectLocked, setAspectLocked] = useState<boolean>(true);
   const dragStateRef = useRef<{
@@ -210,144 +333,437 @@ export const PvcCardMakerTool: React.FC = () => {
     initial: CropRect;
   }>({ mode: null, startX: 0, startY: 0, initial: { x: 0, y: 0, width: 0, height: 0 } });
 
-  // Enhancement controls
+  // Enhancement controls (shared across batch when applied)
   const [brightness, setBrightness] = useState<number>(100);
   const [contrast, setContrast] = useState<number>(100);
   const [saturation, setSaturation] = useState<number>(100);
   const [grayscale, setGrayscale] = useState<boolean>(false);
   const [showEnhance, setShowEnhance] = useState<boolean>(false);
 
-  // Sheet / Print settings
-  const [layoutMode, setLayoutMode] = useState<SheetLayoutMode>('single-pair');
+  // Sheet / Print settings — defaults to A4 5-person layout!
+  const [layoutMode, setLayoutMode] = useState<SheetLayoutMode>('a4-5');
   const [roundedCorners, setRoundedCorners] = useState<boolean>(true);
   const [showCutBorder, setShowCutBorder] = useState<boolean>(true);
   const [showCropMarks, setShowCropMarks] = useState<boolean>(true);
+  const [showNameTag, setShowNameTag] = useState<boolean>(false);
   const [cardGapMm, setCardGapMm] = useState<number>(6);
+  const [rowGapMm, setRowGapMm] = useState<number>(3.8);
+  const [sheetPageIndex, setSheetPageIndex] = useState<number>(0);
   const [sheetPreviewUrl, setSheetPreviewUrl] = useState<string>('');
+  const [isExporting, setIsExporting] = useState<boolean>(false);
 
   const imgRef = useRef<HTMLImageElement>(null);
-  const activePreset = GOV_CARD_PRESETS.find((p) => p.id === cardType) || GOV_CARD_PRESETS[0];
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const loadPdfWithPassword = useCallback(
-    async (bytes: Uint8Array, password: string, pageNum: number) => {
-      setIsLoading(true);
-      setErrorMsg('');
-      setPasswordError('');
+  const notify = useCallback((msg: string) => {
+    setStatusMessage(msg);
+    setTimeout(() => {
+      setStatusMessage((curr) => (curr === msg ? '' : curr));
+    }, 4500);
+  }, []);
+
+  // Build enhancement options object
+  const enhanceOpts = useMemo(
+    () => ({ brightness, contrast, saturation, grayscale }),
+    [brightness, contrast, saturation, grayscale]
+  );
+
+  // Crop a single item using fractional Front & Back boxes at full original clarity
+  const cropItemWithBoxes = useCallback(
+    async (
+      sourceImage: string,
+      natW: number,
+      natH: number,
+      fBox: FractionalBox,
+      bBox: FractionalBox,
+      opts = enhanceOpts
+    ): Promise<{ frontImage: string; backImage: string }> => {
+      const fRect: CropRect = {
+        x: fBox.x * natW,
+        y: fBox.y * natH,
+        width: fBox.w * natW,
+        height: fBox.h * natH
+      };
+      const bRect: CropRect = {
+        x: bBox.x * natW,
+        y: bBox.y * natH,
+        width: bBox.w * natW,
+        height: bBox.h * natH
+      };
+      const [frontImage, backImage] = await Promise.all([
+        cropImageToDataUrl(
+          sourceImage,
+          fRect,
+          'image/png',
+          1,
+          opts,
+          computeCardOutputSize(fRect.width, fRect.height)
+        ),
+        cropImageToDataUrl(
+          sourceImage,
+          bRect,
+          'image/png',
+          1,
+          opts,
+          computeCardOutputSize(bRect.width, bRect.height)
+        )
+      ]);
+      return { frontImage, backImage };
+    },
+    [enhanceOpts]
+  );
+
+  // Render PDF page for an item at high clarity
+  const renderPdfItemPage = useCallback(
+    async (item: BatchCardItem, password: string, pageNum: number): Promise<BatchCardItem> => {
+      if (!item.pdfBytes) return item;
       try {
-        const count = await getPdfPageCount(bytes, password || undefined);
-        setPdfPageCount(count);
+        const count = await getPdfPageCount(item.pdfBytes, password || undefined);
         const safePage = Math.min(Math.max(1, pageNum), count);
-        setSelectedPage(safePage);
-        // Render at high 3.0 scale so PVC card text & QR code stay razor-sharp at 300 DPI!
         const rendered = await renderPdfPageToDataUrl(
-          bytes,
+          item.pdfBytes,
           safePage,
-          2.6,
+          PDF_RENDER_SCALE,
           'image/png',
           1,
           { password: password || undefined }
         );
-        setDocumentImage(rendered.dataUrl);
-        setNeedsPassword(false);
+        const imgEl = await loadImage(rendered.dataUrl);
+        return {
+          ...item,
+          pdfPassword: password,
+          needsPassword: false,
+          passwordError: '',
+          pdfPageCount: count,
+          selectedPage: safePage,
+          sourceImage: rendered.dataUrl,
+          natWidth: imgEl.naturalWidth,
+          natHeight: imgEl.naturalHeight,
+          status: item.frontImage || item.backImage ? 'cropped' : 'ready',
+          errorMsg: undefined
+        };
       } catch (err) {
         const pwErr = isPdfPasswordError(err);
         if (pwErr) {
-          setNeedsPassword(true);
-          setPasswordError(
-            pwErr === 'incorrect'
-              ? 'चुकीचा पासवर्ड! कृपया पुन्हा तपासून अचूक पासवर्ड टाका.'
-              : 'ही PDF पासवर्डने सुरक्षित आहे. उघडण्यासाठी पासवर्ड टाका.'
-          );
-        } else {
-          setErrorMsg('PDF लोड करताना अडचण आली. कृपया वैध PDF फाईल निवडा.');
+          return {
+            ...item,
+            pdfPassword: password,
+            needsPassword: true,
+            passwordError:
+              pwErr === 'incorrect'
+                ? 'चुकीचा पासवर्ड! कृपया पुन्हा तपासून अचूक पासवर्ड टाका.'
+                : 'ही PDF पासवर्डने सुरक्षित आहे. उघडण्यासाठी पासवर्ड टाका.',
+            status: 'locked'
+          };
         }
-      } finally {
-        setIsLoading(false);
+        return {
+          ...item,
+          status: 'error',
+          errorMsg: 'PDF लोड करताना अडचण आली.'
+        };
       }
     },
     []
   );
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    e.target.value = '';
-
-    setSourceFile(file);
-    setErrorMsg('');
-    setPasswordError('');
-    setNeedsPassword(false);
-    setPdfPassword('');
-    setActiveStep('front');
-
-    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-    if (isPdf) {
-      try {
-        const buffer = await file.arrayBuffer();
-        const bytes = new Uint8Array(buffer);
-        setPdfBytes(bytes);
-        await loadPdfWithPassword(bytes, '', 1);
-      } catch {
-        setErrorMsg('फाईल वाचताना त्रुटी आली.');
+  // Ingest ONE OR MULTIPLE files at once (PDF, JPG, PNG, JPEG, WEBP)
+  const processUploadedFiles = useCallback(
+    async (fileList: FileList | File[]) => {
+      const incoming = Array.from(fileList).filter(
+        (f) =>
+          f.type === 'application/pdf' ||
+          f.name.toLowerCase().endsWith('.pdf') ||
+          f.type.startsWith('image/')
+      );
+      if (incoming.length === 0) {
+        setErrorMsg('कृपया वैध PDF, JPG, JPEG किंवा PNG फाईल्स निवडा.');
+        return;
       }
-    } else if (file.type.startsWith('image/')) {
-      setIsLoading(true);
-      setPdfBytes(null);
-      setPdfPageCount(1);
-      const reader = new FileReader();
-      reader.onload = () => {
-        setDocumentImage(reader.result as string);
-        setIsLoading(false);
-      };
-      reader.onerror = () => {
-        setErrorMsg('इमेज वाचताना त्रुटी आली.');
-        setIsLoading(false);
-      };
-      reader.readAsDataURL(file);
-    } else {
-      setErrorMsg('कृपया फक्त PDF, JPG किंवा PNG फाईल निवडा.');
+
+      setErrorMsg('');
+      setIsBatchProcessing(true);
+      setBatchProgressText(`${incoming.length} फाईल लोड होत आहेत...`);
+
+      const newItems: BatchCardItem[] = [];
+      let shouldCropNow = hasCustomTemplate && autoApplyOnUpload;
+
+      for (let i = 0; i < incoming.length; i++) {
+        const file = incoming[i];
+        const id = makeId();
+        const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+        setBatchProgressText(`लोड होत आहे: ${i + 1} / ${incoming.length} (${file.name})`);
+
+        if (isPdf) {
+          try {
+            const buffer = await file.arrayBuffer();
+            const bytes = new Uint8Array(buffer);
+            const baseItem: BatchCardItem = {
+              id,
+              fileName: file.name,
+              file,
+              isPdf: true,
+              pdfBytes: bytes,
+              pdfPassword: '',
+              needsPassword: false,
+              passwordError: '',
+              pdfPageCount: 1,
+              selectedPage: 1,
+              sourceImage: '',
+              natWidth: 0,
+              natHeight: 0,
+              frontImage: '',
+              backImage: '',
+              status: 'loading'
+            };
+            let loaded = await renderPdfItemPage(baseItem, '', 1);
+            if (loaded.status === 'ready' && shouldCropNow && loaded.sourceImage) {
+              const cropped = await cropItemWithBoxes(
+                loaded.sourceImage,
+                loaded.natWidth,
+                loaded.natHeight,
+                frontTemplate,
+                backTemplate
+              );
+              loaded = { ...loaded, ...cropped, status: 'cropped' };
+            }
+            newItems.push(loaded);
+          } catch {
+            newItems.push({
+              id,
+              fileName: file.name,
+              file,
+              isPdf: true,
+              pdfPassword: '',
+              needsPassword: false,
+              passwordError: '',
+              pdfPageCount: 1,
+              selectedPage: 1,
+              sourceImage: '',
+              natWidth: 0,
+              natHeight: 0,
+              frontImage: '',
+              backImage: '',
+              status: 'error',
+              errorMsg: 'PDF वाचताना त्रुटी आली.'
+            });
+          }
+        } else {
+          try {
+            const dataUrl = await readFileAsDataUrl(file);
+            const imgEl = await loadImage(dataUrl);
+            let item: BatchCardItem = {
+              id,
+              fileName: file.name,
+              file,
+              isPdf: false,
+              pdfPassword: '',
+              needsPassword: false,
+              passwordError: '',
+              pdfPageCount: 1,
+              selectedPage: 1,
+              sourceImage: dataUrl,
+              natWidth: imgEl.naturalWidth,
+              natHeight: imgEl.naturalHeight,
+              frontImage: '',
+              backImage: '',
+              status: 'ready'
+            };
+            if (shouldCropNow) {
+              const cropped = await cropItemWithBoxes(
+                dataUrl,
+                imgEl.naturalWidth,
+                imgEl.naturalHeight,
+                frontTemplate,
+                backTemplate
+              );
+              item = { ...item, ...cropped, status: 'cropped' };
+            }
+            newItems.push(item);
+          } catch {
+            newItems.push({
+              id,
+              fileName: file.name,
+              file,
+              isPdf: false,
+              pdfPassword: '',
+              needsPassword: false,
+              passwordError: '',
+              pdfPageCount: 1,
+              selectedPage: 1,
+              sourceImage: '',
+              natWidth: 0,
+              natHeight: 0,
+              frontImage: '',
+              backImage: '',
+              status: 'error',
+              errorMsg: 'इमेज वाचताना त्रुटी आली.'
+            });
+          }
+        }
+      }
+
+      setItems((prev) => {
+        const merged = [...prev, ...newItems];
+        return merged;
+      });
+
+      const firstUnlocked = newItems.find((it) => it.sourceImage);
+      const firstAdded = firstUnlocked || newItems[0];
+      if (firstAdded && !activeItemId) {
+        setActiveItemId(firstAdded.id);
+      } else if (itemsRef.current.length === 0 && firstAdded) {
+        setActiveItemId(firstAdded.id);
+      }
+
+      setIsBatchProcessing(false);
+      setBatchProgressText('');
+      const lockedCount = newItems.filter((it) => it.needsPassword).length;
+      if (shouldCropNow) {
+        notify(
+          `✓ ${newItems.length} फाईल जोडल्या आणि चालू क्रॉप सेटिंग आपोआप लागू झाली!` +
+            (lockedCount ? ` (${lockedCount} PDF साठी पासवर्ड आवश्यक)` : '')
+        );
+      } else {
+        notify(
+          `✓ ${newItems.length} फाईल जोडल्या!` +
+            (lockedCount
+              ? ` (${lockedCount} PDF पासवर्डने सुरक्षित आहेत)`
+              : ' आता १ वेळा क्रॉप सेट करून सर्वांवर लागू करा.')
+        );
+      }
+    },
+    [
+      activeItemId,
+      autoApplyOnUpload,
+      backTemplate,
+      cropItemWithBoxes,
+      frontTemplate,
+      hasCustomTemplate,
+      notify,
+      renderPdfItemPage
+    ]
+  );
+
+  const handleFileInputChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      await processUploadedFiles(e.target.files);
+    }
+    e.target.value = '';
+  };
+
+  // Unlock password-protected PDF for active item (optionally tries same password on other locked PDFs!)
+  const handleUnlockActivePdf = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeItem || !activeItem.pdfBytes || !passwordDraft.trim()) return;
+    const pw = passwordDraft.trim();
+    setIsBatchProcessing(true);
+    setBatchProgressText('PDF अनलॉक होत आहे...');
+    const updated = await renderPdfItemPage(activeItem, pw, 1);
+    let finalItem = updated;
+    if (updated.status === 'ready' && hasCustomTemplate && autoApplyOnUpload && updated.sourceImage) {
+      const cropped = await cropItemWithBoxes(
+        updated.sourceImage,
+        updated.natWidth,
+        updated.natHeight,
+        frontTemplate,
+        backTemplate
+      );
+      finalItem = { ...updated, ...cropped, status: 'cropped' };
+    }
+    setItems((prev) => prev.map((it) => (it.id === activeItem.id ? finalItem : it)));
+    setPasswordDraft('');
+    setIsBatchProcessing(false);
+    setBatchProgressText('');
+    if (!finalItem.needsPassword && finalItem.status !== 'error') {
+      notify(`✓ ${finalItem.fileName} अनलॉक झाली!`);
     }
   };
 
-  const handleUnlockPdf = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!pdfBytes || !pdfPassword.trim()) return;
-    await loadPdfWithPassword(pdfBytes, pdfPassword.trim(), 1);
+  const handlePageChangeForActive = async (pageNum: number) => {
+    if (!activeItem || !activeItem.isPdf || !activeItem.pdfBytes) return;
+    setIsBatchProcessing(true);
+    setBatchProgressText(`पान ${pageNum} लोड होत आहे...`);
+    const updated = await renderPdfItemPage(activeItem, activeItem.pdfPassword, pageNum);
+    setItems((prev) => prev.map((it) => (it.id === activeItem.id ? updated : it)));
+    setIsBatchProcessing(false);
+    setBatchProgressText('');
   };
 
-  const handlePageChange = async (pageNum: number) => {
-    if (!pdfBytes) return;
-    await loadPdfWithPassword(pdfBytes, pdfPassword.trim(), pageNum);
+  const handleRemoveItem = (id: string) => {
+    setItems((prev) => {
+      const next = prev.filter((it) => it.id !== id);
+      if (activeItemId === id) {
+        setActiveItemId(next[0]?.id ?? null);
+      }
+      return next;
+    });
   };
 
-  // Position crop box from current preset on the rendered image
-  const placePresetBox = useCallback(
-    (side: 'front' | 'back', presetId?: string) => {
+  const handleClearAllItems = () => {
+    setItems([]);
+    setActiveItemId(null);
+    setSheetPreviewUrl('');
+    setSheetPageIndex(0);
+    setErrorMsg('');
+  };
+
+  // Position crop box from a fractional box on the currently displayed image
+  const placeBoxFromFraction = useCallback(
+    (box: FractionalBox) => {
       const img = imgRef.current;
       if (!img || img.clientWidth === 0 || img.clientHeight === 0) return;
-      const preset = GOV_CARD_PRESETS.find((p) => p.id === (presetId ?? cardType)) || activePreset;
-      const box = side === 'front' ? preset.frontBox : preset.backBox;
-
       const cw = img.clientWidth;
       const ch = img.clientHeight;
-      let w = Math.min(cw - 8, Math.max(80, box.w * cw));
-      let h = aspectLocked ? w / CR80_RATIO : Math.min(ch - 8, Math.max(50, box.h * ch));
-      if (h > ch - 8) {
-        h = ch - 8;
+      let w = Math.min(cw - 4, Math.max(60, box.w * cw));
+      let h = aspectLocked ? w / CR80_RATIO : Math.min(ch - 4, Math.max(40, box.h * ch));
+      if (h > ch - 4) {
+        h = ch - 4;
         if (aspectLocked) w = h * CR80_RATIO;
       }
       const x = Math.min(Math.max(0, box.x * cw), Math.max(0, cw - w));
       const y = Math.min(Math.max(0, box.y * ch), Math.max(0, ch - h));
       setCropBox({ x, y, width: w, height: h });
     },
-    [cardType, activePreset, aspectLocked]
+    [aspectLocked]
+  );
+
+  // Convert current visual cropBox to normalized fractional coordinates (0..1)
+  const getCurrentBoxAsFraction = useCallback((): FractionalBox | null => {
+    const img = imgRef.current;
+    if (!img || img.clientWidth === 0 || img.clientHeight === 0) return null;
+    return clampFracBox({
+      x: cropBox.x / img.clientWidth,
+      y: cropBox.y / img.clientHeight,
+      w: cropBox.width / img.clientWidth,
+      h: cropBox.height / img.clientHeight
+    });
+  }, [cropBox]);
+
+  const placePresetBox = useCallback(
+    (side: 'front' | 'back', presetId?: string) => {
+      const preset = GOV_CARD_PRESETS.find((p) => p.id === (presetId ?? cardType)) || activePreset;
+      const box = side === 'front' ? preset.frontBox : preset.backBox;
+      if (side === 'front') setFrontTemplate(box);
+      else setBackTemplate(box);
+      placeBoxFromFraction(box);
+    },
+    [cardType, activePreset, placeBoxFromFraction]
   );
 
   const handleImageLoad = () => {
-    placePresetBox(activeStep === 'back' ? 'back' : 'front');
+    placeBoxFromFraction(activeStep === 'back' ? backTemplate : frontTemplate);
   };
 
-  // Pointer drag / resize (works seamlessly on desktop mouse & mobile touch!)
+  // Update visual crop box when switching active card or Front/Back step
+  useEffect(() => {
+    if (activeStep === 'sheet') return;
+    const t = window.setTimeout(() => {
+      placeBoxFromFraction(activeStep === 'back' ? backTemplate : frontTemplate);
+    }, 30);
+    return () => window.clearTimeout(t);
+  }, [activeItem?.id, activeItem?.selectedPage, activeStep, backTemplate, frontTemplate, placeBoxFromFraction]);
+
+  // Pointer drag / resize for crop box (mouse & touch)
   const startPointerAction = (
     e: React.PointerEvent,
     mode: 'move' | 'nw' | 'ne' | 'sw' | 'se'
@@ -387,11 +803,11 @@ export const PvcCardMakerTool: React.FC = () => {
       let y = init.y;
       let w = init.width;
       let h = init.height;
-      const minW = 70;
+      const minW = 60;
 
       if (st.mode === 'se') {
         w = Math.min(maxW - init.x, Math.max(minW, init.width + dx));
-        h = aspectLocked ? w / CR80_RATIO : Math.min(maxH - init.y, Math.max(45, init.height + dy));
+        h = aspectLocked ? w / CR80_RATIO : Math.min(maxH - init.y, Math.max(40, init.height + dy));
         if (aspectLocked && y + h > maxH) {
           h = maxH - y;
           w = h * CR80_RATIO;
@@ -399,7 +815,7 @@ export const PvcCardMakerTool: React.FC = () => {
       } else if (st.mode === 'sw') {
         const right = init.x + init.width;
         w = Math.min(right, Math.max(minW, init.width - dx));
-        h = aspectLocked ? w / CR80_RATIO : Math.min(maxH - init.y, Math.max(45, init.height + dy));
+        h = aspectLocked ? w / CR80_RATIO : Math.min(maxH - init.y, Math.max(40, init.height + dy));
         if (aspectLocked && y + h > maxH) {
           h = maxH - y;
           w = h * CR80_RATIO;
@@ -408,7 +824,7 @@ export const PvcCardMakerTool: React.FC = () => {
       } else if (st.mode === 'ne') {
         const bottom = init.y + init.height;
         w = Math.min(maxW - init.x, Math.max(minW, init.width + dx));
-        h = aspectLocked ? w / CR80_RATIO : Math.min(bottom, Math.max(45, init.height - dy));
+        h = aspectLocked ? w / CR80_RATIO : Math.min(bottom, Math.max(40, init.height - dy));
         if (aspectLocked && bottom - h < 0) {
           h = bottom;
           w = h * CR80_RATIO;
@@ -418,7 +834,7 @@ export const PvcCardMakerTool: React.FC = () => {
         const right = init.x + init.width;
         const bottom = init.y + init.height;
         w = Math.min(right, Math.max(minW, init.width - dx));
-        h = aspectLocked ? w / CR80_RATIO : Math.min(bottom, Math.max(45, init.height - dy));
+        h = aspectLocked ? w / CR80_RATIO : Math.min(bottom, Math.max(40, init.height - dy));
         if (aspectLocked && bottom - h < 0) {
           h = bottom;
           w = h * CR80_RATIO;
@@ -431,6 +847,23 @@ export const PvcCardMakerTool: React.FC = () => {
     };
 
     const onUp = () => {
+      if (dragStateRef.current.mode && imgRef.current) {
+        const img = imgRef.current;
+        if (img.clientWidth > 0 && img.clientHeight > 0) {
+          setCropBox((curr) => {
+            const frac = clampFracBox({
+              x: curr.x / img.clientWidth,
+              y: curr.y / img.clientHeight,
+              w: curr.width / img.clientWidth,
+              h: curr.height / img.clientHeight
+            });
+            if (activeStep === 'front') setFrontTemplate(frac);
+            else if (activeStep === 'back') setBackTemplate(frac);
+            setHasCustomTemplate(true);
+            return curr;
+          });
+        }
+      }
       dragStateRef.current.mode = null;
     };
 
@@ -442,85 +875,209 @@ export const PvcCardMakerTool: React.FC = () => {
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
     };
-  }, [aspectLocked]);
+  }, [aspectLocked, activeStep]);
 
   const handleRotateSource = async () => {
-    if (!documentImage) return;
-    setIsLoading(true);
+    if (!activeItem || !activeItem.sourceImage) return;
+    setIsBatchProcessing(true);
+    setBatchProgressText('इमेज फिरवली जात आहे...');
     try {
-      const rotated = await rotateImage90(documentImage, true);
-      setDocumentImage(rotated);
+      const rotated = await rotateImage90(activeItem.sourceImage, true);
+      const imgEl = await loadImage(rotated);
+      setItems((prev) =>
+        prev.map((it) =>
+          it.id === activeItem.id
+            ? { ...it, sourceImage: rotated, natWidth: imgEl.naturalWidth, natHeight: imgEl.naturalHeight }
+            : it
+        )
+      );
     } catch {
       setErrorMsg('इमेज फिरवताना त्रुटी आली.');
     } finally {
-      setIsLoading(false);
+      setIsBatchProcessing(false);
+      setBatchProgressText('');
     }
   };
 
+  // Save current side crop for ACTIVE card AND lock fractional template for batch
   const handleCropActiveSide = async (advance = true) => {
-    if (!imgRef.current || !documentImage) return;
-    const img = imgRef.current;
-    const scaleX = img.naturalWidth / img.clientWidth;
-    const scaleY = img.naturalHeight / img.clientHeight;
+    if (!activeItem || !imgRef.current || !activeItem.sourceImage) return;
+    const frac = getCurrentBoxAsFraction();
+    if (!frac) return;
+
+    const nextFrontFrac = activeStep === 'front' ? frac : frontTemplate;
+    const nextBackFrac = activeStep === 'back' ? frac : backTemplate;
+    if (activeStep === 'front') setFrontTemplate(frac);
+    else setBackTemplate(frac);
+    setHasCustomTemplate(true);
+
     const rect: CropRect = {
-      x: cropBox.x * scaleX,
-      y: cropBox.y * scaleY,
-      width: cropBox.width * scaleX,
-      height: cropBox.height * scaleY
+      x: frac.x * activeItem.natWidth,
+      y: frac.y * activeItem.natHeight,
+      width: frac.w * activeItem.natWidth,
+      height: frac.h * activeItem.natHeight
     };
 
     try {
       const cropped = await cropImageToDataUrl(
-        documentImage,
+        activeItem.sourceImage,
         rect,
         'image/png',
         1,
-        { brightness, contrast, saturation, grayscale },
-        { width: CARD_DPI_W, height: CARD_DPI_H }
+        enhanceOpts,
+        computeCardOutputSize(rect.width, rect.height)
       );
-      if (activeStep === 'front') {
-        setFrontImage(cropped);
-        if (advance) {
+      setItems((prev) =>
+        prev.map((it) => {
+          if (it.id !== activeItem.id) return it;
+          return {
+            ...it,
+            frontImage: activeStep === 'front' ? cropped : it.frontImage,
+            backImage: activeStep === 'back' ? cropped : it.backImage,
+            status: 'cropped'
+          };
+        })
+      );
+
+      if (advance) {
+        if (activeStep === 'front') {
           setActiveStep('back');
-          setTimeout(() => placePresetBox('back'), 30);
+          setTimeout(() => placeBoxFromFraction(nextBackFrac), 30);
+        } else if (activeStep === 'back') {
+          // If multiple cards are uploaded, offer instant view or keep user informed
+          const readyOthers = items.filter((it) => it.id !== activeItem.id && it.sourceImage && !it.frontImage);
+          if (readyOthers.length === 0) {
+            setActiveStep('sheet');
+            setSheetPageIndex(0);
+          } else {
+            notify(`✓ ${activeItem.fileName} क्रॉप झाले! आता "सर्व (${items.filter((i) => i.sourceImage).length}) कार्ड्सवर हीच सेटिंग लागू करा" वर क्लिक करा.`);
+          }
+          // keep templates synced
+          setFrontTemplate(nextFrontFrac);
         }
-      } else if (activeStep === 'back') {
-        setBackImage(cropped);
-        if (advance) setActiveStep('sheet');
       }
     } catch {
       setErrorMsg('कार्ड क्रॉप करताना त्रुटी आली.');
     }
   };
 
-  const handleAutoCropBoth = async () => {
-    if (!documentImage || !imgRef.current) return;
-    const natW = imgRef.current.naturalWidth;
-    const natH = imgRef.current.naturalHeight;
-    const opts = { brightness, contrast, saturation, grayscale };
+  // ONE-CLICK: Apply the SAME crop setting (Front + Back boxes + color enhancements) to ALL uploaded cards!
+  const handleApplyCropToAll = async (goToSheet = true) => {
+    const eligible = items.filter((it) => Boolean(it.sourceImage));
+    if (eligible.length === 0) {
+      setErrorMsg('कृपया आधी किमान १ फाईल अपलोड करा.');
+      return;
+    }
+
+    // Grab latest box currently on screen if user moved it
+    let fFrac = frontTemplate;
+    let bFrac = backTemplate;
+    if (activeStep === 'front' && imgRef.current) {
+      const curr = getCurrentBoxAsFraction();
+      if (curr) fFrac = curr;
+    } else if (activeStep === 'back' && imgRef.current) {
+      const curr = getCurrentBoxAsFraction();
+      if (curr) bFrac = curr;
+    }
+    setFrontTemplate(fFrac);
+    setBackTemplate(bFrac);
+    setHasCustomTemplate(true);
+
+    setIsBatchProcessing(true);
+    setErrorMsg('');
+
     try {
-      const f = activePreset.frontBox;
-      const b = activePreset.backBox;
-      const fRect = { x: f.x * natW, y: f.y * natH, width: f.w * natW, height: f.h * natH };
-      const bRect = { x: b.x * natW, y: b.y * natH, width: b.w * natW, height: b.h * natH };
-      const [fImg, bImg] = await Promise.all([
-        cropImageToDataUrl(documentImage, fRect, 'image/png', 1, opts, { width: CARD_DPI_W, height: CARD_DPI_H }),
-        cropImageToDataUrl(documentImage, bRect, 'image/png', 1, opts, { width: CARD_DPI_W, height: CARD_DPI_H })
-      ]);
-      setFrontImage(fImg);
-      setBackImage(bImg);
-      setActiveStep('sheet');
+      const updatedMap = new Map<string, { frontImage: string; backImage: string }>();
+      for (let i = 0; i < eligible.length; i++) {
+        const it = eligible[i];
+        setBatchProgressText(`क्रॉप होत आहे: ${i + 1} / ${eligible.length} (${it.fileName})`);
+        const res = await cropItemWithBoxes(
+          it.sourceImage,
+          it.natWidth,
+          it.natHeight,
+          fFrac,
+          bFrac,
+          enhanceOpts
+        );
+        updatedMap.set(it.id, res);
+      }
+
+      setItems((prev) =>
+        prev.map((it) => {
+          const hit = updatedMap.get(it.id);
+          if (!hit) return it;
+          return {
+            ...it,
+            frontImage: hit.frontImage,
+            backImage: hit.backImage,
+            status: 'cropped'
+          };
+        })
+      );
+
+      notify(`✓ सर्व ${eligible.length} व्यक्तींचे PVC कार्ड एकाच क्रॉप सेटिंगने अचूक तयार झाले!`);
+      if (goToSheet) {
+        setSheetPageIndex(0);
+        setActiveStep('sheet');
+      }
     } catch {
-      setErrorMsg('ऑटो-क्रॉप करताना त्रुटी आली.');
+      setErrorMsg('सर्व कार्ड्स क्रॉप करताना त्रुटी आली.');
+    } finally {
+      setIsBatchProcessing(false);
+      setBatchProgressText('');
     }
   };
 
-  // Build printable sheet canvas (300 DPI for exact CR-80 print dimensions!)
-  const renderSheetCanvas = useCallback(
-    async (dpiScale = 1): Promise<HTMLCanvasElement> => {
+  // All cropped cards ready for A4 sheets
+  const croppedItems = useMemo(
+    () => items.filter((it) => Boolean(it.frontImage) || Boolean(it.backImage)),
+    [items]
+  );
+
+  // Build paginated A4 sheets!
+  // - Multiple people: strictly up to `capacity` (5 on a4-5) DIFFERENT persons per A4 page!
+  // - Single person: repeats that card `capacity` times on 1 A4 page (classic convenience).
+  const sheetPages = useMemo<Array<{ items: Array<{ label: string; frontImage: string; backImage: string }>; pageNumber: number }>>(() => {
+    const cap = getLayoutCapacity(layoutMode);
+    if (croppedItems.length === 0) return [];
+
+    if (croppedItems.length === 1) {
+      const only = croppedItems[0];
+      const rows = Array.from({ length: cap }, (_, i) => ({
+        label: `1.${i + 1} ${stripExtension(only.fileName)}`,
+        frontImage: only.frontImage,
+        backImage: only.backImage
+      }));
+      return [{ items: rows, pageNumber: 1 }];
+    }
+
+    const pages: Array<{ items: Array<{ label: string; frontImage: string; backImage: string }>; pageNumber: number }> = [];
+    for (let i = 0; i < croppedItems.length; i += cap) {
+      const chunk = croppedItems.slice(i, i + cap).map((it, idx) => ({
+        label: `${i + idx + 1}. ${stripExtension(it.fileName)}`,
+        frontImage: it.frontImage,
+        backImage: it.backImage
+      }));
+      pages.push({ items: chunk, pageNumber: pages.length + 1 });
+    }
+    return pages;
+  }, [croppedItems, layoutMode]);
+
+  // Clamp sheetPageIndex safely
+  useEffect(() => {
+    if (sheetPageIndex >= sheetPages.length && sheetPages.length > 0) {
+      setSheetPageIndex(sheetPages.length - 1);
+    }
+  }, [sheetPages.length, sheetPageIndex]);
+
+  // Render ONE A4 sheet page canvas at exact CR-80 dimensions (300 DPI when dpiScale = 1!)
+  const renderSheetPageCanvas = useCallback(
+    async (pageIdx: number, dpiScale = 1): Promise<HTMLCanvasElement> => {
+      const pageData = sheetPages[pageIdx];
+      if (!pageData) throw new Error('No sheet data');
+
       const isA4 = layoutMode !== 'single-pair';
-      // 300 DPI A4 = 2480 x 3508 px; scaled down for fast UI preview
-      const pxPerMm = (300 / 25.4) * dpiScale;
+      const pxPerMm = (300 / 25.4) * dpiScale; // 300 DPI A4 = 2480 × 3508 px
       const cardW = Math.round(85.6 * pxPerMm);
       const cardH = Math.round(53.98 * pxPerMm);
       const gap = Math.round(cardGapMm * pxPerMm);
@@ -533,19 +1090,18 @@ export const PvcCardMakerTool: React.FC = () => {
       } else {
         const pad = Math.round(6 * pxPerMm);
         canvas.width = cardW * 2 + gap + pad * 2;
-        canvas.height = cardH + pad * 2;
+        canvas.height = cardH + pad * 2 + (showNameTag ? Math.round(6 * pxPerMm) : 0);
       }
 
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Canvas unavailable');
 
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      const frontEl = frontImage ? await loadImage(frontImage) : null;
-      const backEl = backImage ? await loadImage(backImage) : null;
-
-      const drawCard = (img: HTMLImageElement | null, x: number, y: number, label: string) => {
+      const drawCard = (img: HTMLImageElement | null, x: number, y: number, placeholder: string) => {
         ctx.save();
         drawRoundedRectPath(ctx, x, y, cardW, cardH, cornerR);
         ctx.fillStyle = '#f8fafc';
@@ -557,7 +1113,7 @@ export const PvcCardMakerTool: React.FC = () => {
           ctx.fillStyle = '#94a3b8';
           ctx.font = `600 ${Math.round(4 * pxPerMm)}px sans-serif`;
           ctx.textAlign = 'center';
-          ctx.fillText(label, x + cardW / 2, y + cardH / 2);
+          ctx.fillText(placeholder, x + cardW / 2, y + cardH / 2);
         }
         ctx.restore();
 
@@ -572,7 +1128,7 @@ export const PvcCardMakerTool: React.FC = () => {
         }
 
         if (showCropMarks) {
-          const m = Math.round(3 * pxPerMm);
+          const m = Math.round(2.8 * pxPerMm);
           ctx.save();
           ctx.strokeStyle = '#0f172a';
           ctx.lineWidth = Math.max(1, 0.22 * pxPerMm);
@@ -594,146 +1150,295 @@ export const PvcCardMakerTool: React.FC = () => {
         }
       };
 
-      if (!isA4) {
-        const pad = Math.round(6 * pxPerMm);
-        drawCard(frontEl, pad, pad, 'FRONT SIDE');
-        drawCard(backEl, pad + cardW + gap, pad, 'BACK SIDE');
-      } else {
-        const copies = layoutMode === 'a4-2' ? 2 : layoutMode === 'a4-4' ? 4 : 5;
-        const totalRowW = cardW * 2 + gap;
-        const startX = Math.round((canvas.width - totalRowW) / 2);
-        const startY = Math.round(10 * pxPerMm);
-        const rowGap = copies === 5 ? Math.round(3.5 * pxPerMm) : Math.round(10 * pxPerMm);
+      const totalRowW = cardW * 2 + gap;
+      const startX = isA4 ? Math.round((canvas.width - totalRowW) / 2) : Math.round(6 * pxPerMm);
+      const effectiveRowGapMm = layoutMode === 'a4-5' ? rowGapMm : Math.max(8, rowGapMm + 4);
+      const rowGap = Math.round(effectiveRowGapMm * pxPerMm);
+      const startY = isA4
+        ? layoutMode === 'a4-5'
+          ? Math.max(Math.round(3.5 * pxPerMm), Math.round((canvas.height - (5 * cardH + 4 * rowGap)) / 2))
+          : Math.round(12 * pxPerMm)
+        : Math.round(6 * pxPerMm);
 
-        for (let r = 0; r < copies; r++) {
-          const y = startY + r * (cardH + rowGap);
-          if (y + cardH > canvas.height - 4 * pxPerMm) break;
-          drawCard(frontEl, startX, y, 'FRONT');
-          drawCard(backEl, startX + cardW + gap, y, 'BACK');
+      for (let r = 0; r < pageData.items.length; r++) {
+        const entry = pageData.items[r];
+        const y = startY + r * (cardH + rowGap);
+        if (isA4 && y + cardH > canvas.height - 1 * pxPerMm) break;
+
+        const [frontEl, backEl] = await Promise.all([
+          entry.frontImage ? loadImage(entry.frontImage) : Promise.resolve(null),
+          entry.backImage ? loadImage(entry.backImage) : Promise.resolve(null)
+        ]);
+
+        drawCard(frontEl, startX, y, 'FRONT');
+        drawCard(backEl, startX + cardW + gap, y, 'BACK');
+
+        if (showNameTag) {
+          ctx.save();
+          ctx.fillStyle = '#334155';
+          ctx.font = `700 ${Math.max(8, Math.round(2.4 * pxPerMm))}px sans-serif`;
+          ctx.textAlign = 'left';
+          const shortName = entry.label.length > 34 ? `${entry.label.slice(0, 34)}…` : entry.label;
+          ctx.fillText(shortName, Math.max(4, Math.round(3 * pxPerMm)), y + cardH / 2, Math.max(20, startX - Math.round(5 * pxPerMm)));
+          ctx.restore();
         }
       }
 
       return canvas;
     },
-    [frontImage, backImage, layoutMode, roundedCorners, showCutBorder, showCropMarks, cardGapMm]
+    [sheetPages, layoutMode, roundedCorners, showCutBorder, showCropMarks, showNameTag, cardGapMm, rowGapMm]
   );
 
-  // Refresh live preview whenever sheet settings change
+  // Refresh live preview whenever sheet settings or active page change
   useEffect(() => {
-    if (activeStep !== 'sheet') return;
+    if (activeStep !== 'sheet' || sheetPages.length === 0) {
+      setSheetPreviewUrl('');
+      return;
+    }
     let cancelled = false;
     (async () => {
       try {
-        const canvas = await renderSheetCanvas(0.45);
+        const safeIdx = Math.min(sheetPageIndex, sheetPages.length - 1);
+        const canvas = await renderSheetPageCanvas(safeIdx, 0.42);
         if (!cancelled) {
           setSheetPreviewUrl(canvas.toDataURL('image/png'));
         }
       } catch {
-        // ignore transient preview failures
+        // ignore transient preview error
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [activeStep, renderSheetCanvas]);
+  }, [activeStep, sheetPages, sheetPageIndex, renderSheetPageCanvas]);
 
-  const handleDownloadSheetImage = async (format: 'image/png' | 'image/jpeg') => {
+  // Download sheet(s) in exact format: PNG (lossless), JPG (0.98), or JPEG (0.98)
+  const handleDownloadSheets = async (fmt: ExportFormat, onlyCurrentPage = false) => {
+    if (sheetPages.length === 0) return;
+    setIsExporting(true);
+    setErrorMsg('');
     try {
-      const canvas = await renderSheetCanvas(1);
-      const url = canvas.toDataURL(format, 0.96);
-      downloadDataUrl(url, `pvc_${cardType}_${layoutMode}.${format === 'image/png' ? 'png' : 'jpg'}`);
+      const mime = fmt === 'png' ? 'image/png' : 'image/jpeg';
+      const quality = fmt === 'png' ? 1 : 0.98;
+      const indices = onlyCurrentPage
+        ? [Math.min(sheetPageIndex, sheetPages.length - 1)]
+        : sheetPages.map((_, i) => i);
+
+      for (let k = 0; k < indices.length; k++) {
+        const idx = indices[k];
+        setBatchProgressText(
+          `हाय-क्वालिटी ${fmt.toUpperCase()} तयार होत आहे (${k + 1}/${indices.length})...`
+        );
+        const canvas = await renderSheetPageCanvas(idx, 1); // FULL 300 DPI (2480×3508 px)!
+        const url = canvas.toDataURL(mime, quality);
+        const pageSuffix = sheetPages.length > 1 ? `_Page${idx + 1}of${sheetPages.length}` : '';
+        const countLabel = croppedItems.length > 1 ? `${croppedItems.length}persons` : 'single';
+        downloadDataUrl(url, `PVC_${cardType}_${layoutMode}_${countLabel}${pageSuffix}.${fmt}`);
+        if (k < indices.length - 1) {
+          await new Promise((r) => setTimeout(r, 350));
+        }
+      }
+      notify(
+        `✓ ${indices.length} ${fmt.toUpperCase()} फाईल (300 DPI ओरिजिनल क्लॅरिटी) डाउनलोड झाल्या!`
+      );
     } catch {
       setErrorMsg('शीट डाउनलोड करताना त्रुटी आली.');
+    } finally {
+      setIsExporting(false);
+      setBatchProgressText('');
     }
   };
 
-  const handleDownloadA4Pdf = async () => {
-    if (!frontImage && !backImage) return;
+  // Multi-page A4 PDF download (embeds ALL A4 pages with lossless PNG clarity!)
+  const handleDownloadAllA4Pdf = async () => {
+    if (sheetPages.length === 0) return;
+    setIsExporting(true);
+    setErrorMsg('');
     try {
       const pdfDoc = await PDFDocument.create();
-      const page = pdfDoc.addPage([595.28, 841.89]); // exact A4 points
-      const copies =
-        layoutMode === 'single-pair' ? 1 : layoutMode === 'a4-2' ? 2 : layoutMode === 'a4-4' ? 4 : 5;
       const gapPt = cardGapMm * 2.83465;
+      const effectiveRowGapMm = layoutMode === 'a4-5' ? rowGapMm : Math.max(8, rowGapMm + 4);
+      const rowGapPt = effectiveRowGapMm * 2.83465;
       const rowW = CARD_PT_W * 2 + gapPt;
       const startX = (595.28 - rowW) / 2;
-      const topMargin = copies === 5 ? 24 : 48;
-      const rowGapPt = copies === 5 ? 9 : 28;
+      const total5Height = 5 * CARD_PT_H + 4 * rowGapPt;
+      const topMargin =
+        layoutMode === 'a4-5'
+          ? Math.max(10, (841.89 - total5Height) / 2)
+          : 34;
 
-      const frontPng = frontImage ? await pdfDoc.embedPng(frontImage) : null;
-      const backPng = backImage ? await pdfDoc.embedPng(backImage) : null;
+      for (let p = 0; p < sheetPages.length; p++) {
+        setBatchProgressText(`A4 PDF तयार होत आहे (${p + 1}/${sheetPages.length})...`);
+        const page = pdfDoc.addPage([595.28, 841.89]);
+        const entries = sheetPages[p].items;
 
-      for (let r = 0; r < copies; r++) {
-        const y = 841.89 - topMargin - CARD_PT_H - r * (CARD_PT_H + rowGapPt);
-        if (y < 14) break;
-        if (frontPng) {
-          page.drawImage(frontPng, { x: startX, y, width: CARD_PT_W, height: CARD_PT_H });
-        }
-        if (backPng) {
-          page.drawImage(backPng, { x: startX + CARD_PT_W + gapPt, y, width: CARD_PT_W, height: CARD_PT_H });
-        }
-        if (showCutBorder) {
-          const borderOpts = {
-            width: CARD_PT_W,
-            height: CARD_PT_H,
-            borderColor: rgb(0.35, 0.4, 0.48),
-            borderWidth: 0.6,
-            borderDashArray: [3, 2]
-          };
-          if (frontPng) page.drawRectangle({ x: startX, y, ...borderOpts });
-          if (backPng) page.drawRectangle({ x: startX + CARD_PT_W + gapPt, y, ...borderOpts });
+        for (let r = 0; r < entries.length; r++) {
+          const entry = entries[r];
+          const y = 841.89 - topMargin - CARD_PT_H - r * (CARD_PT_H + rowGapPt);
+          if (y < 4) break;
+
+          if (entry.frontImage) {
+            const frontPng = await pdfDoc.embedPng(entry.frontImage);
+            page.drawImage(frontPng, { x: startX, y, width: CARD_PT_W, height: CARD_PT_H });
+          }
+          if (entry.backImage) {
+            const backPng = await pdfDoc.embedPng(entry.backImage);
+            page.drawImage(backPng, {
+              x: startX + CARD_PT_W + gapPt,
+              y,
+              width: CARD_PT_W,
+              height: CARD_PT_H
+            });
+          }
+          if (showCutBorder) {
+            const borderOpts = {
+              width: CARD_PT_W,
+              height: CARD_PT_H,
+              borderColor: rgb(0.32, 0.37, 0.45),
+              borderWidth: 0.6,
+              borderDashArray: [3, 2]
+            };
+            if (entry.frontImage) page.drawRectangle({ x: startX, y, ...borderOpts });
+            if (entry.backImage) {
+              page.drawRectangle({ x: startX + CARD_PT_W + gapPt, y, ...borderOpts });
+            }
+          }
         }
       }
 
       const bytes = await pdfDoc.save();
       downloadBlob(
         new Blob([bytes as unknown as BlobPart], { type: 'application/pdf' }),
-        `pvc_${cardType}_CR80_${layoutMode}.pdf`
+        `PVC_${cardType}_${croppedItems.length}persons_${sheetPages.length}pages_300DPI.pdf`
       );
+      notify(`✓ ${sheetPages.length} पानांची हाय-क्वालिटी A4 PDF डाउनलोड झाली!`);
     } catch {
       setErrorMsg('A4 PDF तयार करताना त्रुटी आली.');
+    } finally {
+      setIsExporting(false);
+      setBatchProgressText('');
     }
   };
 
-  const handlePrintSheet = async () => {
-    const canvas = await renderSheetCanvas(1);
-    const dataUrl = canvas.toDataURL('image/png');
-    const iframe = document.createElement('iframe');
-    iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
-    iframe.style.border = '0';
-    document.body.appendChild(iframe);
-    const doc = iframe.contentWindow?.document;
-    if (!doc) return;
-    doc.open();
-    doc.write(`<!doctype html><html><head><title>PVC Print</title><style>
-      @page { size: A4 portrait; margin: 0; }
-      body { margin: 0; display: flex; justify-content: center; align-items: flex-start; background: #fff; }
-      img { width: ${layoutMode === 'single-pair' ? '185mm' : '210mm'}; height: auto; display: block; }
-    </style></head><body><img src="${dataUrl}" /></body></html>`);
-    doc.close();
-    iframe.onload = () => {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-      setTimeout(() => document.body.removeChild(iframe), 1500);
-    };
+  // Multi-page direct print at exact 100% scale (all A4 sheets!)
+  const handlePrintAllSheets = async () => {
+    if (sheetPages.length === 0) return;
+    setIsExporting(true);
+    setErrorMsg('');
+    try {
+      const urls: string[] = [];
+      for (let p = 0; p < sheetPages.length; p++) {
+        setBatchProgressText(`प्रिंटसाठी पान तयार होत आहे (${p + 1}/${sheetPages.length})...`);
+        const canvas = await renderSheetPageCanvas(p, 1);
+        urls.push(canvas.toDataURL('image/png'));
+      }
+
+      const iframe = document.createElement('iframe');
+      iframe.style.position = 'fixed';
+      iframe.style.right = '0';
+      iframe.style.bottom = '0';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      iframe.style.border = '0';
+      document.body.appendChild(iframe);
+      const doc = iframe.contentWindow?.document;
+      if (!doc) return;
+
+      const pagesHtml = urls
+        .map(
+          (url) =>
+            `<div class="sheet-page"><img src="${url}" /></div>`
+        )
+        .join('');
+
+      doc.open();
+      doc.write(`<!doctype html><html><head><title>PVC Card Print (5 per A4)</title><style>
+        @page { size: A4 portrait; margin: 0; }
+        html, body { margin: 0; padding: 0; background: #fff; }
+        .sheet-page {
+          width: 210mm;
+          height: ${layoutMode === 'single-pair' ? 'auto' : '297mm'};
+          display: flex;
+          justify-content: center;
+          align-items: flex-start;
+          page-break-after: always;
+          break-after: page;
+        }
+        .sheet-page:last-child { page-break-after: auto; break-after: auto; }
+        img { width: ${layoutMode === 'single-pair' ? '185mm' : '210mm'}; height: auto; display: block; }
+      </style></head><body>${pagesHtml}</body></html>`);
+      doc.close();
+
+      iframe.onload = () => {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+        setTimeout(() => {
+          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        }, 1800);
+      };
+    } catch {
+      setErrorMsg('प्रिंट तयार करताना त्रुटी आली.');
+    } finally {
+      setIsExporting(false);
+      setBatchProgressText('');
+    }
+  };
+
+  // Single-card Front/Back download in true PNG / JPG / JPEG clarity
+  const handleDownloadSingleFace = async (
+    item: BatchCardItem,
+    face: 'front' | 'back',
+    fmt: ExportFormat
+  ) => {
+    const src = face === 'front' ? item.frontImage : item.backImage;
+    if (!src) return;
+    const out = await convertDataUrlToFormat(src, fmt, 0.98);
+    const safeName = stripExtension(item.fileName).replace(/\s+/g, '_');
+    downloadDataUrl(out, `${safeName}_${face}_300dpi.${fmt}`);
   };
 
   const previewFilter = `brightness(${brightness}%) contrast(${contrast}%) saturate(${grayscale ? 0 : saturation}%)`;
+  const unlockedCount = items.filter((it) => Boolean(it.sourceImage)).length;
+  const lockedCount = items.filter((it) => it.needsPassword).length;
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+    <div
+      className="bg-white rounded-xl border border-slate-200 overflow-hidden"
+      onDragOver={(e) => {
+        e.preventDefault();
+        setIsDragHover(true);
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setIsDragHover(false);
+      }}
+      onDrop={async (e) => {
+        e.preventDefault();
+        setIsDragHover(false);
+        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          await processUploadedFiles(e.dataTransfer.files);
+        }
+      }}
+    >
+      {/* Drag overlay banner */}
+      {isDragHover && (
+        <div className="bg-indigo-600 text-white text-center py-2.5 text-xs font-black tracking-wide">
+          📂 ५ किंवा त्यापेक्षा जास्त PVC कार्ड PDF / फोटो येथे सोडा!
+        </div>
+      )}
+
       {/* Header */}
       <div className="px-5 py-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 tracking-tight">
-            PVC स्मार्ट कार्ड मेकर व सर्व शासकीय ID क्रॉप
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg font-bold text-slate-900 tracking-tight">
+              बॅच PVC स्मार्ट कार्ड मेकर (एका A4 वर ५ व्यक्ती)
+            </h2>
+            <span className="px-2 py-0.5 text-[10px] font-black rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+              Multi-Upload · 300 DPI
+            </span>
+          </div>
           <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
-            मानक CR-80 साईज · 85.6 × 53.98 मिमी · 300 DPI प्रिंट · पासवर्ड PDF सपोर्ट
+            ५ किंवा अधिक फाईल्स एकाच वेळी अपलोड करा · १ वेळा क्रॉप सेटिंग = सर्वांना लागू · PNG / JPG / JPEG ओरिजिनल क्लॅरिटी
           </p>
         </div>
 
@@ -743,36 +1448,39 @@ export const PvcCardMakerTool: React.FC = () => {
             type="button"
             onClick={() => {
               setActiveStep('front');
-              setTimeout(() => placePresetBox('front'), 20);
+              setTimeout(() => placeBoxFromFraction(frontTemplate), 20);
             }}
             className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 ${
               activeStep === 'front' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             १. पुढील बाजू
-            {frontImage && <Check className="w-3.5 h-3.5 text-emerald-600" />}
+            {activeItem?.frontImage && <Check className="w-3.5 h-3.5 text-emerald-600" />}
           </button>
           <button
             type="button"
             onClick={() => {
               setActiveStep('back');
-              setTimeout(() => placePresetBox('back'), 20);
+              setTimeout(() => placeBoxFromFraction(backTemplate), 20);
             }}
             className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 ${
               activeStep === 'back' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             २. मागील बाजू
-            {backImage && <Check className="w-3.5 h-3.5 text-emerald-600" />}
+            {activeItem?.backImage && <Check className="w-3.5 h-3.5 text-emerald-600" />}
           </button>
           <button
             type="button"
-            onClick={() => setActiveStep('sheet')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            onClick={() => {
+              setSheetPageIndex(0);
+              setActiveStep('sheet');
+            }}
+            className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 ${
               activeStep === 'sheet' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            ३. A4 शीट व प्रिंट
+            ३. A4 शीट ({croppedItems.length})
           </button>
         </div>
       </div>
@@ -781,7 +1489,7 @@ export const PvcCardMakerTool: React.FC = () => {
       <div className="px-5 py-3 bg-slate-50 border-b border-slate-200">
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-semibold text-slate-700">
-            भारतीय शासकीय ID कार्ड निवडा
+            भारतीय शासकीय ID कार्ड निवडा (सर्व फाईल्ससाठी प्रीसेट)
           </span>
           <span className="text-[11px] text-slate-500">{activePreset.label}</span>
         </div>
@@ -794,7 +1502,10 @@ export const PvcCardMakerTool: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setCardType(preset.id);
-                  if (documentImage && activeStep !== 'sheet') {
+                  setFrontTemplate(preset.frontBox);
+                  setBackTemplate(preset.backBox);
+                  setHasCustomTemplate(false);
+                  if (activeItem?.sourceImage && activeStep !== 'sheet') {
                     placePresetBox(activeStep, preset.id);
                   }
                 }}
@@ -814,9 +1525,147 @@ export const PvcCardMakerTool: React.FC = () => {
         </div>
       </div>
 
-      {/* Inline Error Banner */}
+      {/* Multi-File Batch Queue Bar */}
+      <div className="px-5 py-3 bg-indigo-50/60 border-b border-indigo-200 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-bold text-indigo-950">
+            <Users className="w-4 h-4 text-indigo-600" />
+            <span>
+              अपलोड केलेली कार्ड्स: {items.length}
+              {croppedItems.length > 0 && (
+                <span className="ml-1.5 text-emerald-700">
+                  (क्रॉप तयार: {croppedItems.length} · A4 पाने: {sheetPages.length})
+                </span>
+              )}
+              {lockedCount > 0 && (
+                <span className="ml-1.5 text-amber-700">(पासवर्ड बाकी: {lockedCount})</span>
+              )}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer shadow-2xs transition-colors">
+              <Plus className="w-3.5 h-3.5" />
+              <span>अनेक फाईल्स निवडा (५+)</span>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept="application/pdf,image/*"
+                onChange={handleFileInputChange}
+                className="hidden"
+              />
+            </label>
+
+            {unlockedCount > 0 && (
+              <button
+                type="button"
+                disabled={isBatchProcessing}
+                onClick={() => handleApplyCropToAll(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer shadow-xs disabled:opacity-50 transition-colors"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>हीच सेटिंग सर्व ({unlockedCount}) कार्ड्सवर लागू करा</span>
+              </button>
+            )}
+
+            {items.length > 0 && (
+              <button
+                type="button"
+                onClick={handleClearAllItems}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-red-200 hover:bg-red-50 text-red-700 text-xs font-bold cursor-pointer"
+                title="सर्व फाईल्स काढा"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>सर्व हटवा</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Auto-apply checkbox + batch progress */}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <label className="flex items-center gap-1.5 text-slate-700 font-semibold cursor-pointer">
+            <input
+              type="checkbox"
+              checked={autoApplyOnUpload}
+              onChange={(e) => setAutoApplyOnUpload(e.target.checked)}
+              className="w-3.5 h-3.5 accent-indigo-600 rounded"
+            />
+            <span>नवीन फाईल्स जोडताच चालू क्रॉप सेटिंग आपोआप लागू करा</span>
+          </label>
+          {batchProgressText && (
+            <span className="inline-flex items-center gap-1.5 text-indigo-800 font-bold">
+              <RefreshCw className="w-3 h-3 animate-spin" />
+              {batchProgressText}
+            </span>
+          )}
+        </div>
+
+        {/* Scrollable Person Chips */}
+        {items.length > 0 && (
+          <div className="flex gap-1.5 overflow-x-auto pb-1">
+            {items.map((it, idx) => {
+              const isSelected = activeItem?.id === it.id;
+              return (
+                <div
+                  key={it.id}
+                  onClick={() => {
+                    setActiveItemId(it.id);
+                    setPasswordDraft('');
+                  }}
+                  className={`group flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs shrink-0 cursor-pointer transition-all ${
+                    isSelected
+                      ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                      : it.needsPassword
+                        ? 'bg-amber-50 text-amber-950 border-amber-300 hover:border-amber-500'
+                        : it.status === 'cropped'
+                          ? 'bg-emerald-50 text-emerald-950 border-emerald-300 hover:border-emerald-500'
+                          : 'bg-white text-slate-800 border-slate-200 hover:border-indigo-400'
+                  }`}
+                >
+                  <span
+                    className={`w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center shrink-0 ${
+                      isSelected ? 'bg-amber-400 text-slate-950' : 'bg-slate-200 text-slate-800'
+                    }`}
+                  >
+                    {idx + 1}
+                  </span>
+                  <span className="max-w-[130px] truncate font-semibold">{it.fileName}</span>
+                  {it.needsPassword ? (
+                    <KeyRound className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  ) : it.status === 'cropped' ? (
+                    <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-emerald-400' : 'text-emerald-600'}`} />
+                  ) : it.status === 'error' ? (
+                    <AlertCircle className="w-3.5 h-3.5 text-red-500 shrink-0" />
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleRemoveItem(it.id);
+                    }}
+                    className="ml-0.5 opacity-60 hover:opacity-100 hover:text-red-400 cursor-pointer"
+                    title="ही फाईल काढा"
+                  >
+                    ×
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Inline Status & Error Banners */}
+      {statusMessage && (
+        <div className="mx-5 mt-3 p-2.5 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-bold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>{statusMessage}</span>
+        </div>
+      )}
       {errorMsg && (
-        <div className="mx-5 mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-800 text-xs flex items-center gap-2">
+        <div className="mx-5 mt-3 p-3 rounded-lg bg-red-50 border border-red-200 text-red-800 text-xs flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{errorMsg}</span>
         </div>
@@ -844,7 +1693,7 @@ export const PvcCardMakerTool: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  disabled={!documentImage}
+                  disabled={!activeItem?.sourceImage}
                   onClick={handleRotateSource}
                   className="px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 flex items-center gap-1 cursor-pointer"
                 >
@@ -868,7 +1717,7 @@ export const PvcCardMakerTool: React.FC = () => {
               <div className="flex items-center gap-2 flex-wrap">
                 <button
                   type="button"
-                  disabled={!documentImage}
+                  disabled={!activeItem?.sourceImage}
                   onClick={() => placePresetBox(activeStep)}
                   className="px-2.5 py-1.5 text-xs font-semibold rounded-md border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 disabled:opacity-40 flex items-center gap-1 cursor-pointer"
                 >
@@ -877,21 +1726,21 @@ export const PvcCardMakerTool: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  disabled={!documentImage}
-                  onClick={handleAutoCropBoth}
-                  className="px-2.5 py-1.5 text-xs font-semibold rounded-md border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 disabled:opacity-40 flex items-center gap-1 cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  दोन्ही ऑटो क्रॉप
-                </button>
-                <button
-                  type="button"
-                  disabled={!documentImage}
+                  disabled={!activeItem?.sourceImage}
                   onClick={() => handleCropActiveSide(true)}
-                  className="px-3.5 py-1.5 text-xs font-semibold rounded-md bg-slate-900 hover:bg-slate-800 text-white disabled:opacity-40 flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-1.5 text-xs font-semibold rounded-md bg-slate-900 hover:bg-slate-800 text-white disabled:opacity-40 flex items-center gap-1.5 cursor-pointer"
                 >
                   <Crop className="w-3.5 h-3.5" />
                   {activeStep === 'front' ? 'Front सेव्ह करा' : 'Back सेव्ह करा'}
+                </button>
+                <button
+                  type="button"
+                  disabled={unlockedCount === 0 || isBatchProcessing}
+                  onClick={() => handleApplyCropToAll(true)}
+                  className="px-3 py-1.5 text-xs font-black rounded-md bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-40 flex items-center gap-1.5 cursor-pointer shadow-xs"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  सर्व ({unlockedCount}) कार्ड्स क्रॉप करा
                 </button>
               </div>
             </div>
@@ -945,9 +1794,9 @@ export const PvcCardMakerTool: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      setBrightness(112);
-                      setContrast(122);
-                      setSaturation(110);
+                      setBrightness(110);
+                      setContrast(120);
+                      setSaturation(108);
                       setGrayscale(false);
                     }}
                     className="flex-1 py-1.5 px-2 bg-slate-900 text-white rounded text-[11px] font-semibold cursor-pointer"
@@ -970,16 +1819,18 @@ export const PvcCardMakerTool: React.FC = () => {
               </div>
             )}
 
-            {/* Password Unlock Form (Inline) */}
-            {needsPassword && (
+            {/* Password Unlock Form for Active Locked PDF */}
+            {activeItem?.needsPassword && (
               <form
-                onSubmit={handleUnlockPdf}
+                onSubmit={handleUnlockActivePdf}
                 className="p-4 rounded-xl bg-amber-50 border border-amber-300 space-y-3"
               >
                 <div className="flex items-start gap-2.5">
                   <KeyRound className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
                   <div className="text-xs text-amber-950">
-                    <div className="font-bold">{passwordError}</div>
+                    <div className="font-bold">
+                      {activeItem.fileName}: {activeItem.passwordError}
+                    </div>
                     {activePreset.passwordHint && (
                       <div className="text-amber-800 mt-0.5">{activePreset.passwordHint}</div>
                     )}
@@ -988,14 +1839,14 @@ export const PvcCardMakerTool: React.FC = () => {
                 <div className="flex gap-2">
                   <input
                     type="password"
-                    value={pdfPassword}
-                    onChange={(e) => setPdfPassword(e.target.value)}
+                    value={passwordDraft}
+                    onChange={(e) => setPasswordDraft(e.target.value)}
                     placeholder="PDF पासवर्ड येथे टाका..."
                     className="flex-1 px-3 py-2 text-xs border border-amber-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
                   />
                   <button
                     type="submit"
-                    disabled={!pdfPassword.trim() || isLoading}
+                    disabled={!passwordDraft.trim() || isBatchProcessing}
                     className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg disabled:opacity-50 cursor-pointer"
                   >
                     अनलॉक करा
@@ -1006,16 +1857,16 @@ export const PvcCardMakerTool: React.FC = () => {
 
             {/* Main Interactive Canvas */}
             <div className="relative min-h-[430px] max-h-[640px] bg-slate-900 rounded-xl overflow-auto flex items-center justify-center p-4 select-none touch-none">
-              {isLoading ? (
+              {isBatchProcessing && !activeItem?.sourceImage ? (
                 <div className="text-center text-white py-16">
                   <RefreshCw className="w-7 h-7 animate-spin mx-auto mb-2 text-slate-300" />
-                  <p className="text-xs text-slate-300">दस्तऐवज तयार होत आहे...</p>
+                  <p className="text-xs text-slate-300">{batchProgressText || 'दस्तऐवज तयार होत आहे...'}</p>
                 </div>
-              ) : documentImage ? (
+              ) : activeItem?.sourceImage ? (
                 <div className="relative inline-block">
                   <img
                     ref={imgRef}
-                    src={documentImage}
+                    src={activeItem.sourceImage}
                     alt="Document for PVC crop"
                     onLoad={handleImageLoad}
                     style={{ filter: previewFilter }}
@@ -1035,7 +1886,6 @@ export const PvcCardMakerTool: React.FC = () => {
                     onPointerDown={(e) => startPointerAction(e, 'move')}
                     className="absolute border-2 border-amber-400 cursor-move"
                   >
-                    {/* Rule of thirds alignment guides */}
                     <div className="absolute inset-0 pointer-events-none grid grid-cols-3 grid-rows-3 opacity-35">
                       <div className="border-r border-b border-white/70" />
                       <div className="border-r border-b border-white/70" />
@@ -1049,7 +1899,7 @@ export const PvcCardMakerTool: React.FC = () => {
                     </div>
 
                     <div className="absolute -top-6 left-0 bg-amber-400 text-slate-950 text-[10px] font-bold px-1.5 py-0.5 rounded-t whitespace-nowrap pointer-events-none">
-                      {activeStep === 'front' ? 'FRONT SIDE' : 'BACK SIDE'} · 85.6×54mm
+                      {activeStep === 'front' ? 'FRONT SIDE' : 'BACK SIDE'} · 85.6×54mm (सर्व कार्ड्ससाठी)
                     </div>
 
                     {(['nw', 'ne', 'sw', 'se'] as const).map((corner) => (
@@ -1070,40 +1920,41 @@ export const PvcCardMakerTool: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                <label className="text-center text-slate-300 py-16 px-8 cursor-pointer max-w-md">
-                  <CreditCard className="w-10 h-10 mx-auto mb-3 text-slate-500" />
-                  <p className="text-sm font-semibold text-white">
-                    {activePreset.label} अपलोड करा
+                <label className="text-center text-slate-300 py-14 px-8 cursor-pointer max-w-md border-2 border-dashed border-slate-600 rounded-2xl hover:border-amber-400 transition-colors">
+                  <CreditCard className="w-11 h-11 mx-auto mb-3 text-amber-400" />
+                  <p className="text-sm font-bold text-white">
+                    एकाच वेळी १, ५ किंवा १०+ {activePreset.shortLabel} फाईल्स अपलोड करा
                   </p>
-                  <p className="text-xs text-slate-400 mt-1">
-                    e-Aadhaar, e-PAN, e-EPIC किंवा कोणत्याही कार्डची PDF / JPG / PNG येथे निवडा
+                  <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                    सर्व PDF / JPG / JPEG / PNG फाईल्स सिलेक्ट करा किंवा थेट येथे ड्रॅग-अँड-ड्रॉप करा. १ वेळा क्रॉप सेट केल्यावर सर्व व्यक्तींचे PVC कार्ड एका A4 पानावर ५-५ प्रमाणे आपोआप तयार होतील!
                   </p>
-                  <span className="inline-flex items-center gap-1.5 mt-4 px-4 py-2 bg-white text-slate-900 rounded-lg text-xs font-semibold hover:bg-slate-100">
-                    <Upload className="w-3.5 h-3.5" />
-                    फाईल निवडा
+                  <span className="inline-flex items-center gap-1.5 mt-4 px-5 py-2.5 bg-amber-400 text-slate-950 rounded-lg text-xs font-black hover:bg-amber-300 shadow-md">
+                    <Upload className="w-4 h-4" />
+                    एक किंवा अनेक फाईल्स निवडा
                   </span>
                   <input
                     type="file"
+                    multiple
                     accept="application/pdf,image/*"
-                    onChange={handleFileUpload}
+                    onChange={handleFileInputChange}
                     className="hidden"
                   />
                 </label>
               )}
             </div>
 
-            {/* PDF Multi-Page Switcher */}
-            {pdfPageCount > 1 && (
+            {/* PDF Multi-Page Switcher for active file */}
+            {activeItem && activeItem.pdfPageCount > 1 && (
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 pt-1">
-                <span>एकूण {pdfPageCount} पाने</span>
+                <span>{activeItem.fileName}: एकूण {activeItem.pdfPageCount} पाने</span>
                 <div className="flex flex-wrap gap-1">
-                  {Array.from({ length: pdfPageCount }, (_, i) => i + 1).map((num) => (
+                  {Array.from({ length: activeItem.pdfPageCount }, (_, i) => i + 1).map((num) => (
                     <button
                       key={num}
                       type="button"
-                      onClick={() => handlePageChange(num)}
+                      onClick={() => handlePageChangeForActive(num)}
                       className={`px-2.5 py-1 rounded border font-medium tabular-nums cursor-pointer ${
-                        selectedPage === num
+                        activeItem.selectedPage === num
                           ? 'bg-slate-900 text-white border-slate-900'
                           : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                       }`}
@@ -1116,20 +1967,21 @@ export const PvcCardMakerTool: React.FC = () => {
             )}
           </div>
 
-          {/* Right: Upload & Cropped Cards Preview */}
+          {/* Right: Multi-Upload & Selected Person Cropped Preview */}
           <div className="lg:col-span-4 space-y-4">
-            <label className="flex flex-col items-center justify-center p-4 border border-dashed border-slate-300 hover:border-slate-500 rounded-xl cursor-pointer bg-slate-50 transition-colors text-center">
-              <Upload className="w-5 h-5 text-slate-700 mb-1.5" />
-              <span className="text-xs font-semibold text-slate-900 truncate max-w-full">
-                {sourceFile ? sourceFile.name : 'नवीन PDF किंवा फोटो निवडा'}
+            <label className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-indigo-300 hover:border-indigo-500 rounded-xl cursor-pointer bg-indigo-50/40 transition-colors text-center">
+              <Upload className="w-5 h-5 text-indigo-700 mb-1.5" />
+              <span className="text-xs font-bold text-indigo-950">
+                आणखी PVC फाईल्स जोडा (Multiple Select)
               </span>
-              <span className="text-[11px] text-slate-500 mt-0.5">
-                PDF (पासवर्डसह), JPG, PNG, WEBP
+              <span className="text-[11px] text-slate-600 mt-0.5">
+                PDF (पासवर्डसह), PNG, JPG, JPEG • ड्रॅग-अँड-ड्रॉप सपोर्ट
               </span>
               <input
                 type="file"
+                multiple
                 accept="application/pdf,image/*"
-                onChange={handleFileUpload}
+                onChange={handleFileInputChange}
                 className="hidden"
               />
             </label>
@@ -1140,45 +1992,51 @@ export const PvcCardMakerTool: React.FC = () => {
               </p>
             )}
 
-            {/* Front Preview */}
+            {/* Selected Person Front Preview */}
             <div className="border border-slate-200 rounded-xl p-3 space-y-2.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-slate-900">पुढील बाजू (Front)</span>
-                <span className={frontImage ? 'text-emerald-700 font-medium' : 'text-slate-400'}>
-                  {frontImage ? 'तयार' : 'बाकी'}
+                <span className="font-semibold text-slate-900 truncate max-w-[190px]">
+                  पुढील बाजू (Front) {activeItem ? `· ${stripExtension(activeItem.fileName)}` : ''}
+                </span>
+                <span className={activeItem?.frontImage ? 'text-emerald-700 font-medium' : 'text-slate-400'}>
+                  {activeItem?.frontImage ? 'तयार' : 'बाकी'}
                 </span>
               </div>
-              {frontImage ? (
+              {activeItem?.frontImage ? (
                 <>
                   <img
-                    src={frontImage}
+                    src={activeItem.frontImage}
                     alt="Cropped Front"
                     className={`w-full aspect-[85.6/53.98] object-cover border border-slate-200 ${
                       roundedCorners ? 'rounded-lg' : 'rounded-none'
                     }`}
                   />
-                  <div className="flex gap-1.5">
+                  <div className="grid grid-cols-4 gap-1">
+                    {(['png', 'jpg', 'jpeg'] as ExportFormat[]).map((fmt) => (
+                      <button
+                        key={fmt}
+                        type="button"
+                        onClick={() => handleDownloadSingleFace(activeItem, 'front', fmt)}
+                        className={`py-1.5 text-[10.5px] font-bold rounded-md cursor-pointer uppercase ${
+                          fmt === 'png'
+                            ? 'bg-slate-900 text-white'
+                            : 'bg-slate-100 hover:bg-slate-200 text-slate-800'
+                        }`}
+                      >
+                        {fmt}
+                      </button>
+                    ))}
                     <button
                       type="button"
-                      onClick={() => downloadDataUrl(frontImage, `${cardType}_front_300dpi.png`)}
-                      className="flex-1 py-1.5 bg-slate-900 text-white text-[11px] font-semibold rounded-md cursor-pointer"
-                    >
-                      PNG
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => downloadDataUrl(frontImage, `${cardType}_front_300dpi.jpg`)}
-                      className="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-semibold rounded-md cursor-pointer"
-                    >
-                      JPG
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setBackImage(frontImage);
-                      }}
+                      onClick={() =>
+                        setItems((prev) =>
+                          prev.map((it) =>
+                            it.id === activeItem.id ? { ...it, backImage: it.frontImage } : it
+                          )
+                        )
+                      }
                       title="Front चा फोटो Back मध्ये कॉपी करा"
-                      className="px-2 py-1.5 border border-slate-200 text-slate-600 hover:bg-slate-50 rounded-md cursor-pointer"
+                      className="flex items-center justify-center border border-slate-200 text-slate-600 hover:bg-slate-50 rounded-md cursor-pointer"
                     >
                       <Copy className="w-3.5 h-3.5" />
                     </button>
@@ -1191,38 +2049,40 @@ export const PvcCardMakerTool: React.FC = () => {
               )}
             </div>
 
-            {/* Back Preview */}
+            {/* Selected Person Back Preview */}
             <div className="border border-slate-200 rounded-xl p-3 space-y-2.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-slate-900">मागील बाजू (Back)</span>
-                <span className={backImage ? 'text-emerald-700 font-medium' : 'text-slate-400'}>
-                  {backImage ? 'तयार' : 'बाकी'}
+                <span className="font-semibold text-slate-900 truncate max-w-[190px]">
+                  मागील बाजू (Back) {activeItem ? `· ${stripExtension(activeItem.fileName)}` : ''}
+                </span>
+                <span className={activeItem?.backImage ? 'text-emerald-700 font-medium' : 'text-slate-400'}>
+                  {activeItem?.backImage ? 'तयार' : 'बाकी'}
                 </span>
               </div>
-              {backImage ? (
+              {activeItem?.backImage ? (
                 <>
                   <img
-                    src={backImage}
+                    src={activeItem.backImage}
                     alt="Cropped Back"
                     className={`w-full aspect-[85.6/53.98] object-cover border border-slate-200 ${
                       roundedCorners ? 'rounded-lg' : 'rounded-none'
                     }`}
                   />
-                  <div className="flex gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => downloadDataUrl(backImage, `${cardType}_back_300dpi.png`)}
-                      className="flex-1 py-1.5 bg-slate-900 text-white text-[11px] font-semibold rounded-md cursor-pointer"
-                    >
-                      PNG
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => downloadDataUrl(backImage, `${cardType}_back_300dpi.jpg`)}
-                      className="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-semibold rounded-md cursor-pointer"
-                    >
-                      JPG
-                    </button>
+                  <div className="grid grid-cols-3 gap-1">
+                    {(['png', 'jpg', 'jpeg'] as ExportFormat[]).map((fmt) => (
+                      <button
+                        key={fmt}
+                        type="button"
+                        onClick={() => handleDownloadSingleFace(activeItem, 'back', fmt)}
+                        className={`py-1.5 text-[10.5px] font-bold rounded-md cursor-pointer uppercase ${
+                          fmt === 'png'
+                            ? 'bg-slate-900 text-white'
+                            : 'bg-slate-100 hover:bg-slate-200 text-slate-800'
+                        }`}
+                      >
+                        {fmt}
+                      </button>
+                    ))}
                   </div>
                 </>
               ) : (
@@ -1232,15 +2092,19 @@ export const PvcCardMakerTool: React.FC = () => {
               )}
             </div>
 
-            {(frontImage || backImage) && (
+            {activeItem && (activeItem.frontImage || activeItem.backImage) && (
               <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    const tmp = frontImage;
-                    setFrontImage(backImage);
-                    setBackImage(tmp);
-                  }}
+                  onClick={() =>
+                    setItems((prev) =>
+                      prev.map((it) =>
+                        it.id === activeItem.id
+                          ? { ...it, frontImage: it.backImage, backImage: it.frontImage }
+                          : it
+                      )
+                    )
+                  }
                   className="px-3 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer"
                   title="Front आणि Back अदलाबदल करा"
                 >
@@ -1249,33 +2113,41 @@ export const PvcCardMakerTool: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setActiveStep('sheet')}
+                  onClick={() => {
+                    setSheetPageIndex(0);
+                    setActiveStep('sheet');
+                  }}
                   className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Layers className="w-3.5 h-3.5" />
-                  A4 शीट व प्रिंट →
+                  A4 शीट ({croppedItems.length} व्यक्ती) →
                 </button>
               </div>
             )}
           </div>
         </div>
       ) : (
-        /* Step 3: Print-Ready Sheet Output */
+        /* Step 3: Multi-Page Print-Ready A4 Sheet Output (5 Persons Per A4!) */
         <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-4 space-y-5">
             <div className="space-y-2">
-              <div className="text-xs font-semibold text-slate-900">प्रिंट लेआउट निवडा</div>
+              <div className="text-xs font-semibold text-slate-900">
+                प्रिंट लेआउट निवडा (सध्या: {croppedItems.length} व्यक्ती तयार)
+              </div>
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  { id: 'single-pair', label: '1 कार्ड', sub: 'Front + Back' },
-                  { id: 'a4-2', label: 'A4 वर 2 कार्डे', sub: '4 बाजूसह' },
-                  { id: 'a4-4', label: 'A4 वर 4 कार्डे', sub: '8 बाजूसह' },
-                  { id: 'a4-5', label: 'A4 वर 5 कार्डे', sub: 'लॅमिनेशन शीट' }
+                  { id: 'a4-5', label: 'A4 वर 5 व्यक्ती ★', sub: '5 Front + 5 Back' },
+                  { id: 'a4-4', label: 'A4 वर 4 व्यक्ती', sub: '4 Front + 4 Back' },
+                  { id: 'a4-2', label: 'A4 वर 2 व्यक्ती', sub: '2 Front + 2 Back' },
+                  { id: 'single-pair', label: '1 कार्ड जोडी', sub: 'Front + Back' }
                 ].map((item) => (
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => setLayoutMode(item.id as SheetLayoutMode)}
+                    onClick={() => {
+                      setLayoutMode(item.id as SheetLayoutMode);
+                      setSheetPageIndex(0);
+                    }}
                     className={`p-2.5 rounded-lg border text-left transition-colors cursor-pointer ${
                       layoutMode === item.id
                         ? 'bg-slate-900 border-slate-900 text-white'
@@ -1289,23 +2161,47 @@ export const PvcCardMakerTool: React.FC = () => {
                   </button>
                 ))}
               </div>
+              {sheetPages.length > 1 && (
+                <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 font-semibold">
+                  एकूण <b>{croppedItems.length} व्यक्ती</b> असल्याने आपोआप <b>{sheetPages.length} A4 पाने</b> तयार झाली आहेत.
+                </div>
+              )}
             </div>
 
             <div className="space-y-3 pt-4 border-t border-slate-200 text-xs">
               <label className="space-y-1 block">
                 <div className="flex justify-between text-slate-700 font-medium">
-                  <span>दोन्ही बाजूतील अंतर (Gap)</span>
+                  <span>Front–Back मधील अंतर</span>
                   <span className="font-mono tabular-nums">{cardGapMm} mm</span>
                 </div>
                 <input
                   type="range"
                   min={2}
                   max={18}
+                  step={0.5}
                   value={cardGapMm}
                   onChange={(e) => setCardGapMm(Number(e.target.value))}
                   className="w-full accent-slate-900"
                 />
               </label>
+
+              {layoutMode === 'a4-5' && (
+                <label className="space-y-1 block">
+                  <div className="flex justify-between text-slate-700 font-medium">
+                    <span>२ ओळींमधील उभे अंतर (Row Gap)</span>
+                    <span className="font-mono tabular-nums">{rowGapMm} mm</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={1.5}
+                    max={5.5}
+                    step={0.2}
+                    value={rowGapMm}
+                    onChange={(e) => setRowGapMm(Number(e.target.value))}
+                    className="w-full accent-slate-900"
+                  />
+                </label>
+              )}
 
               <label className="flex items-center gap-2 cursor-pointer text-slate-800">
                 <input
@@ -1334,61 +2230,142 @@ export const PvcCardMakerTool: React.FC = () => {
                 />
                 कोपऱ्यांवर कट मार्क्स (Crop Marks)
               </label>
+              <label className="flex items-center gap-2 cursor-pointer text-slate-800">
+                <input
+                  type="checkbox"
+                  checked={showNameTag}
+                  onChange={(e) => setShowNameTag(e.target.checked)}
+                  className="rounded accent-slate-900"
+                />
+                डाव्या मार्जिनवर लहान क्र./फाईल नाव दाखवा
+              </label>
             </div>
 
-            <div className="space-y-2 pt-4 border-t border-slate-200">
+            {/* Download Formats: PNG, JPG, JPEG, Multi-Page A4 PDF & Print */}
+            <div className="space-y-2.5 pt-4 border-t border-slate-200">
+              <div className="text-[11px] font-bold text-slate-700 flex items-center justify-between">
+                <span>ओरिजिनल क्लॅरिटी डाउनलोड (300 DPI):</span>
+                {sheetPages.length > 1 && (
+                  <span className="text-emerald-700">{sheetPages.length} पाने</span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5">
+                {(['png', 'jpg', 'jpeg'] as ExportFormat[]).map((fmt) => (
+                  <button
+                    key={fmt}
+                    type="button"
+                    disabled={sheetPages.length === 0 || isExporting}
+                    onClick={() => handleDownloadSheets(fmt, false)}
+                    className={`py-2 text-xs font-black rounded-lg disabled:opacity-40 flex items-center justify-center gap-1 cursor-pointer uppercase border ${
+                      fmt === 'png'
+                        ? 'bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-600'
+                        : 'bg-white hover:bg-slate-50 text-slate-900 border-slate-300'
+                    }`}
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    {fmt}
+                  </button>
+                ))}
+              </div>
+
+              {sheetPages.length > 1 && (
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(['png', 'jpg', 'jpeg'] as ExportFormat[]).map((fmt) => (
+                    <button
+                      key={`curr-${fmt}`}
+                      type="button"
+                      disabled={sheetPages.length === 0 || isExporting}
+                      onClick={() => handleDownloadSheets(fmt, true)}
+                      className="py-1.5 text-[10px] font-bold rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 disabled:opacity-40 cursor-pointer uppercase"
+                    >
+                      पान {sheetPageIndex + 1} · {fmt}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               <button
                 type="button"
-                disabled={!frontImage && !backImage}
-                onClick={handleDownloadA4Pdf}
+                disabled={sheetPages.length === 0 || isExporting}
+                onClick={handleDownloadAllA4Pdf}
                 className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg disabled:opacity-40 flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <FileText className="w-4 h-4" />
-                प्रिंट-रेडी A4 PDF डाउनलोड
+                {sheetPages.length > 1
+                  ? `सर्व ${sheetPages.length} पानांची A4 PDF डाउनलोड`
+                  : 'प्रिंट-रेडी A4 PDF डाउनलोड'}
               </button>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  disabled={!frontImage && !backImage}
-                  onClick={() => handleDownloadSheetImage('image/png')}
-                  className="py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-900 text-xs font-semibold rounded-lg disabled:opacity-40 flex items-center justify-center gap-1 cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  300 DPI PNG
-                </button>
-                <button
-                  type="button"
-                  disabled={!frontImage && !backImage}
-                  onClick={() => handleDownloadSheetImage('image/jpeg')}
-                  className="py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-900 text-xs font-semibold rounded-lg disabled:opacity-40 flex items-center justify-center gap-1 cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  300 DPI JPG
-                </button>
-              </div>
+
               <button
                 type="button"
-                disabled={!frontImage && !backImage}
-                onClick={handlePrintSheet}
+                disabled={sheetPages.length === 0 || isExporting}
+                onClick={handlePrintAllSheets}
                 className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg disabled:opacity-40 flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Printer className="w-4 h-4" />
-                थेट प्रिंट काढा (100% Scale)
+                {sheetPages.length > 1
+                  ? `सर्व ${sheetPages.length} A4 पाने प्रिंट करा (100% Scale)`
+                  : 'थेट प्रिंट काढा (100% Scale)'}
               </button>
+
+              {unlockedCount > 0 && (
+                <button
+                  type="button"
+                  disabled={isBatchProcessing}
+                  onClick={() => handleApplyCropToAll(false)}
+                  className="w-full py-2 bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 text-[11px] font-bold rounded-lg flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  रंग/क्रॉप बदलून सर्व कार्ड्स पुन्हा तयार करा
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="lg:col-span-8 bg-slate-100 rounded-xl p-6 flex items-center justify-center min-h-[460px] border border-slate-200">
+          {/* Right: Paginated A4 Sheet Preview */}
+          <div className="lg:col-span-8 bg-slate-100 rounded-xl p-5 flex flex-col items-center justify-center min-h-[480px] border border-slate-200 space-y-4">
+            {sheetPages.length > 1 && (
+              <div className="flex items-center gap-3 bg-white px-3 py-1.5 rounded-full border border-slate-200 shadow-xs text-xs font-bold text-slate-800">
+                <button
+                  type="button"
+                  disabled={sheetPageIndex === 0}
+                  onClick={() => setSheetPageIndex((p) => Math.max(0, p - 1))}
+                  className="p-1 rounded-full hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span>
+                  A4 पान {sheetPageIndex + 1} / {sheetPages.length} ({sheetPages[sheetPageIndex]?.items.length || 0} व्यक्ती)
+                </span>
+                <button
+                  type="button"
+                  disabled={sheetPageIndex >= sheetPages.length - 1}
+                  onClick={() => setSheetPageIndex((p) => Math.min(sheetPages.length - 1, p + 1))}
+                  className="p-1 rounded-full hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
             {sheetPreviewUrl ? (
               <img
                 src={sheetPreviewUrl}
-                alt="PVC Print Sheet Preview"
-                className="max-h-[560px] w-auto object-contain bg-white shadow-lg border border-slate-200"
+                alt={`PVC Print Sheet Page ${sheetPageIndex + 1}`}
+                className="max-h-[580px] w-auto object-contain bg-white shadow-lg border border-slate-200"
               />
             ) : (
-              <div className="text-center text-slate-500">
-                <CreditCard className="w-10 h-10 mx-auto mb-2 text-slate-400" />
-                <p className="text-sm font-medium">आधी पुढील किंवा मागील बाजू क्रॉप करा</p>
+              <div className="text-center text-slate-500 space-y-2">
+                <CreditCard className="w-10 h-10 mx-auto text-slate-400" />
+                <p className="text-sm font-medium">आधी १ किंवा अधिक फाईल्स अपलोड करून क्रॉप लागू करा</p>
+                <button
+                  type="button"
+                  onClick={() => setActiveStep('front')}
+                  className="px-4 py-1.5 bg-slate-900 text-white text-xs font-bold rounded-lg cursor-pointer"
+                >
+                  ← क्रॉप स्क्रीनवर जा
+                </button>
               </div>
             )}
           </div>
