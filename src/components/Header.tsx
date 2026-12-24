@@ -21,6 +21,7 @@ import {
   FileText
 } from 'lucide-react';
 import { AccentTheme, ACCENT_THEMES, ThemeMode } from '../utils/theme';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeaderProps {
   isHomeView: boolean;
@@ -275,6 +276,7 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Right: Actions */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <PWAInstallButton variant="header" />
           {/* Auto / Day / Night Toggle */}
           <button
             type="button"
@@ -412,7 +414,7 @@ export const Header: React.FC<HeaderProps> = ({
                 className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-white bg-slate-800 hover:bg-slate-700 text-left cursor-pointer"
               >
                 <Wrench className="w-4 h-4 text-sky-400" />
-                <span>डिजिटल सेवा टूल्स (४३+)</span>
+                <span>डिजिटल सेवा टूल्स (५०+)</span>
               </button>
             )}
             <button
@@ -433,6 +435,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <span>दाखले माहिती व मार्गदर्शक</span>
               </button>
             )}
+            <PWAInstallButton variant="drawer" onAction={() => setMobileMenuOpen(false)} />
           </div>
 
           {isFormView && (

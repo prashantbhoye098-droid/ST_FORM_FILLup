@@ -62,6 +62,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         if (data.status === 'paid') {
           try {
             sessionStorage.removeItem('last_mixpay_ref');
+            localStorage.removeItem('last_mixpay_ref');
           } catch {
             // ignore
           }
@@ -76,6 +77,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         } else if (data.status === 'failed') {
           try {
             sessionStorage.removeItem('last_mixpay_ref');
+            localStorage.removeItem('last_mixpay_ref');
           } catch {
             // ignore
           }
@@ -101,13 +103,24 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     checkOrderStatus(initialPaymentReference);
   }, [isOpen, initialPaymentReference, checkOrderStatus]);
 
-  // Poll verified order status every 3 seconds while checkout link is active
+  // Poll verified order status every 3 seconds AND immediately when returning to this tab
   useEffect(() => {
     if (!isOpen || !mixpayOrder || paymentSuccess) return;
     const timer = window.setInterval(() => {
       checkOrderStatus(mixpayOrder.reference);
     }, 3000);
-    return () => window.clearInterval(timer);
+    const handleReturnFocus = () => {
+      if (document.visibilityState === 'visible') {
+        checkOrderStatus(mixpayOrder.reference);
+      }
+    };
+    window.addEventListener('focus', handleReturnFocus);
+    document.addEventListener('visibilitychange', handleReturnFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', handleReturnFocus);
+      document.removeEventListener('visibilitychange', handleReturnFocus);
+    };
   }, [isOpen, mixpayOrder, paymentSuccess, checkOrderStatus]);
 
   // Reset transient MixPay state when modal closes
@@ -217,10 +230,25 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
       }
       try {
         sessionStorage.setItem('last_mixpay_ref', data.reference);
+        localStorage.setItem(
+          'last_mixpay_ref',
+          JSON.stringify({ ref: data.reference, ts: Date.now() })
+        );
       } catch {
         // ignore storage errors
       }
       setMixpayOrder({ reference: data.reference, paymentUrl: data.paymentUrl });
+
+      // Redirect in the same tab on live domain (outside preview iframe) so AmPay redirects cleanly back here
+      let isInIframe = false;
+      try {
+        isInIframe = window.self !== window.top;
+      } catch {
+        isInIframe = true;
+      }
+      if (!isInIframe) {
+        window.location.href = data.paymentUrl;
+      }
     } catch {
       setMixpayError('सर्व्हरशी संपर्क होऊ शकला नाही. कृपया पुन्हा प्रयत्न करा.');
     } finally {
@@ -378,6 +406,18 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                   {mixpayOrder.paymentUrl && (
                     <a
                       href={mixpayOrder.paymentUrl}
+                      onClick={(e) => {
+                        let isInIframe = false;
+                        try {
+                          isInIframe = window.self !== window.top;
+                        } catch {
+                          isInIframe = true;
+                        }
+                        if (!isInIframe) {
+                          e.preventDefault();
+                          window.location.href = mixpayOrder.paymentUrl;
+                        }
+                      }}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm rounded-xl shadow-md transition-colors"
@@ -398,6 +438,12 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                   <button
                     type="button"
                     onClick={() => {
+                      try {
+                        sessionStorage.removeItem('last_mixpay_ref');
+                        localStorage.removeItem('last_mixpay_ref');
+                      } catch {
+                        // ignore
+                      }
                       setMixpayOrder(null);
                       setMixpayError('');
                       onClearInitialReference?.();

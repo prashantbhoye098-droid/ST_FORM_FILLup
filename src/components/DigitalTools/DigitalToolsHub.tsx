@@ -24,6 +24,10 @@ import { ImageProStudio, ImageProMode } from './ImageProStudio';
 import { ConverterUtilitiesStudio, UtilityMode } from './ConverterUtilitiesStudio';
 import { PhotoPrintExtrasStudio, PhotoPrintExtraMode } from './PhotoPrintExtrasStudio';
 import { CreativeDocsStudio, CreativeDocMode } from './CreativeDocsStudio';
+import { AiTranslatorTool } from './AiTranslatorTool';
+import { GovDraftSuiteTool } from './GovDraftSuiteTool';
+import { BillReceiptMakerTool, RateCardMakerTool } from './BusinessBillingTools';
+import { SmartCalculatorsTool, FormChecklistValidatorTool, MarathiTypingTool } from './SmartUtilitiesSuite';
 
 export type DigitalToolType =
   | 'pvc-crop'
@@ -68,7 +72,14 @@ export type DigitalToolType =
   | 'zip-extractor'
   | 'barcode-generator'
   | 'password-generator'
-  | 'color-extractor';
+  | 'color-extractor'
+  | 'ai-translator'
+  | 'gov-draft-suite'
+  | 'bill-receipt-maker'
+  | 'rate-card-maker'
+  | 'smart-calculators'
+  | 'form-checklist-validator'
+  | 'marathi-typing-tool';
 
 type ToolSection = 'seva' | 'photo' | 'creative' | 'pdf' | 'image' | 'utility';
 type ToolCategory = 'all' | ToolSection;
@@ -136,6 +147,9 @@ const TOOLS_CATALOG: ToolDefinition[] = [
   { id: 'photo-resizer', section: 'seva', name: 'Photo Crop & Resize', sub: 'Pixels व अचूक KB फिक्सर', keywords: 'photo crop resize kb fixer', feeKey: 'photoResizerFee' },
   { id: 'payment-qr-maker', section: 'seva', name: 'Payment Lock QR', sub: 'फिक्स रक्कम UPI QR स्टँडी', keywords: 'payment lock qr upi phonepe gpay paytm', feeKey: 'photoPrintFee' },
   { id: 'document-album', section: 'seva', name: 'Document Album', sub: 'सर्व कागदपत्रे एक PDF अल्बम', keywords: 'document album pdf print pack', feeKey: 'photoPrintFee' },
+  { id: 'gov-draft-suite', section: 'seva', name: 'सरकारी मसुदे (Domicile/EWS)', sub: 'रहिवासी, NCL, भाडेकरार व ७/१२', keywords: 'domicile ews ncl non creamy layer rent agreement farmer satbara pikvima varas', feeKey: 'creativeStudioFee' },
+  { id: 'bill-receipt-maker', section: 'seva', name: 'Bill / पावती मेकर', sub: 'GST / Non-GST ग्राहक बिल PDF', keywords: 'bill receipt invoice gst paavti shop csc', feeKey: 'creativeStudioFee' },
+  { id: 'rate-card-maker', section: 'seva', name: 'सेवा दरपत्रक पोस्टर', sub: 'दुकानाचे A4 रेट कार्ड PNG', keywords: 'rate card poster darpatrak shop price list', feeKey: 'creativeStudioFee' },
 
   // Photo Print Tools
   { id: 'bg-remover', section: 'photo', name: 'Remove BG', sub: 'White / Blue / Transparent', keywords: 'remove bg background eraser', feeKey: 'bgRemoverFee' },
@@ -182,7 +196,11 @@ const TOOLS_CATALOG: ToolDefinition[] = [
   { id: 'zip-extractor', section: 'utility', name: 'ZIP Extractor', sub: '.ZIP उघडून डाउनलोड करा', keywords: 'zip extractor unzip open', feeKey: 'utilitiesFee' },
   { id: 'barcode-generator', section: 'utility', name: 'Barcode Generator', sub: 'CODE128/EAN13 PNG & SVG', keywords: 'barcode generator code128 ean13', feeKey: 'utilitiesFee' },
   { id: 'password-generator', section: 'utility', name: 'Password Generator', sub: 'अतिसुरक्षित रँडम पासवर्ड', keywords: 'password generator secure random', feeKey: 'utilitiesFee' },
-  { id: 'color-extractor', section: 'utility', name: 'Color Extractor', sub: 'फोटोतील HEX/RGB रंग पिकर', keywords: 'color extractor palette hex rgb', feeKey: 'utilitiesFee' }
+  { id: 'color-extractor', section: 'utility', name: 'Color Extractor', sub: 'फोटोतील HEX/RGB रंग पिकर', keywords: 'color extractor palette hex rgb', feeKey: 'utilitiesFee' },
+  { id: 'ai-translator', section: 'utility', name: 'AI मराठी↔इंग्रजी भाषांतर', sub: 'अर्ज सुधारणा व शासकीय भाषा', keywords: 'ai translate marathi english polish grammar', feeKey: 'utilitiesFee' },
+  { id: 'smart-calculators', section: 'utility', name: 'स्मार्ट कॅल्क्युलेटर्स', sub: 'वय, गुंठे-एकर व व्याज/EMI', keywords: 'age dob calculator land guntha acre hectare bigha interest emi', feeKey: 'utilitiesFee' },
+  { id: 'form-checklist-validator', section: 'utility', name: 'चेकलिस्ट व Validator', sub: 'PAN/आधार/IFSC तपासणी', keywords: 'checklist validator pan aadhaar ifsc mobile pincode verify', feeKey: 'utilitiesFee' },
+  { id: 'marathi-typing-tool', section: 'utility', name: 'मराठी टायपिंग पॅड', sub: 'इंग्रजी → मराठी युनिकोड', keywords: 'marathi typing phonetic unicode manglish word', feeKey: 'utilitiesFee' }
 ];
 
 const CATEGORY_TABS: Array<{ id: ToolCategory; label: string }> = [
@@ -315,6 +333,13 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
       case 'password-generator':
       case 'color-extractor':
         return <ConverterUtilitiesStudio mode={activeTool as UtilityMode} />;
+      case 'ai-translator': return <AiTranslatorTool />;
+      case 'gov-draft-suite': return <GovDraftSuiteTool />;
+      case 'bill-receipt-maker': return <BillReceiptMakerTool />;
+      case 'rate-card-maker': return <RateCardMakerTool />;
+      case 'smart-calculators': return <SmartCalculatorsTool />;
+      case 'form-checklist-validator': return <FormChecklistValidatorTool />;
+      case 'marathi-typing-tool': return <MarathiTypingTool />;
       default:
         return <DocumentScannerTool />;
     }

@@ -102,6 +102,22 @@ export async function runAiPhotoCheck(
   return data.result;
 }
 
+export type AiTranslateDirection = 'mr-to-en' | 'en-to-mr' | 'polish-mr' | 'polish-en';
+export type AiTranslateTone = 'official' | 'simple' | 'legal';
+
+export async function runAiTranslate(
+  text: string,
+  direction: AiTranslateDirection,
+  tone: AiTranslateTone = 'official'
+): Promise<string> {
+  const data = await postAiJson<{ ok: boolean; translatedText: string }>('/api/ai/translate', {
+    text,
+    direction,
+    tone,
+  });
+  return data.translatedText || '';
+}
+
 /** Downscales a data URL image so it stays crisp for OCR/vision while comfortably under 4MB JSON limit. */
 export async function prepareImageForAi(
   dataUrl: string,

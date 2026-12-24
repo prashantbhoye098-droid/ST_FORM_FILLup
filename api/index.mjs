@@ -852,9 +852,11 @@ export default async function handler(req, res) {
       const returnUrl = buildSafeReturnUrl(body?.returnUrl, reference, req.headers);
       const endpoint = `${apiBase}/payment/create`;
 
-      const postCreate = async (includeReturnUrl) => {
+      const postCreate = async (redirectFieldName) => {
         const payload = { amount, reference, description };
-        if (includeReturnUrl && returnUrl) payload.returnUrl = returnUrl;
+        if (redirectFieldName && returnUrl) {
+          payload[redirectFieldName] = returnUrl;
+        }
         const upstreamRes = await fetch(endpoint, {
           method: 'POST',
           headers: {
@@ -875,20 +877,39 @@ export default async function handler(req, res) {
       };
 
       try {
-        let { upstreamRes, data } = await postCreate(Boolean(returnUrl));
-        if (!upstreamRes.ok && returnUrl && (upstreamRes.status === 400 || upstreamRes.status === 422)) {
+        const redirectCandidates = returnUrl
+          ? ['returnUrl', 'redirectUrl', 'return_url', 'successUrl', null]
+          : [null];
+        let upstreamRes = null;
+        let data = {};
+        let acceptedRedirectField = null;
+
+        for (const fieldName of redirectCandidates) {
+          const attempt = await postCreate(fieldName);
+          upstreamRes = attempt.upstreamRes;
+          data = attempt.data;
+          if (upstreamRes.ok) {
+            acceptedRedirectField = fieldName;
+            break;
+          }
+          if (!fieldName || (upstreamRes.status !== 400 && upstreamRes.status !== 422)) {
+            break;
+          }
           const errText = JSON.stringify(data).toLowerCase();
-          if (
+          const isUnknownRedirectField =
             errText.includes('return') ||
+            errText.includes('redirect') ||
+            errText.includes('success') ||
             errText.includes('unknown') ||
             errText.includes('unexpected') ||
-            errText.includes('additional')
-          ) {
-            ({ upstreamRes, data } = await postCreate(false));
+            errText.includes('additional') ||
+            errText.includes('not allowed');
+          if (!isUnknownRedirectField) {
+            break;
           }
         }
 
-        if (!upstreamRes.ok) {
+        if (!upstreamRes || !upstreamRes.ok) {
           const message =
             typeof data?.message === 'string'
               ? data.message
@@ -926,7 +947,14 @@ export default async function handler(req, res) {
         });
         pruneWarmMaps();
 
-        return sendJson(res, 200, { reference, amount, paymentUrl, returnUrl, status: 'pending' });
+        return sendJson(res, 200, {
+          reference,
+          amount,
+          paymentUrl,
+          returnUrl,
+          returnUrlAccepted: Boolean(acceptedRedirectField),
+          status: 'pending',
+        });
       } catch (err) {
         console.error('MixPay create error:', err instanceof Error ? err.message : 'unknown');
         return sendJson(res, 502, { error: 'AmPay / MixPay सर्व्हरशी संपर्क होऊ शकला नाही.' });
@@ -1423,6 +1451,61 @@ export default async function handler(req, res) {
         });
         const data = JSON.parse((interaction.output_text || '{}').trim());
         return sendJson(res, 200, { ok: true, result: data, model: GEMINI_MODEL });
+      } catch (err) {
+        const mapped = mapGeminiError(err);
+        return sendJson(res, mapped.httpStatus, { error: mapped.error });
+      }
+    }
+
+    // 15. POST /api/ai/translate (Marathi ↔ English translation & official govt tone polish)
+    if (pathname === '/api/ai/translate') {
+      if (method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      const ai = getGeminiClient();
+      if (!ai) {
+        return sendJson(res, 503, {
+          error: 'AI भाषांतर सेवा सर्व्हरवर सक्रिय नाही. कृपया सर्व्हर Environment मध्ये GEMINI_API_KEY सेट करा.',
+        });
+      }
+      let body = {};
+      try {
+        body = await readJsonBody(req, 128 * 1024);
+      } catch {
+        return sendJson(res, 400, { error: 'Invalid JSON body' });
+      }
+      const text = clampStr(body.text, 5000).trim();
+      if (!text) {
+        return sendJson(res, 400, { error: 'कृपया भाषांतर किंवा सुधारणेसाठी मजकूर प्रविष्ट करा.' });
+      }
+      const direction = ['mr-to-en', 'en-to-mr', 'polish-mr', 'polish-en'].includes(body.direction)
+        ? body.direction
+        : 'mr-to-en';
+      const tone = ['official', 'simple', 'legal'].includes(body.tone) ? body.tone : 'official';
+
+      const toneGuide =
+        tone === 'legal'
+          ? 'Use formal legal/affidavit terminology appropriate for Indian courts, तहसीलदार/SDO offices, and notary drafts.'
+          : tone === 'simple'
+            ? 'Use clear, natural, easy-to-understand everyday language.'
+            : 'Use respectful, crisp official Maharashtra/Indian government correspondence tone.';
+
+      const instructionMap = {
+        'mr-to-en': `Translate the following Marathi text accurately into clear English. Preserve names, dates, numbers, and document formatting. ${toneGuide} Output ONLY the final translated text.`,
+        'en-to-mr': `Translate the following English text accurately into natural, grammatically correct Marathi (Devanagari). Preserve names, dates, numbers, and formatting. ${toneGuide} Output ONLY the final translated text.`,
+        'polish-mr': `Proofread and rewrite the following Marathi (Devanagari) text to fix spelling, grammar, and clarity while preserving the exact meaning and facts. ${toneGuide} Output ONLY the improved Marathi text.`,
+        'polish-en': `Proofread and rewrite the following English text to fix grammar, spelling, and sentence clarity while preserving the exact meaning and facts. ${toneGuide} Output ONLY the improved English text.`,
+      };
+
+      try {
+        const interaction = await ai.interactions.create({
+          model: GEMINI_MODEL,
+          input: `${instructionMap[direction]}\n\n---\n${text}`,
+          system_instruction:
+            'You are a bilingual Marathi (Devanagari) and English official translator and editor specializing in Indian government forms, certificates, affidavits, applications, and citizen services. Never fabricate facts or add commentary/code fences.',
+          generation_config: { thinking_level: 'low' },
+          store: false,
+        });
+        const translatedText = (interaction.output_text || '').trim();
+        return sendJson(res, 200, { ok: true, translatedText, model: GEMINI_MODEL });
       } catch (err) {
         const mapped = mapGeminiError(err);
         return sendJson(res, mapped.httpStatus, { error: mapped.error });

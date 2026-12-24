@@ -45,6 +45,7 @@ interface HomePageProps {
   onOpenSpecificTool: (toolId: DigitalToolType) => void;
   onOpenForm: (category: FormCategory) => void;
   onOpenGuides: () => void;
+  onOpenGuideById?: (guideId: string) => void;
 }
 
 const POPULAR_TOOLS: FeaturedToolItem[] = [
@@ -78,7 +79,14 @@ const EXTRA_SEARCH_TOOLS: FeaturedToolItem[] = [
   { id: 'zip-maker', name: 'ZIP Maker / Extractor', sub: 'फाईल्स एकत्र करा किंवा उघडा', keywords: 'zip maker unzip extract', feeKey: 'utilitiesFee' },
   { id: 'password-generator', name: 'Password Generator', sub: 'सुरक्षित पासवर्ड', keywords: 'password generator', feeKey: 'utilitiesFee' },
   { id: 'pdf-unlock', name: 'Unlock PDF', sub: 'लॉक PDF उघडा', keywords: 'unlock pdf password aadhar', feeKey: 'pdfProFee' },
-  { id: 'pdf-watermark', name: 'Add Watermark PDF', sub: 'मजकूर वॉटरमार्क', keywords: 'watermark pdf', feeKey: 'pdfProFee' }
+  { id: 'pdf-watermark', name: 'Add Watermark PDF', sub: 'मजकूर वॉटरमार्क', keywords: 'watermark pdf', feeKey: 'pdfProFee' },
+  { id: 'ai-translator', name: 'AI मराठी↔इंग्रजी भाषांतर', sub: 'शासकीय भाषा व सुधारणा', keywords: 'ai translator marathi english polish', feeKey: 'utilitiesFee' },
+  { id: 'gov-draft-suite', name: 'सरकारी मसुदे (Domicile/EWS)', sub: 'रहिवासी, NCL, भाडेकरार व ७/१२', keywords: 'domicile ews ncl rent agreement farmer satbara pikvima varas', feeKey: 'creativeStudioFee' },
+  { id: 'bill-receipt-maker', name: 'Bill / पावती मेकर', sub: 'GST/Non-GST बिल PDF', keywords: 'bill receipt invoice gst paavti', feeKey: 'creativeStudioFee' },
+  { id: 'rate-card-maker', name: 'सेवा दरपत्रक पोस्टर', sub: 'दुकानाचे A4 रेट कार्ड PNG', keywords: 'rate card poster darpatrak', feeKey: 'creativeStudioFee' },
+  { id: 'smart-calculators', name: 'स्मार्ट कॅल्क्युलेटर्स', sub: 'वय, गुंठे-एकर व EMI', keywords: 'age dob land guntha acre hectare emi interest', feeKey: 'utilitiesFee' },
+  { id: 'form-checklist-validator', name: 'चेकलिस्ट व Validator', sub: 'PAN/आधार/IFSC तपासणी', keywords: 'checklist validator pan aadhaar ifsc mobile', feeKey: 'utilitiesFee' },
+  { id: 'marathi-typing-tool', name: 'मराठी टायपिंग पॅड', sub: 'इंग्रजी → मराठी युनिकोड', keywords: 'marathi typing phonetic unicode', feeKey: 'utilitiesFee' }
 ];
 
 const ALL_HOME_TOOLS = [...POPULAR_TOOLS, ...EXTRA_SEARCH_TOOLS];
@@ -90,7 +98,8 @@ export const HomePage: React.FC<HomePageProps> = ({
   onOpenToolsHub,
   onOpenSpecificTool,
   onOpenForm,
-  onOpenGuides
+  onOpenGuides,
+  onOpenGuideById
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -209,7 +218,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="relative max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
           <div className="max-w-3xl mx-auto text-center space-y-5">
             <p className="text-xs sm:text-sm font-medium text-white/80 tracking-wide">
-              MAULISERVICES.IN · ४३+ डिजिटल टूल्स · ५ मराठी फॉर्म संच
+              MAULISERVICES.IN · ५०+ डिजिटल टूल्स · ५ मराठी फॉर्म संच · मोफत मार्गदर्शक
             </p>
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold leading-tight tracking-tight text-white [text-wrap:balance]">
               सर्व डिजिटल टूल्स आणि मराठी फॉर्म्स एकाच ठिकाणी
@@ -297,7 +306,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm shadow-md transition-colors cursor-pointer"
                 >
                   <Wrench className="w-4 h-4" />
-                  <span>डिजिटल सेवा टूल्स उघडा (४३+)</span>
+                  <span>डिजिटल सेवा टूल्स उघडा (५०+)</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               )}
@@ -375,7 +384,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 </div>
                 <div className="space-y-1.5">
                   <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    विभाग ०१ · ४३+ ऑनलाइन टूल्स
+                    विभाग ०१ · ५०+ ऑनलाइन व AI टूल्स
                   </p>
                   <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
                     डिजिटल सेवा व क्रिएटिव्ह टूल्स
@@ -486,7 +495,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               onClick={() => onOpenToolsHub('all')}
               className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-sky-700 dark:text-amber-400 hover:underline cursor-pointer self-start sm:self-auto"
             >
-              <span>सर्व ४३+ टूल्स गॅलरी पहा</span>
+              <span>सर्व ५०+ टूल्स गॅलरी पहा</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
@@ -626,25 +635,50 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
         </div>
 
-        {/* Helpful Info Strip */}
-        <div className="mt-10 pt-8 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-              <Layers className="w-4 h-4 text-sky-700 dark:text-amber-400" />
-              <span>अर्जासाठी कोणती कागदपत्रे लागतात याबाबत शंका आहे?</span>
+        {/* Popular Guides & Schemes Showcase (SEO + AdSense Knowledge Hub) */}
+        <div className="mt-10 pt-8 border-t border-slate-200 dark:border-slate-800 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-base font-extrabold text-slate-900 dark:text-white">
+                <Layers className="w-4 h-4 text-sky-700 dark:text-amber-400" />
+                <span>महत्त्वाच्या शासकीय योजना व दाखले मार्गदर्शक</span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+                लागणारी कागदपत्रे, पात्रता निकष व FAQ एकाच ठिकाणी वाचा.
+              </p>
             </div>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-              ST/OBC जात प्रमाणपत्र, उत्पन्न, पॅन कार्ड व स्वघोषणापत्रांसाठी संपूर्ण मराठी मार्गदर्शक व FAQ वाचा.
-            </p>
+            <button
+              type="button"
+              onClick={onOpenGuides}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm font-bold transition-colors whitespace-nowrap cursor-pointer shrink-0"
+            >
+              <BookOpen className="w-4 h-4" />
+              <span>सर्व १३ मार्गदर्शक वाचा</span>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onOpenGuides}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm font-bold transition-colors whitespace-nowrap cursor-pointer shrink-0"
-          >
-            <BookOpen className="w-4 h-4" />
-            <span>मार्गदर्शक व FAQ उघडा</span>
-          </button>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {[
+              { id: 'domicile', title: 'रहिवासी दाखला (Domicile)', desc: '१५ वर्षांचे पुरावे व अर्ज प्रक्रिया' },
+              { id: 'ews', title: 'EWS प्रमाणपत्र (१०%)', desc: 'पात्रता, उत्पन्न व जमीन निकष' },
+              { id: 'ladki_bahin', title: 'लाडकी बहीण योजना', desc: 'आवश्यक कागदपत्रे व DBT माहिती' },
+              { id: 'pm_kisan', title: 'PM-Kisan सन्मान निधी', desc: 'e-KYC, ७/१२ व नोंदणी गाईड' },
+              { id: 'ncl', title: 'नॉन-क्रिमीलेअर (NCL)', desc: '३ वर्षे उत्पन्न व वैधता नियम' },
+              { id: 'mahadbt', title: 'MahaDBT शिष्यवृत्ती', desc: 'कागदपत्रे व PDF साईझ टिप्स' },
+              { id: 'rent_agreement', title: 'भाडेकरारनामा (Rent)', desc: '११ महिने करार व नोंदणी माहिती' },
+              { id: 'ayushman', title: 'आयुष्मान भारत कार्ड', desc: 'पात्रता व PVC प्रिंट माहिती' },
+            ].map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => (onOpenGuideById ? onOpenGuideById(g.id) : onOpenGuides())}
+                className="text-left p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-sky-400 dark:hover:border-amber-400 transition-colors cursor-pointer space-y-1"
+              >
+                <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">{g.title}</div>
+                <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">{g.desc}</div>
+              </button>
+            ))}
+          </div>
         </div>
       </section>
     </div>

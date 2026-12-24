@@ -426,6 +426,85 @@ export const ToolLogoIcon: React.FC<ToolLogoProps> = ({ toolId, className = 'w-1
           <circle cx="35" cy="34" r="11" fill="#3b82f6" fillOpacity="0.82" stroke={S} strokeWidth="1.8" />
         </svg>
       );
+    case 'ai-translator':
+      return (
+        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+          <rect x="6" y="8" width="26" height="24" rx="6" fill="#dbeafe" stroke={S} strokeWidth="2.2" />
+          <text x="19" y="25" textAnchor="middle" fill="#1d4ed8" fontSize="13" fontWeight="900">अ</text>
+          <rect x="24" y="24" width="26" height="24" rx="6" fill="#4f46e5" stroke={S} strokeWidth="2.2" />
+          <text x="37" y="41" textAnchor="middle" fill="#fff" fontSize="13" fontWeight="900">A</text>
+          <path d="M36 12 H44 V20" fill="none" stroke="#f59e0b" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case 'gov-draft-suite':
+      return (
+        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+          <rect x="11" y="7" width="34" height="42" rx="5" fill="#ecfdf5" stroke={S} strokeWidth="2.2" />
+          <line x1="18" y1="16" x2="38" y2="16" stroke="#059669" strokeWidth="2.6" strokeLinecap="round" />
+          <line x1="18" y1="24" x2="38" y2="24" stroke="#64748b" strokeWidth="2" strokeLinecap="round" />
+          <line x1="18" y1="31" x2="32" y2="31" stroke="#64748b" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="36" cy="39" r="7" fill="#f59e0b" stroke={S} strokeWidth="2" />
+          <path d="M33 39 L35.5 41.5 L39.5 36.5" fill="none" stroke="#0f172a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case 'bill-receipt-maker':
+      return (
+        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+          <path d="M12 8 H44 V48 L38 44 L33 48 L28 44 L23 48 L18 44 L12 48 Z" fill="#fef3c7" stroke={S} strokeWidth="2.2" strokeLinejoin="round" />
+          <line x1="18" y1="17" x2="38" y2="17" stroke="#d97706" strokeWidth="2.8" strokeLinecap="round" />
+          <line x1="18" y1="25" x2="38" y2="25" stroke="#64748b" strokeWidth="2" strokeLinecap="round" />
+          <line x1="18" y1="32" x2="31" y2="32" stroke="#64748b" strokeWidth="2" strokeLinecap="round" />
+          <text x="38" y="39" textAnchor="middle" fill="#b45309" fontSize="11" fontWeight="900">₹</text>
+        </svg>
+      );
+    case 'rate-card-maker':
+      return (
+        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+          <rect x="9" y="8" width="38" height="40" rx="5" fill="#fff1f2" stroke={S} strokeWidth="2.2" />
+          <rect x="9" y="8" width="38" height="12" rx="4" fill="#be123c" />
+          <line x1="15" y1="27" x2="31" y2="27" stroke={S} strokeWidth="2.2" strokeLinecap="round" />
+          <line x1="36" y1="27" x2="41" y2="27" stroke="#be123c" strokeWidth="2.6" strokeLinecap="round" />
+          <line x1="15" y1="35" x2="31" y2="35" stroke={S} strokeWidth="2.2" strokeLinecap="round" />
+          <line x1="36" y1="35" x2="41" y2="35" stroke="#be123c" strokeWidth="2.6" strokeLinecap="round" />
+          <line x1="15" y1="42" x2="29" y2="42" stroke={S} strokeWidth="2.2" strokeLinecap="round" />
+        </svg>
+      );
+    case 'smart-calculators':
+      return (
+        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+          <rect x="11" y="7" width="34" height="42" rx="6" fill="#e0f2fe" stroke={S} strokeWidth="2.2" />
+          <rect x="16" y="12" width="24" height="10" rx="2" fill="#0369a1" />
+          <circle cx="19" cy="29" r="3" fill="#fff" stroke={S} strokeWidth="1.6" />
+          <circle cx="28" cy="29" r="3" fill="#fff" stroke={S} strokeWidth="1.6" />
+          <circle cx="37" cy="29" r="3" fill="#f59e0b" stroke={S} strokeWidth="1.6" />
+          <circle cx="19" cy="39" r="3" fill="#fff" stroke={S} strokeWidth="1.6" />
+          <circle cx="28" cy="39" r="3" fill="#fff" stroke={S} strokeWidth="1.6" />
+          <rect x="34" y="36" width="6" height="6" rx="2" fill="#10b981" stroke={S} strokeWidth="1.6" />
+        </svg>
+      );
+    case 'form-checklist-validator':
+      return (
+        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+          <rect x="9" y="8" width="38" height="40" rx="6" fill="#dcfce7" stroke={S} strokeWidth="2.2" />
+          <path d="M16 20 L19 23 L25 17" fill="none" stroke="#15803d" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+          <line x1="29" y1="20" x2="41" y2="20" stroke={S} strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M16 30 L19 33 L25 27" fill="none" stroke="#15803d" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+          <line x1="29" y1="30" x2="41" y2="30" stroke={S} strokeWidth="2.2" strokeLinecap="round" />
+          <rect x="16" y="37" width="8" height="6" rx="1.5" fill="#fff" stroke={S} strokeWidth="1.6" />
+          <line x1="29" y1="40" x2="39" y2="40" stroke={S} strokeWidth="2.2" strokeLinecap="round" />
+        </svg>
+      );
+    case 'marathi-typing-tool':
+      return (
+        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+          <rect x="6" y="15" width="44" height="28" rx="6" fill="#f3e8ff" stroke={S} strokeWidth="2.2" />
+          <rect x="12" y="21" width="7" height="6" rx="1.5" fill="#fff" stroke={S} strokeWidth="1.5" />
+          <rect x="21" y="21" width="7" height="6" rx="1.5" fill="#fff" stroke={S} strokeWidth="1.5" />
+          <rect x="30" y="21" width="7" height="6" rx="1.5" fill="#7c3aed" stroke={S} strokeWidth="1.5" />
+          <rect x="39" y="21" width="6" height="6" rx="1.5" fill="#fff" stroke={S} strokeWidth="1.5" />
+          <rect x="16" y="31" width="24" height="6" rx="2" fill="#7c3aed" stroke={S} strokeWidth="1.6" />
+        </svg>
+      );
     default:
       return (
         <svg viewBox="0 0 56 56" className={className} aria-hidden="true">

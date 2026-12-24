@@ -42,6 +42,7 @@ import { SchemeGuidesModal } from './components/LegalModals/SchemeGuidesModal';
 import { FormPdfDownloadModal } from './components/FormPdfDownloadModal';
 import { AdSenseBanner } from './components/AdSenseBanner';
 import { Footer } from './components/Footer';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { SubscribedCenter } from './types/admin';
 import {
   AccentTheme,
@@ -263,6 +264,7 @@ export default function App() {
   const [isTermsModalOpen, setIsTermsModalOpen] = useState(false);
   const [termsDefaultTab, setTermsDefaultTab] = useState<'terms' | 'disclaimer' | 'about'>('terms');
   const [isSchemeGuidesModalOpen, setIsSchemeGuidesModalOpen] = useState(false);
+  const [selectedGuideId, setSelectedGuideId] = useState<string | undefined>(undefined);
   const [pendingMixpayRef, setPendingMixpayRef] = useState<string | null>(null);
   const [paymentConfirmedNotice, setPaymentConfirmedNotice] = useState(false);
   const [pendingToolPayment, setPendingToolPayment] = useState<{
@@ -474,86 +476,135 @@ export default function App() {
     }
   };
 
-  // Detect return from AmPay / MixPay checkout (?payment_ref=...) or saved sessionStorage ref
+  // Detect return from AmPay / MixPay checkout (?payment_ref=...) or saved session/localStorage ref
   useEffect(() => {
+    const readSavedRef = () => {
+      try {
+        const sRef = sessionStorage.getItem('last_mixpay_ref') || '';
+        if (sRef) return sRef;
+      } catch {
+        // ignore
+      }
+      try {
+        const raw = localStorage.getItem('last_mixpay_ref') || '';
+        if (!raw) return '';
+        const parsed = JSON.parse(raw);
+        if (parsed?.ref && Date.now() - Number(parsed.ts || 0) < 30 * 60 * 1000) {
+          return String(parsed.ref);
+        }
+        localStorage.removeItem('last_mixpay_ref');
+      } catch {
+        // ignore
+      }
+      return '';
+    };
+
+    const readSavedTool = () => {
+      try {
+        return (
+          sessionStorage.getItem('last_mixpay_tool') ||
+          localStorage.getItem('last_mixpay_tool') ||
+          ''
+        );
+      } catch {
+        return '';
+      }
+    };
+
+    const clearSavedPayment = () => {
+      try {
+        sessionStorage.removeItem('last_mixpay_ref');
+        sessionStorage.removeItem('last_mixpay_tool');
+        localStorage.removeItem('last_mixpay_ref');
+        localStorage.removeItem('last_mixpay_tool');
+      } catch {
+        // ignore
+      }
+    };
+
     const params = new URLSearchParams(window.location.search);
     const urlRef =
       params.get('payment_ref') ||
       params.get('reference') ||
+      params.get('ref') ||
       params.get('order_id') ||
+      params.get('orderId') ||
+      params.get('paymentId') ||
+      params.get('payment_id') ||
       '';
-    let savedRef = '';
-    try {
-      savedRef = sessionStorage.getItem('last_mixpay_ref') || '';
-    } catch {
-      savedRef = '';
-    }
-    const refToCheck = (urlRef || savedRef).trim();
+    const refToCheck = (urlRef || readSavedRef()).trim();
     if (!refToCheck || !/^[a-zA-Z0-9_-]{4,80}$/.test(refToCheck)) return;
 
     let cancelled = false;
-    fetch(`/api/payment/status/${encodeURIComponent(refToCheck)}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (cancelled || !data) return;
-        if (data.status === 'paid') {
-          let paidToolId = '';
-          try {
-            paidToolId = sessionStorage.getItem('last_mixpay_tool') || '';
-            sessionStorage.removeItem('last_mixpay_ref');
-            sessionStorage.removeItem('last_mixpay_tool');
-          } catch {
-            // ignore
-          }
-          if (paidToolId) {
-            setUnlockedTools((prev) => {
-              const next = { ...prev, [paidToolId]: true };
-              try {
-                sessionStorage.setItem('unlocked_digital_tools_v1', JSON.stringify(next));
-              } catch {
-                // ignore
-              }
-              return next;
-            });
-            setActiveToolToOpen(paidToolId as DigitalToolType);
-            setToolsOpenDirectly(true);
-            setFormData((prev) => ({ ...prev, activeFormCategory: 'DIGITAL_TOOLS' }));
+    const verifyReturnStatus = () => {
+      fetch(`/api/payment/status/${encodeURIComponent(refToCheck)}`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (cancelled || !data) return;
+          if (data.status === 'paid') {
+            const paidToolId = readSavedTool();
+            clearSavedPayment();
+            if (paidToolId) {
+              setUnlockedTools((prev) => {
+                const next = { ...prev, [paidToolId]: true };
+                try {
+                  sessionStorage.setItem('unlocked_digital_tools_v1', JSON.stringify(next));
+                } catch {
+                  // ignore
+                }
+                return next;
+              });
+              setActiveToolToOpen(paidToolId as DigitalToolType);
+              setToolsOpenDirectly(true);
+              setFormData((prev) => ({ ...prev, activeFormCategory: 'DIGITAL_TOOLS' }));
+              setActiveView('workspace');
+              setPaymentConfirmedNotice(true);
+            } else {
+              setHasPaidCurrentDoc(true);
+              setActiveView('workspace');
+              setPaymentConfirmedNotice(true);
+            }
+            if (urlRef) {
+              const cleanUrl = `${window.location.pathname}${window.location.hash}`;
+              window.history.replaceState({}, '', cleanUrl);
+            }
+          } else if (data.status === 'failed') {
+            clearSavedPayment();
+            if (urlRef) {
+              const cleanUrl = `${window.location.pathname}${window.location.hash}`;
+              window.history.replaceState({}, '', cleanUrl);
+            }
+          } else if (urlRef && data.status === 'pending') {
+            const pendingToolId = readSavedTool();
+            if (pendingToolId) {
+              setActiveToolToOpen(pendingToolId as DigitalToolType);
+              setToolsOpenDirectly(true);
+              setFormData((prev) => ({ ...prev, activeFormCategory: 'DIGITAL_TOOLS' }));
+            }
             setActiveView('workspace');
-            setPaymentConfirmedNotice(true);
-          } else {
-            setHasPaidCurrentDoc(true);
-            setActiveView('workspace');
-            setPaymentConfirmedNotice(true);
+            setPendingMixpayRef(refToCheck);
+            setIsPaymentModalOpen(true);
           }
-          if (urlRef) {
-            const cleanUrl = `${window.location.pathname}${window.location.hash}`;
-            window.history.replaceState({}, '', cleanUrl);
-          }
-        } else if (urlRef && data.status === 'pending') {
-          let pendingToolId = '';
-          try {
-            pendingToolId = sessionStorage.getItem('last_mixpay_tool') || '';
-          } catch {
-            // ignore
-          }
-          if (pendingToolId) {
-            setActiveToolToOpen(pendingToolId as DigitalToolType);
-            setToolsOpenDirectly(true);
-            setFormData((prev) => ({ ...prev, activeFormCategory: 'DIGITAL_TOOLS' }));
-          }
-          setActiveView('workspace');
-          setPendingMixpayRef(refToCheck);
-          setIsPaymentModalOpen(true);
-          const cleanUrl = `${window.location.pathname}${window.location.hash}`;
-          window.history.replaceState({}, '', cleanUrl);
-        }
-      })
-      .catch(() => {
-        // Ignore transient network errors on initial return check
-      });
+        })
+        .catch(() => {
+          // Ignore transient network errors on initial return check
+        });
+    };
+
+    verifyReturnStatus();
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        verifyReturnStatus();
+      }
+    };
+    window.addEventListener('focus', handleVisibility);
+    document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
       cancelled = true;
+      window.removeEventListener('focus', handleVisibility);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, []);
 
@@ -973,7 +1024,14 @@ export default function App() {
               onOpenToolsHub={(section, search) => handleOpenToolsHub(section || 'all', search || '')}
               onOpenSpecificTool={handleOpenSpecificTool}
               onOpenForm={handleCategoryChange}
-              onOpenGuides={() => setIsSchemeGuidesModalOpen(true)}
+              onOpenGuides={() => {
+                setSelectedGuideId(undefined);
+                setIsSchemeGuidesModalOpen(true);
+              }}
+              onOpenGuideById={(guideId) => {
+                setSelectedGuideId(guideId);
+                setIsSchemeGuidesModalOpen(true);
+              }}
             />
           </main>
         ) : formData.activeFormCategory === 'DIGITAL_TOOLS' ? (
@@ -991,6 +1049,7 @@ export default function App() {
                 setPendingToolPayment({ toolId, toolName, amount });
                 try {
                   sessionStorage.setItem('last_mixpay_tool', toolId);
+                  localStorage.setItem('last_mixpay_tool', toolId);
                 } catch {
                   // ignore
                 }
@@ -1519,6 +1578,9 @@ export default function App() {
               try {
                 sessionStorage.setItem('unlocked_digital_tools_v1', JSON.stringify(next));
                 sessionStorage.removeItem('last_mixpay_tool');
+                sessionStorage.removeItem('last_mixpay_ref');
+                localStorage.removeItem('last_mixpay_tool');
+                localStorage.removeItem('last_mixpay_ref');
               } catch {
                 // ignore
               }
@@ -1583,11 +1645,14 @@ export default function App() {
       <SchemeGuidesModal
         isOpen={isSchemeGuidesModalOpen}
         onClose={() => setIsSchemeGuidesModalOpen(false)}
+        initialGuideId={selectedGuideId}
         onSelectFormCategory={(cat) => {
           handleCategoryChange(cat as any);
           setIsSchemeGuidesModalOpen(false);
         }}
       />
+
+      <OfflineIndicator />
     </>
   );
 }
