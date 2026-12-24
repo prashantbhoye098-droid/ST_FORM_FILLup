@@ -14,6 +14,27 @@ import {
   RefreshCw
 } from 'lucide-react';
 
+declare global {
+  interface Window {
+    MixPayCheckout?: {
+      open: (opts: {
+        session: { id: string; token: string; frameUrl: string };
+        fallbackUrl?: string;
+        fallback?: 'auto' | 'none';
+        title?: string;
+        closeOnBackdrop?: boolean;
+        onEvent?: (event: {
+          type?: string;
+          status?: string;
+          final?: boolean;
+          message?: string;
+        }) => void;
+      }) => void;
+      close?: () => void;
+    };
+  }
+}
+
 interface PaymentModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -46,43 +67,90 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   const [utrNumber, setUtrNumber] = useState('');
   const [utrError, setUtrError] = useState('');
 
-  // AmPay / MixPay online checkout state
+  // AmPay / MixPay v1 online checkout state
   const [isCreatingOrder, setIsCreatingOrder] = useState(false);
-  const [mixpayOrder, setMixpayOrder] = useState<{ reference: string; paymentUrl: string } | null>(null);
+  const [mixpayOrder, setMixpayOrder] = useState<{
+    reference: string;
+    paymentUrl: string;
+    transactionId?: string;
+  } | null>(null);
   const [mixpayError, setMixpayError] = useState('');
+  const [redirectWarningOrigin, setRedirectWarningOrigin] = useState('');
   const [isCheckingStatus, setIsCheckingStatus] = useState(false);
 
+  const clearSavedMixpayStorage = useCallback(() => {
+    try {
+      sessionStorage.removeItem('last_mixpay_ref');
+      sessionStorage.removeItem('last_mixpay_tx_id');
+      localStorage.removeItem('last_mixpay_ref');
+      localStorage.removeItem('last_mixpay_tx_id');
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const readSavedTxId = useCallback(() => {
+    try {
+      return (
+        sessionStorage.getItem('last_mixpay_tx_id') ||
+        localStorage.getItem('last_mixpay_tx_id') ||
+        ''
+      );
+    } catch {
+      return '';
+    }
+  }, []);
+
   const checkOrderStatus = useCallback(
-    async (reference: string) => {
+    async (reference: string, transactionId?: string, forceLiveCheck = false) => {
       try {
         setIsCheckingStatus(true);
-        const res = await fetch(`/api/payment/status/${encodeURIComponent(reference)}`);
+        const params = new URLSearchParams();
+        const txId = transactionId || readSavedTxId();
+        if (txId) params.set('id', txId);
+        if (forceLiveCheck) params.set('force', '1');
+        const qs = params.toString();
+        const res = await fetch(
+          `/api/payment/status/${encodeURIComponent(reference)}${qs ? `?${qs}` : ''}`
+        );
         if (!res.ok) return;
         const data = await res.json();
         if (data.status === 'paid') {
           try {
-            sessionStorage.removeItem('last_mixpay_ref');
-            localStorage.removeItem('last_mixpay_ref');
+            window.MixPayCheckout?.close?.();
           } catch {
             // ignore
           }
+          clearSavedMixpayStorage();
           setPaymentSuccess(true);
           setMixpayOrder(null);
+          setRedirectWarningOrigin('');
           onClearInitialReference?.();
           setTimeout(() => {
             setPaymentSuccess(false);
             onUnlockWatermarkForPrint();
             onClose();
           }, 900);
-        } else if (data.status === 'failed') {
+        } else if (
+          data.status === 'failed' ||
+          data.status === 'cancelled' ||
+          data.status === 'expired'
+        ) {
           try {
-            sessionStorage.removeItem('last_mixpay_ref');
-            localStorage.removeItem('last_mixpay_ref');
+            window.MixPayCheckout?.close?.();
           } catch {
             // ignore
           }
-          setMixpayError('पेमेंट अयशस्वी झाले किंवा वेळ संपली. कृपया पुन्हा प्रयत्न करा.');
+          clearSavedMixpayStorage();
+          if (data.status === 'cancelled') {
+            setMixpayError('तुम्ही पेमेंट रद्द केले आहे. कृपया पुन्हा प्रयत्न करा.');
+          } else if (data.status === 'expired') {
+            setMixpayError('पेमेंट लिंकची मुदत संपली आहे. कृपया नवीन पेमेंट सुरू करा.');
+          } else {
+            setMixpayError('पेमेंट अयशस्वी झाले. कृपया पुन्हा प्रयत्न करा.');
+          }
           setMixpayOrder(null);
+          setRedirectWarningOrigin('');
           onClearInitialReference?.();
         }
       } catch {
@@ -91,27 +159,34 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         setIsCheckingStatus(false);
       }
     },
-    [onClose, onUnlockWatermarkForPrint, onClearInitialReference]
+    [onClose, onUnlockWatermarkForPrint, onClearInitialReference, clearSavedMixpayStorage, readSavedTxId]
   );
 
   // Restore pending reference when returning from AmPay redirect
   useEffect(() => {
     if (!isOpen || !initialPaymentReference) return;
+    const savedTxId = readSavedTxId();
     setMixpayOrder((prev) =>
-      prev ? prev : { reference: initialPaymentReference, paymentUrl: '' }
+      prev
+        ? prev
+        : {
+            reference: initialPaymentReference,
+            paymentUrl: '',
+            transactionId: savedTxId || undefined
+          }
     );
-    checkOrderStatus(initialPaymentReference);
-  }, [isOpen, initialPaymentReference, checkOrderStatus]);
+    checkOrderStatus(initialPaymentReference, savedTxId || undefined, true);
+  }, [isOpen, initialPaymentReference, checkOrderStatus, readSavedTxId]);
 
-  // Poll verified order status every 3 seconds AND immediately when returning to this tab
+  // Poll verified order status every 4 seconds AND immediately when returning to this tab
   useEffect(() => {
     if (!isOpen || !mixpayOrder || paymentSuccess) return;
     const timer = window.setInterval(() => {
-      checkOrderStatus(mixpayOrder.reference);
-    }, 3000);
+      checkOrderStatus(mixpayOrder.reference, mixpayOrder.transactionId, false);
+    }, 4000);
     const handleReturnFocus = () => {
       if (document.visibilityState === 'visible') {
-        checkOrderStatus(mixpayOrder.reference);
+        checkOrderStatus(mixpayOrder.reference, mixpayOrder.transactionId, true);
       }
     };
     window.addEventListener('focus', handleReturnFocus);
@@ -128,6 +203,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     if (!isOpen) {
       setMixpayOrder(null);
       setMixpayError('');
+      setRedirectWarningOrigin('');
       setIsCreatingOrder(false);
       setIsCheckingStatus(false);
     }
@@ -207,8 +283,10 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
   const handleStartMixpayPayment = async () => {
     setMixpayError('');
+    setRedirectWarningOrigin('');
     setIsCreatingOrder(true);
     try {
+      const origin = typeof window !== 'undefined' ? window.location.origin : '';
       const returnUrl =
         typeof window !== 'undefined'
           ? `${window.location.origin}${window.location.pathname}`
@@ -220,7 +298,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
           amount: totalAmount,
           description: docDetails.title,
           category: currentCategory,
-          returnUrl
+          returnUrl,
+          origin,
+          embedCheckout: true
         })
       });
       const data = await res.json().catch(() => ({}));
@@ -228,18 +308,55 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         setMixpayError(data.error || 'पेमेंट लिंक तयार करताना त्रुटी आली.');
         return;
       }
+      if (data.redirectWarning === 'REDIRECT_NOT_ALLOWED') {
+        setRedirectWarningOrigin(data.redirectOrigin || origin || 'https://mauliservices.in');
+      }
       try {
         sessionStorage.setItem('last_mixpay_ref', data.reference);
         localStorage.setItem(
           'last_mixpay_ref',
           JSON.stringify({ ref: data.reference, ts: Date.now() })
         );
+        if (data.transactionId) {
+          sessionStorage.setItem('last_mixpay_tx_id', String(data.transactionId));
+          localStorage.setItem('last_mixpay_tx_id', String(data.transactionId));
+        }
       } catch {
         // ignore storage errors
       }
-      setMixpayOrder({ reference: data.reference, paymentUrl: data.paymentUrl });
+      const orderInfo = {
+        reference: String(data.reference),
+        paymentUrl: String(data.paymentUrl),
+        transactionId: data.transactionId ? String(data.transactionId) : undefined
+      };
+      setMixpayOrder(orderInfo);
 
-      // Redirect in the same tab on live domain (outside preview iframe) so AmPay redirects cleanly back here
+      // Prefer official embedded Checkout.js modal when session is issued & script is ready
+      // (auto-falls back to hosted paymentUrl on phones/touch screens).
+      if (
+        data.checkoutSession?.id &&
+        data.checkoutSession?.token &&
+        data.checkoutSession?.frameUrl &&
+        typeof window.MixPayCheckout?.open === 'function'
+      ) {
+        window.MixPayCheckout.open({
+          session: data.checkoutSession,
+          fallbackUrl: orderInfo.paymentUrl,
+          fallback: 'auto',
+          title: 'MAULISERVICES.IN सुरक्षित पेमेंट',
+          closeOnBackdrop: false,
+          onEvent: (e) => {
+            if (e?.type === 'status' && (e.final || e.status === 'paid' || e.status === 'failed' || e.status === 'cancelled' || e.status === 'expired')) {
+              void checkOrderStatus(orderInfo.reference, orderInfo.transactionId, true);
+            } else if (e?.type === 'closed') {
+              void checkOrderStatus(orderInfo.reference, orderInfo.transactionId, true);
+            }
+          }
+        });
+        return;
+      }
+
+      // Redirect in the same tab on live domain (outside preview iframe) so AmPay returns cleanly here
       let isInIframe = false;
       try {
         isInIframe = window.self !== window.top;
@@ -247,7 +364,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         isInIframe = true;
       }
       if (!isInIframe) {
-        window.location.href = data.paymentUrl;
+        window.location.href = orderInfo.paymentUrl;
       }
     } catch {
       setMixpayError('सर्व्हरशी संपर्क होऊ शकला नाही. कृपया पुन्हा प्रयत्न करा.');
@@ -429,7 +546,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                   <button
                     type="button"
                     disabled={isCheckingStatus}
-                    onClick={() => checkOrderStatus(mixpayOrder.reference)}
+                    onClick={() =>
+                      checkOrderStatus(mixpayOrder.reference, mixpayOrder.transactionId, true)
+                    }
                     className="w-full flex items-center justify-center gap-1.5 py-2 px-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs rounded-lg transition-colors cursor-pointer disabled:opacity-60"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isCheckingStatus ? 'animate-spin' : ''}`} />
@@ -438,20 +557,27 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      try {
-                        sessionStorage.removeItem('last_mixpay_ref');
-                        localStorage.removeItem('last_mixpay_ref');
-                      } catch {
-                        // ignore
-                      }
+                      clearSavedMixpayStorage();
                       setMixpayOrder(null);
                       setMixpayError('');
+                      setRedirectWarningOrigin('');
                       onClearInitialReference?.();
                     }}
                     className="w-full text-[11px] text-indigo-100 hover:text-white underline cursor-pointer"
                   >
                     नवीन पेमेंट लिंक तयार करा
                   </button>
+                </div>
+              )}
+
+              {redirectWarningOrigin && (
+                <div className="p-2.5 bg-amber-400/20 border border-amber-300/60 rounded-xl text-[11px] font-semibold text-amber-100 flex items-start gap-1.5 leading-snug">
+                  <AlertCircle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                  <span>
+                    आपोआप परत येण्यासाठी AmPay डॅशबोर्ड → Setup → Redirect URLs मध्ये{' '}
+                    <span className="font-mono font-bold text-white">{redirectWarningOrigin}</span>{' '}
+                    जोडा. सध्या वरील स्थिती तपासणी बटणाने पेमेंट लगेच कन्फर्म होईल.
+                  </span>
                 </div>
               )}
 

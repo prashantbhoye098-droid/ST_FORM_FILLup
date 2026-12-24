@@ -246,94 +246,247 @@ function buildSafeReturnUrl(rawReturnUrl, reference, reqHeaders) {
   }
 }
 
-// ---- MixPay / AmPay Helpers ----
+const TX_ID_RE = /^[a-fA-F0-9]{16,40}$/;
+
+function buildSafeOrigin(rawOrigin, reqHeaders) {
+  const candidate =
+    typeof rawOrigin === 'string' && rawOrigin.trim()
+      ? rawOrigin.trim()
+      : (process.env.APP_URL || '').trim();
+  if (!candidate) return undefined;
+  try {
+    const parsed = new URL(candidate);
+    const reqHost = String(
+      getHeaderValue(reqHeaders, 'x-forwarded-host') ||
+        getHeaderValue(reqHeaders, 'host') ||
+        ''
+    )
+      .split(',')[0]
+      .trim();
+    const isSameHost = Boolean(reqHost && parsed.host === reqHost);
+    if (parsed.protocol !== 'https:' && !(isSameHost && parsed.protocol === 'http:')) {
+      return undefined;
+    }
+    if (!isSameHost && isPrivateOrLoopbackHost(parsed.hostname)) {
+      return undefined;
+    }
+    return parsed.origin;
+  } catch {
+    return undefined;
+  }
+}
+
+function getSafeOriginFromUrl(rawUrl) {
+  if (!rawUrl) return '';
+  try {
+    return new URL(rawUrl).origin;
+  } catch {
+    return '';
+  }
+}
+
+// ---- MixPay / AmPay v1 Helpers ----
 function normalizeRemoteStatus(rawStatus) {
   if (typeof rawStatus !== 'string') return null;
   const s = rawStatus.trim().toLowerCase();
   if (['paid', 'succeeded', 'success', 'completed', 'captured', 'verified', 'settled'].includes(s)) {
     return 'paid';
   }
-  if (['failed', 'expired', 'cancelled', 'canceled', 'declined', 'rejected'].includes(s)) {
+  if (s === 'cancelled' || s === 'canceled') return 'cancelled';
+  if (s === 'expired') return 'expired';
+  if (['failed', 'declined', 'rejected'].includes(s)) {
     return 'failed';
   }
-  if (['pending', 'open', 'created', 'processing', 'awaiting_payment', 'initiated'].includes(s)) {
+  if (['created', 'link_ready', 'initializing', 'qr_ready', 'pending', 'unknown', 'open', 'processing', 'awaiting_payment', 'initiated'].includes(s)) {
     return 'pending';
   }
   return null;
 }
 
-function extractStatusFromPayload(data, reference) {
-  if (!data || typeof data !== 'object') return null;
-  const direct =
-    data.status ??
-    data.paymentStatus ??
-    data.state ??
-    data.data?.status ??
-    data.data?.paymentStatus ??
-    data.data?.state ??
-    data.payment?.status;
-  const normalizedDirect = normalizeRemoteStatus(direct);
-  if (normalizedDirect) return normalizedDirect;
-  if (data.paid === true || data.data?.paid === true) return 'paid';
+function isFinalStatus(normalizedStatus) {
+  return ['paid', 'failed', 'cancelled', 'expired'].includes(normalizedStatus);
+}
 
+function extractTxObject(data, reference) {
+  if (!data || typeof data !== 'object') return null;
+  if (data.data?.transaction && typeof data.data.transaction === 'object') {
+    return data.data.transaction;
+  }
+  if (data.transaction && typeof data.transaction === 'object') {
+    return data.transaction;
+  }
+  const inner = data.data && !Array.isArray(data.data) && typeof data.data === 'object' ? data.data : data;
+  if (inner.status || inner.id || inner.paymentUrl) {
+    return inner;
+  }
   const list = Array.isArray(data.data)
     ? data.data
-    : Array.isArray(data.payments)
-      ? data.payments
-      : Array.isArray(data.items)
-        ? data.items
-        : null;
-
-  if (list) {
-    const match = list.find((item) => item && typeof item === 'object' && item.reference === reference);
-    if (match) {
-      return normalizeRemoteStatus(match.status ?? match.paymentStatus ?? match.state);
-    }
+    : Array.isArray(data.transactions)
+      ? data.transactions
+      : Array.isArray(data.payments)
+        ? data.payments
+        : Array.isArray(data.items)
+          ? data.items
+          : null;
+  if (list && reference) {
+    return (
+      list.find((item) => item && typeof item === 'object' && item.reference === reference) ||
+      null
+    );
   }
   return null;
 }
 
-async function checkMixpayRemoteStatus(reference, upstreamId) {
+function mapAmpayErrorCode(code, fallbackMessage, redirectOrigin) {
+  switch (String(code || '').toUpperCase()) {
+    case 'REDIRECT_NOT_ALLOWED':
+      return `AmPay डॅशबोर्डमध्ये Setup → Redirect URLs मध्ये "${redirectOrigin || 'https://mauliservices.in'}" ही URL जोडलेली नाही.`;
+    case 'ORIGIN_NOT_ALLOWED':
+      return `AmPay डॅशबोर्डमध्ये Setup → Embedded checkout मध्ये "${redirectOrigin || 'https://mauliservices.in'}" ही origin जोडलेली नाही.`;
+    case 'API_KEY_INVALID':
+    case 'API_KEY_EXPIRED':
+      return 'AmPay API Key (MIXPAY_KEY) अवैध किंवा मुदतबाह्य आहे. कृपया Vercel Env मध्ये तपासा.';
+    case 'INSUFFICIENT_SCOPE':
+      return 'AmPay API Key ला आवश्यक परवानगी (payments:write / payments:read) नाही.';
+    case 'LIVE_NOT_ACTIVE':
+    case 'ACCOUNT_INACTIVE':
+      return 'तुमचे AmPay Live खाते सध्या सक्रिय नाही. कृपया AmPay डॅशबोर्ड तपासा.';
+    case 'INSUFFICIENT_BALANCE':
+      return '₹९९ पेक्षा जास्त रकमेसाठी AmPay वॉलेटमध्ये किमान ₹२ शिल्लक असणे आवश्यक आहे.';
+    case 'IDEMPOTENCY_CONFLICT':
+    case 'OPERATION_IN_PROGRESS':
+      return 'ही पेमेंट विनंती आधीच प्रक्रियेत आहे. कृपया काही सेकंदांनी पुन्हा प्रयत्न करा.';
+    case 'RATE_LIMITED':
+      return 'खूप जास्त विनंत्या आल्या आहेत. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा.';
+    case 'TRANSACTION_NOT_FOUND':
+      return 'हा पेमेंट व्यवहार AmPay सर्व्हरवर सापडला नाही.';
+    default:
+      return fallbackMessage || 'पेमेंट गेटवेकडून त्रुटी आली. कृपया पुन्हा प्रयत्न करा.';
+  }
+}
+
+async function fetchAmpayJson(url, options) {
+  const res = await fetch(url, options);
+  const text = await res.text();
+  let json = {};
+  try {
+    json = text ? JSON.parse(text) : {};
+  } catch {
+    json = {};
+  }
+  return { res, json };
+}
+
+/**
+ * Official AmPay / MixPay v1 status verification.
+ * 1. Uses GET /payment/{id} if we know the 24-hex transaction id.
+ * 2. Otherwise uses POST /payment/all with { search: reference, limit: 10 } (recovers cleanly from Vercel cold starts!).
+ * 3. Calls POST /payment/{id}/check only when still non-final AND throttled (>= 10s, or >= 3s when forceCheck=true).
+ */
+async function checkMixpayRemoteStatus(reference, upstreamId, { forceCheck = false, lastLiveCheckAt = 0 } = {}) {
   const apiBase = getValidatedMixpayBaseUrl();
   const apiKey = (process.env.MIXPAY_KEY || '').trim();
   if (!apiBase || !apiKey) return null;
 
-  const candidatePaths = [];
-  if (upstreamId && REFERENCE_RE.test(upstreamId)) {
-    candidatePaths.push(`/payment/${encodeURIComponent(upstreamId)}`);
-    candidatePaths.push(`/payments/${encodeURIComponent(upstreamId)}`);
-  }
-  candidatePaths.push(`/payment/status/${encodeURIComponent(reference)}`);
-  candidatePaths.push(`/payment/${encodeURIComponent(reference)}`);
-  candidatePaths.push(`/payments/${encodeURIComponent(reference)}`);
-  candidatePaths.push(`/payment?reference=${encodeURIComponent(reference)}`);
-  candidatePaths.push(`/payments?reference=${encodeURIComponent(reference)}`);
+  const authHeaders = {
+    Authorization: `Bearer ${apiKey}`,
+    Accept: 'application/json',
+  };
 
-  for (const relPath of candidatePaths) {
+  let tx = null;
+  let knownId = upstreamId && TX_ID_RE.test(upstreamId) ? upstreamId : '';
+
+  // Step 1: Fast stored lookup by 24-hex transaction id
+  if (knownId) {
     try {
-      const r = await fetch(`${apiBase}${relPath}`, {
+      const { res, json } = await fetchAmpayJson(`${apiBase}/payment/${encodeURIComponent(knownId)}`, {
         method: 'GET',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          Accept: 'application/json',
-        },
+        headers: authHeaders,
       });
-      if (!r.ok) continue;
-      const text = await r.text();
-      if (!text) continue;
-      let json;
-      try {
-        json = JSON.parse(text);
-      } catch {
-        continue;
+      if (res.ok) {
+        const candidate = extractTxObject(json, reference);
+        if (candidate && (!candidate.reference || candidate.reference === reference)) {
+          tx = candidate;
+        }
       }
-      const detected = extractStatusFromPayload(json, reference);
-      if (detected) return detected;
     } catch {
-      // Try next endpoint quietly
+      // Fall through to search
     }
   }
-  return null;
+
+  // Step 2: Serverless cold-start recovery via official POST /payment/all search
+  if (!tx) {
+    try {
+      const { res, json } = await fetchAmpayJson(`${apiBase}/payment/all`, {
+        method: 'POST',
+        headers: {
+          ...authHeaders,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ search: reference, limit: 10 }),
+      });
+      if (res.ok) {
+        const found = extractTxObject(json, reference);
+        if (found && found.reference === reference) {
+          tx = found;
+          if (typeof found.id === 'string' && TX_ID_RE.test(found.id)) {
+            knownId = found.id;
+          }
+        }
+      }
+    } catch {
+      // Ignore transient errors
+    }
+  }
+
+  let normalized = normalizeRemoteStatus(tx?.status);
+  let didLiveCheck = false;
+
+  // Step 3: Ask gateway directly via official POST /payment/{id}/check only when non-final and throttled
+  const now = Date.now();
+  const minCooldown = forceCheck ? 3000 : 10000;
+  const shouldRunLiveCheck =
+    Boolean(knownId) &&
+    (!normalized || !isFinalStatus(normalized)) &&
+    now - (lastLiveCheckAt || 0) >= minCooldown;
+
+  if (shouldRunLiveCheck) {
+    try {
+      didLiveCheck = true;
+      const { res, json } = await fetchAmpayJson(`${apiBase}/payment/${encodeURIComponent(knownId)}/check`, {
+        method: 'POST',
+        headers: {
+          ...authHeaders,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({}),
+      });
+      if (res.ok) {
+        const checked = extractTxObject(json, reference);
+        if (checked) {
+          tx = checked;
+          normalized = normalizeRemoteStatus(checked.status) || normalized;
+        }
+      }
+    } catch {
+      // Keep previous stored status
+    }
+  }
+
+  if (!tx && !normalized) return null;
+
+  return {
+    status: normalized || 'pending',
+    rawStatus: typeof tx?.status === 'string' ? tx.status : undefined,
+    final: Boolean(tx?.final) || isFinalStatus(normalized),
+    upstreamId: typeof tx?.id === 'string' ? tx.id : knownId || undefined,
+    amount: tx?.amount !== undefined ? String(tx.amount) : undefined,
+    amountPaise: typeof tx?.amountPaise === 'number' ? tx.amountPaise : undefined,
+    paidAt: typeof tx?.paidAt === 'string' ? tx.paidAt : undefined,
+    mode: typeof tx?.mode === 'string' ? tx.mode : undefined,
+    didLiveCheck,
+    verifiedBy: didLiveCheck ? 'api_check' : 'api',
+  };
 }
 
 function verifyMixpaySignature(rawBody, header, secret, toleranceSeconds = 300) {
@@ -726,16 +879,19 @@ export default async function handler(req, res) {
       const apiConfigured = Boolean(getValidatedMixpayBaseUrl());
       const keyConfigured = Boolean((process.env.MIXPAY_KEY || '').trim());
       const webhookSecretConfigured = Boolean((process.env.MIXPAY_WEBHOOK_SECRET || '').trim());
+      const appUrlConfigured = Boolean((process.env.APP_URL || '').trim());
       return sendJson(res, 200, {
         provider: 'ampay-mixpay',
+        apiVersion: 'v1',
         apiConfigured,
         keyConfigured,
         webhookSecretConfigured,
+        appUrlConfigured,
         ready: apiConfigured && keyConfigured && webhookSecretConfigured,
       });
     }
 
-    // 2. POST /api/payment/webhook (raw body HMAC-SHA256 verification)
+    // 2. POST /api/payment/webhook (official AmPay / MixPay v1 raw-body HMAC-SHA256 verification)
     if (pathname === '/api/payment/webhook') {
       if (method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
       const secret = (process.env.MIXPAY_WEBHOOK_SECRET || '').trim();
@@ -751,9 +907,7 @@ export default async function handler(req, res) {
       const signatureHeader =
         getHeaderValue(req.headers, 'x-mixpay-signature') ||
         getHeaderValue(req.headers, 'mixpay-signature') ||
-        getHeaderValue(req.headers, 'x-ampay-signature') ||
-        getHeaderValue(req.headers, 'x-webhook-signature') ||
-        getHeaderValue(req.headers, 'x-signature');
+        getHeaderValue(req.headers, 'x-ampay-signature');
 
       if (!rawBody || !verifyMixpaySignature(rawBody, signatureHeader, secret)) {
         return sendJson(res, 401, { error: 'Invalid webhook signature' });
@@ -766,62 +920,113 @@ export default async function handler(req, res) {
         return sendJson(res, 400, { error: 'Invalid JSON payload' });
       }
 
-      const eventId = typeof payload.id === 'string' ? payload.id : '';
-      if (eventId && processedWebhookEvents.has(eventId)) {
+      const deliveryId = String(getHeaderValue(req.headers, 'x-mixpay-delivery') || '').trim();
+      const eventId = typeof payload.id === 'string' ? payload.id.trim() : '';
+      const dedupeKeys = [deliveryId && `del:${deliveryId}`, eventId && `evt:${eventId}`].filter(Boolean);
+      if (dedupeKeys.some((k) => processedWebhookEvents.has(k))) {
         return sendJson(res, 200, { received: true, duplicate: true });
       }
 
-      const eventType = String(payload.event || payload.type || '');
-      const referenceRaw =
-        payload.data?.reference ||
-        payload.data?.object?.reference ||
-        payload.data?.payment?.reference ||
-        payload.reference ||
-        '';
+      const eventType = String(
+        getHeaderValue(req.headers, 'x-mixpay-event') || payload.event || payload.type || ''
+      ).trim();
+
+      if (eventType === 'webhook.ping') {
+        dedupeKeys.forEach((k) => processedWebhookEvents.add(k));
+        pruneWarmMaps();
+        return sendJson(res, 200, { received: true, ping: true });
+      }
+
+      // Official AmPay v1 schema: payload.data.transaction.{ id, status, amountPaise, reference }
+      const tx =
+        payload.data?.transaction ||
+        payload.data?.object ||
+        payload.data?.payment ||
+        payload.data ||
+        {};
+      const referenceRaw = tx.reference || payload.reference || '';
       const reference = typeof referenceRaw === 'string' ? referenceRaw.trim() : '';
-      const upstreamIdRaw =
-        payload.data?.id ||
-        payload.data?.paymentId ||
-        payload.data?.object?.id ||
-        payload.paymentId ||
-        '';
+      const upstreamIdRaw = tx.id || tx.paymentId || payload.data?.id || '';
       const upstreamId = typeof upstreamIdRaw === 'string' ? upstreamIdRaw.trim() : undefined;
+      const amountPaise = typeof tx.amountPaise === 'number' ? tx.amountPaise : undefined;
+      const txStatus = normalizeRemoteStatus(tx.status);
 
       if (reference && REFERENCE_RE.test(reference)) {
         const existing = warmOrders.get(reference);
-        if (eventType === 'payment.succeeded') {
+        const now = Date.now();
+        const isPaid = eventType === 'payment.succeeded' || txStatus === 'paid';
+        const isTerminalFailure =
+          ['payment.failed', 'payment.expired', 'payment.cancelled'].includes(eventType) ||
+          ['failed', 'expired', 'cancelled'].includes(txStatus || '');
+
+        if (isPaid) {
+          const amountStr =
+            typeof tx.amount === 'string'
+              ? tx.amount
+              : amountPaise !== undefined
+                ? (amountPaise / 100).toFixed(2)
+                : existing?.amount || '';
           if (existing) {
             existing.status = 'paid';
+            existing.final = true;
             existing.verifiedBy = 'webhook';
             existing.upstreamId = existing.upstreamId || upstreamId;
-            existing.updatedAt = Date.now();
+            existing.amountPaise = existing.amountPaise ?? amountPaise;
+            if (!existing.amount && amountStr) existing.amount = amountStr;
+            existing.mode = payload.mode || existing.mode;
+            existing.updatedAt = now;
           } else {
             warmOrders.set(reference, {
               reference,
               upstreamId,
-              amount: String(payload.data?.amount || ''),
+              amount: amountStr,
+              amountPaise,
               description: 'Verified via webhook',
               status: 'paid',
+              final: true,
+              mode: payload.mode,
               verifiedBy: 'webhook',
-              createdAt: Date.now(),
-              updatedAt: Date.now(),
+              createdAt: now,
+              updatedAt: now,
             });
           }
-        } else if (['payment.failed', 'payment.expired', 'payment.cancelled'].includes(eventType)) {
+        } else if (isTerminalFailure) {
+          const failStatus =
+            eventType === 'payment.cancelled' || txStatus === 'cancelled'
+              ? 'cancelled'
+              : eventType === 'payment.expired' || txStatus === 'expired'
+                ? 'expired'
+                : 'failed';
           if (existing && existing.status !== 'paid') {
-            existing.status = 'failed';
+            existing.status = failStatus;
+            existing.final = true;
             existing.verifiedBy = 'webhook';
-            existing.updatedAt = Date.now();
+            existing.upstreamId = existing.upstreamId || upstreamId;
+            existing.updatedAt = now;
+          } else if (!existing) {
+            warmOrders.set(reference, {
+              reference,
+              upstreamId,
+              amount: amountPaise !== undefined ? (amountPaise / 100).toFixed(2) : '',
+              amountPaise,
+              description: 'Verified via webhook',
+              status: failStatus,
+              final: true,
+              mode: payload.mode,
+              verifiedBy: 'webhook',
+              createdAt: now,
+              updatedAt: now,
+            });
           }
         }
       }
 
-      if (eventId) processedWebhookEvents.add(eventId);
+      dedupeKeys.forEach((k) => processedWebhookEvents.add(k));
       pruneWarmMaps();
       return sendJson(res, 200, { received: true });
     }
 
-    // 3. POST /api/payment/create
+    // 3. POST /api/payment/create (official AmPay / MixPay v1 contract + optional Checkout.js session)
     if (pathname === '/api/payment/create') {
       if (method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
       const apiBase = getValidatedMixpayBaseUrl();
@@ -847,17 +1052,33 @@ export default async function handler(req, res) {
 
       const amount = rawAmount.toFixed(2);
       const rawDesc = typeof body?.description === 'string' ? body.description.trim() : '';
-      const description = (rawDesc || 'mauliservices.in Form Payment').slice(0, 120);
+      const description = (rawDesc || 'MAULISERVICES.IN Form Payment').slice(0, 200);
       const reference = `ms-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
-      const returnUrl = buildSafeReturnUrl(body?.returnUrl, reference, req.headers);
+      const redirectUrl = buildSafeReturnUrl(body?.returnUrl, reference, req.headers);
+      const redirectOrigin = getSafeOriginFromUrl(redirectUrl);
+      const embedOrigin = buildSafeOrigin(body?.origin || redirectUrl, req.headers);
       const endpoint = `${apiBase}/payment/create`;
 
-      const postCreate = async (redirectFieldName) => {
+      // Optional sanitized customer info
+      let customer;
+      if (body?.customer && typeof body.customer === 'object') {
+        const cName = clampStr(body.customer.name, 80).trim();
+        const cEmail = clampStr(body.customer.email, 120).trim();
+        const cPhone = String(body.customer.phone || '').replace(/\D/g, '').slice(-10);
+        const built = {};
+        if (cName) built.name = cName;
+        if (cEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cEmail)) built.email = cEmail;
+        if (cPhone.length === 10) built.phone = cPhone;
+        if (Object.keys(built).length > 0) customer = built;
+      }
+
+      const postCreate = async (includeRedirect) => {
         const payload = { amount, reference, description };
-        if (redirectFieldName && returnUrl) {
-          payload[redirectFieldName] = returnUrl;
+        if (customer) payload.customer = customer;
+        if (includeRedirect && redirectUrl) {
+          payload.redirectUrl = redirectUrl;
         }
-        const upstreamRes = await fetch(endpoint, {
+        return fetchAmpayJson(endpoint, {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${apiKey}`,
@@ -866,94 +1087,117 @@ export default async function handler(req, res) {
           },
           body: JSON.stringify(payload),
         });
-        const responseText = await upstreamRes.text();
-        let data = {};
-        try {
-          data = responseText ? JSON.parse(responseText) : {};
-        } catch {
-          data = {};
-        }
-        return { upstreamRes, data };
       };
 
       try {
-        const redirectCandidates = returnUrl
-          ? ['returnUrl', 'redirectUrl', 'return_url', 'successUrl', null]
-          : [null];
-        let upstreamRes = null;
-        let data = {};
-        let acceptedRedirectField = null;
+        let { res: upstreamRes, json: data } = await postCreate(Boolean(redirectUrl));
+        let redirectUrlAccepted = Boolean(redirectUrl);
+        let redirectWarning = null;
 
-        for (const fieldName of redirectCandidates) {
-          const attempt = await postCreate(fieldName);
-          upstreamRes = attempt.upstreamRes;
-          data = attempt.data;
-          if (upstreamRes.ok) {
-            acceptedRedirectField = fieldName;
-            break;
-          }
-          if (!fieldName || (upstreamRes.status !== 400 && upstreamRes.status !== 422)) {
-            break;
-          }
-          const errText = JSON.stringify(data).toLowerCase();
-          const isUnknownRedirectField =
-            errText.includes('return') ||
-            errText.includes('redirect') ||
-            errText.includes('success') ||
-            errText.includes('unknown') ||
-            errText.includes('unexpected') ||
-            errText.includes('additional') ||
-            errText.includes('not allowed');
-          if (!isUnknownRedirectField) {
-            break;
-          }
+        // If AmPay rejects redirectUrl because origin isn't allowlisted yet, retry ONCE without it
+        // AND surface an explicit warning so the admin knows to add it in Setup → Redirect URLs.
+        const errCode = String(data?.meta?.code || '').toUpperCase();
+        if (
+          !upstreamRes.ok &&
+          redirectUrl &&
+          upstreamRes.status === 400 &&
+          errCode === 'REDIRECT_NOT_ALLOWED'
+        ) {
+          redirectWarning = 'REDIRECT_NOT_ALLOWED';
+          redirectUrlAccepted = false;
+          const retry = await postCreate(false);
+          upstreamRes = retry.res;
+          data = retry.json;
         }
 
-        if (!upstreamRes || !upstreamRes.ok) {
-          const message =
+        if (!upstreamRes.ok) {
+          const finalErrCode = String(data?.meta?.code || '').toUpperCase();
+          const upstreamMsg =
             typeof data?.message === 'string'
               ? data.message
               : typeof data?.error === 'string'
                 ? data.error
-                : 'पेमेंट लिंक तयार करताना त्रुटी आली.';
-          return sendJson(res, 502, { error: message });
+                : '';
+          const friendly = mapAmpayErrorCode(finalErrCode, upstreamMsg, redirectOrigin);
+          return sendJson(res, upstreamRes.status === 409 ? 409 : 502, {
+            error: friendly,
+            code: finalErrCode || undefined,
+          });
         }
 
-        const paymentUrl =
-          typeof data.paymentUrl === 'string'
-            ? data.paymentUrl
-            : typeof data.data?.paymentUrl === 'string'
-              ? data.data.paymentUrl
-              : '';
-
+        const tx = data?.data && typeof data.data === 'object' ? data.data : data;
+        const paymentUrl = typeof tx?.paymentUrl === 'string' ? tx.paymentUrl : '';
         if (!paymentUrl || !isSafeHttpsUrl(paymentUrl)) {
           return sendJson(res, 502, { error: 'पेमेंट गेटवेकडून वैध paymentUrl मिळाली नाही.' });
         }
 
-        const upstreamIdRaw =
-          data.id ?? data.paymentId ?? data.payment_id ?? data.data?.id ?? data.data?.paymentId ?? '';
         const upstreamId =
-          typeof upstreamIdRaw === 'string' && upstreamIdRaw.trim() ? upstreamIdRaw.trim() : undefined;
+          typeof tx?.id === 'string' && tx.id.trim() ? tx.id.trim() : undefined;
+        const amountPaise =
+          typeof tx?.amountPaise === 'number' ? tx.amountPaise : Math.round(rawAmount * 100);
+        const now = Date.now();
 
         warmOrders.set(reference, {
           reference,
           upstreamId,
-          amount,
+          amount: typeof tx?.amount === 'string' ? tx.amount : amount,
+          amountPaise,
           description,
-          status: 'pending',
+          status: normalizeRemoteStatus(tx?.status) || 'pending',
+          final: Boolean(tx?.final),
+          mode: typeof tx?.mode === 'string' ? tx.mode : undefined,
           paymentUrl,
-          createdAt: Date.now(),
-          updatedAt: Date.now(),
+          createdAt: now,
+          updatedAt: now,
         });
         pruneWarmMaps();
 
+        // Optional: create official embedded Checkout.js session when requested
+        let checkoutSession = null;
+        let sessionWarning = null;
+        if (body?.embedCheckout === true && upstreamId && TX_ID_RE.test(upstreamId) && embedOrigin) {
+          try {
+            const { res: sessRes, json: sessData } = await fetchAmpayJson(
+              `${apiBase}/payment/${encodeURIComponent(upstreamId)}/session`,
+              {
+                method: 'POST',
+                headers: {
+                  Authorization: `Bearer ${apiKey}`,
+                  'Idempotency-Key': `session-${reference}`,
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ origin: embedOrigin }),
+              }
+            );
+            const sessObj = sessData?.data && typeof sessData.data === 'object' ? sessData.data : sessData;
+            if (sessRes.ok && sessObj?.id && sessObj?.token && sessObj?.frameUrl && isSafeHttpsUrl(sessObj.frameUrl)) {
+              checkoutSession = {
+                id: String(sessObj.id),
+                token: String(sessObj.token),
+                frameUrl: String(sessObj.frameUrl),
+              };
+            } else if (!sessRes.ok) {
+              sessionWarning = String(sessData?.meta?.code || 'SESSION_UNAVAILABLE');
+            }
+          } catch {
+            sessionWarning = 'SESSION_UNAVAILABLE';
+          }
+        }
+
         return sendJson(res, 200, {
           reference,
-          amount,
+          transactionId: upstreamId,
+          amount: typeof tx?.amount === 'string' ? tx.amount : amount,
+          amountPaise,
+          mode: typeof tx?.mode === 'string' ? tx.mode : undefined,
           paymentUrl,
-          returnUrl,
-          returnUrlAccepted: Boolean(acceptedRedirectField),
-          status: 'pending',
+          redirectUrl: redirectUrlAccepted ? redirectUrl : null,
+          redirectOrigin: redirectOrigin || null,
+          redirectUrlAccepted,
+          redirectWarning,
+          checkoutSession,
+          sessionWarning,
+          status: normalizeRemoteStatus(tx?.status) || 'pending',
         });
       } catch (err) {
         console.error('MixPay create error:', err instanceof Error ? err.message : 'unknown');
@@ -961,7 +1205,7 @@ export default async function handler(req, res) {
       }
     }
 
-    // 4. GET /api/payment/status/:reference
+    // 4. GET /api/payment/status/:reference (supports ?id=<24hex>&force=1 for cold-start-proof confirmation)
     if (pathname.startsWith('/api/payment/status/')) {
       if (method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
       const reference = decodeURIComponent(pathname.slice('/api/payment/status/'.length)).trim();
@@ -969,35 +1213,64 @@ export default async function handler(req, res) {
         return sendJson(res, 400, { error: 'Invalid reference format' });
       }
 
+      const reqUrl = new URL(req.url || '/', 'http://localhost');
+      const queryTxId = String(reqUrl.searchParams.get('id') || '').trim();
+      const safeQueryTxId = TX_ID_RE.test(queryTxId) ? queryTxId : undefined;
+      const forceCheck = reqUrl.searchParams.get('force') === '1';
+
       let order = warmOrders.get(reference);
-      if (order && order.status === 'paid') {
+      if (order && isFinalStatus(order.status)) {
         return sendJson(res, 200, {
           reference: order.reference,
+          transactionId: order.upstreamId || safeQueryTxId,
           amount: order.amount,
-          status: 'paid',
+          amountPaise: order.amountPaise,
+          status: order.status,
+          final: true,
+          mode: order.mode,
           verifiedBy: order.verifiedBy || 'webhook',
           updatedAt: order.updatedAt,
         });
       }
 
       const now = Date.now();
-      const shouldQueryRemote = !order?.lastRemoteCheckAt || now - order.lastRemoteCheckAt >= 2500;
+      const minPollGap = forceCheck ? 1500 : 2500;
+      const shouldQueryRemote = !order?.lastRemoteCheckAt || now - order.lastRemoteCheckAt >= minPollGap;
       if (shouldQueryRemote) {
         if (order) order.lastRemoteCheckAt = now;
-        const remoteStatus = await checkMixpayRemoteStatus(reference, order?.upstreamId);
-        if (remoteStatus) {
+        const remote = await checkMixpayRemoteStatus(
+          reference,
+          order?.upstreamId || safeQueryTxId,
+          {
+            forceCheck,
+            lastLiveCheckAt: order?.lastLiveCheckAt || 0,
+          }
+        );
+        if (remote) {
           if (order) {
-            order.status = remoteStatus;
-            order.verifiedBy = 'api';
+            order.status = remote.status;
+            order.final = remote.final;
+            order.upstreamId = order.upstreamId || remote.upstreamId;
+            if (!order.amount && remote.amount) order.amount = remote.amount;
+            order.amountPaise = order.amountPaise ?? remote.amountPaise;
+            order.mode = order.mode || remote.mode;
+            order.verifiedBy = remote.verifiedBy;
+            order.lastRemoteCheckAt = now;
+            if (remote.didLiveCheck) order.lastLiveCheckAt = now;
             order.updatedAt = now;
           } else {
             order = {
               reference,
-              amount: '',
-              description: 'Verified via API status check',
-              status: remoteStatus,
-              verifiedBy: 'api',
+              upstreamId: remote.upstreamId || safeQueryTxId,
+              amount: remote.amount || '',
+              amountPaise: remote.amountPaise,
+              description: 'Verified via AmPay v1 API',
+              status: remote.status,
+              final: remote.final,
+              mode: remote.mode,
+              verifiedBy: remote.verifiedBy,
               lastRemoteCheckAt: now,
+              lastLiveCheckAt: remote.didLiveCheck ? now : 0,
               createdAt: now,
               updatedAt: now,
             };
@@ -1008,12 +1281,22 @@ export default async function handler(req, res) {
       }
 
       if (!order) {
-        return sendJson(res, 200, { reference, status: 'pending', verifiedBy: null });
+        return sendJson(res, 200, {
+          reference,
+          transactionId: safeQueryTxId,
+          status: 'pending',
+          final: false,
+          verifiedBy: null,
+        });
       }
       return sendJson(res, 200, {
         reference: order.reference,
+        transactionId: order.upstreamId || safeQueryTxId,
         amount: order.amount,
+        amountPaise: order.amountPaise,
         status: order.status,
+        final: isFinalStatus(order.status),
+        mode: order.mode,
         verifiedBy: order.verifiedBy || null,
         updatedAt: order.updatedAt,
       });

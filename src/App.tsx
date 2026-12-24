@@ -511,11 +511,25 @@ export default function App() {
       }
     };
 
+    const readSavedTxId = () => {
+      try {
+        return (
+          sessionStorage.getItem('last_mixpay_tx_id') ||
+          localStorage.getItem('last_mixpay_tx_id') ||
+          ''
+        );
+      } catch {
+        return '';
+      }
+    };
+
     const clearSavedPayment = () => {
       try {
         sessionStorage.removeItem('last_mixpay_ref');
+        sessionStorage.removeItem('last_mixpay_tx_id');
         sessionStorage.removeItem('last_mixpay_tool');
         localStorage.removeItem('last_mixpay_ref');
+        localStorage.removeItem('last_mixpay_tx_id');
         localStorage.removeItem('last_mixpay_tool');
       } catch {
         // ignore
@@ -537,7 +551,11 @@ export default function App() {
 
     let cancelled = false;
     const verifyReturnStatus = () => {
-      fetch(`/api/payment/status/${encodeURIComponent(refToCheck)}`)
+      const savedTxId = readSavedTxId();
+      const qs = new URLSearchParams();
+      if (savedTxId) qs.set('id', savedTxId);
+      qs.set('force', '1');
+      fetch(`/api/payment/status/${encodeURIComponent(refToCheck)}?${qs.toString()}`)
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (cancelled || !data) return;
@@ -568,7 +586,11 @@ export default function App() {
               const cleanUrl = `${window.location.pathname}${window.location.hash}`;
               window.history.replaceState({}, '', cleanUrl);
             }
-          } else if (data.status === 'failed') {
+          } else if (
+            data.status === 'failed' ||
+            data.status === 'cancelled' ||
+            data.status === 'expired'
+          ) {
             clearSavedPayment();
             if (urlRef) {
               const cleanUrl = `${window.location.pathname}${window.location.hash}`;
@@ -1579,8 +1601,10 @@ export default function App() {
                 sessionStorage.setItem('unlocked_digital_tools_v1', JSON.stringify(next));
                 sessionStorage.removeItem('last_mixpay_tool');
                 sessionStorage.removeItem('last_mixpay_ref');
+                sessionStorage.removeItem('last_mixpay_tx_id');
                 localStorage.removeItem('last_mixpay_tool');
                 localStorage.removeItem('last_mixpay_ref');
+                localStorage.removeItem('last_mixpay_tx_id');
               } catch {
                 // ignore
               }
