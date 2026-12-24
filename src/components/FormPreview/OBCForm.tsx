@@ -2,6 +2,7 @@ import React from 'react';
 import { STFormData } from '../../types/form';
 import { getTodayFormatted } from '../../constants/initialData';
 import { VanshavalTreeDiagram } from './VanshavalTreeDiagram';
+import { NameDiscrepancyClause } from './NameDiscrepancyClause';
 import { AapleSarkarLogo } from './AapleSarkarLogo';
 import { WatermarkOverlay } from '../WatermarkOverlay';
 
@@ -23,7 +24,6 @@ export const OBCForm: React.FC<OBCFormProps> = ({ data, pageNumber }) => {
     : data.applicantName || 'अर्जदार';
 
   const relationWord = data.gender === 'स्त्री' ? 'मुलगी' : 'मुलगा';
-  const personSubject = data.nameDiscrepancyPerson || 'माझे';
 
   const watermarkElement = (
     <WatermarkOverlay
@@ -661,22 +661,8 @@ export const OBCForm: React.FC<OBCFormProps> = ({ data, pageNumber }) => {
         {/* Tree Diagram */}
         <VanshavalTreeDiagram data={data} />
 
-        {/* Name Discrepancy Clause */}
-        <div className="text-justify text-xs leading-relaxed mt-2 bg-slate-50/70 p-2 border border-slate-300">
-          तसेच {personSubject}/वडिलांच्या/आजोबांच्या शाळा सोडल्याच्या दाखल्यावर{' '}
-          <span className="font-bold underline text-slate-950 bg-amber-50 px-1 border-b border-slate-900">
-            {data.oldNameOnLC || '____________________'}
-          </span>{' '}
-          असे नाव आहे तरी{' '}
-          <span className="font-bold underline text-slate-950 bg-amber-50 px-1 border-b border-slate-900">
-            {data.oldNameOnLC || '____________________'}
-          </span>{' '}
-          व{' '}
-          <span className="font-bold underline text-slate-950 bg-emerald-50 px-1 border-b border-slate-900">
-            {data.newNameOfficial || '____________________'}
-          </span>{' '}
-          ही दोन्ही नाव {personSubject}/ वडील / आजोबा ची आहेत ही दुसरी व्यक्ती नसून एकच व्यक्ती आहे. वरील प्रमाणे आमची वंशावळ असून हे माझेच कुटुंब आहे.
-        </div>
+        {/* Name Discrepancy Clause (सर्व व्यक्ती व सर्व महसूल/शाळा कागदपत्रे) */}
+        <NameDiscrepancyClause data={data} />
 
         <div className="text-justify text-[11px] leading-relaxed text-slate-800 mt-2">
           ३) दावा केलेल्या जातीच्या/जमातीच्या पुष्ट्यर्थ करावयाची अन्य संबंधित सादर निवेदने किंवा कोणतीही आवश्यक स्पष्टीकरणे, तसेच असल्यास, त्या जातीची/जमातीची समाजशास्त्रीय, मानवशास्त्रीय व मानववंशशास्त्रीय लक्षणे. माझ्या माहितीप्रमाणे व समजुतीप्रमाणे या अर्जातील नमुना १ आणि या शपथपत्रातील माहिती खरी आणि अचूक आहे.

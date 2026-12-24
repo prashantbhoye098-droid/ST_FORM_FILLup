@@ -102,7 +102,7 @@ export const ApplicantTab: React.FC<ApplicantTabProps> = ({ data, onChange }) =>
               पासपोर्ट फोटो निवडा
             </button>
             <p className="text-[10px] text-slate-500 mt-1">
-              JPG किंवा PNG (पासपोर्ट साईज ३.५ सेमी × ४.५ सेमी)
+              JPG किंवा PNG (पासपोर्ट साईज ३.५ × ४.५ सेमी) • थेट ड्रॅग-अँड-ड्रॉप करा
             </p>
           </div>
         </div>

@@ -185,8 +185,11 @@ export const ShoksandeshTab: React.FC<ShoksandeshTabProps> = ({ data, onChange }
           )}
         </div>
         <label className="block p-3 border-2 border-dashed border-slate-400 rounded-lg text-center cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800">
-          <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+          <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
             {data.photoUrl ? 'फोटो बदलण्यासाठी क्लिक करा ✓' : 'कै. व्यक्तीचा फोटो अपलोड करा'}
+          </span>
+          <span className="text-[10px] text-slate-500 dark:text-slate-400">
+            किंवा फोटो थेट येथे ड्रॅग-अँड-ड्रॉप करा
           </span>
           <input
             type="file"

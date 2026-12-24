@@ -113,6 +113,7 @@ export const SignaturesPhotoTab: React.FC<SignaturesPhotoTabProps> = ({ data, on
                 स्क्रीनवर सही करा
               </button>
             </div>
+            <span className="text-[9.5px] text-slate-500">किंवा सहीचा फोटो येथे ड्रॅग-अँड-ड्रॉप करा</span>
           </div>
         </div>
       </div>
@@ -179,6 +180,7 @@ export const SignaturesPhotoTab: React.FC<SignaturesPhotoTabProps> = ({ data, on
                 स्क्रीनवर सही करा
               </button>
             </div>
+            <span className="text-[9.5px] text-slate-500">किंवा सहीचा फोटो येथे ड्रॅग-अँड-ड्रॉप करा</span>
           </div>
         </div>
       </div>
@@ -238,6 +240,7 @@ export const SignaturesPhotoTab: React.FC<SignaturesPhotoTabProps> = ({ data, on
                 स्क्रीनवर सही करा
               </button>
             </div>
+            <span className="text-[9.5px] text-slate-500">किंवा सहीचा फोटो येथे ड्रॅग-अँड-ड्रॉप करा</span>
           </div>
         </div>
       </div>

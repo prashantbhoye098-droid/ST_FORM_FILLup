@@ -388,6 +388,9 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
             className="hidden"
           />
         </label>
+        <p className="text-[10px] font-semibold text-indigo-800/90">
+          किंवा PDF फाईल थेट या बॉक्समध्ये ड्रॅग-अँड-ड्रॉप करा
+        </p>
         
         <div className="p-2 bg-white/80 border border-indigo-200 rounded-lg text-[10px] text-slate-600 flex items-start gap-1.5 text-left">
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
@@ -436,7 +439,7 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
               />
             </label>
             <p className="text-[10px] text-slate-600 leading-relaxed font-medium">
-              ✓ Page 1 वर डाव्या व उजव्या दोन्ही अधिकृत बॉक्समध्ये आपोआप बसेल.
+              ✓ Page 1 वर डाव्या व उजव्या दोन्ही अधिकृत बॉक्समध्ये आपोआप बसेल. (ड्रॅग-अँड-ड्रॉप उपलब्ध)
             </p>
           </div>
         </div>
@@ -481,7 +484,7 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
               />
             </label>
             <p className="text-[10px] text-slate-600 leading-relaxed font-medium">
-              ✓ Page 2 वर (Signature of Applicant) च्या अधिकृत जागेवर आपोआप बसेल.
+              ✓ Page 2 वर (Signature of Applicant) च्या अधिकृत जागेवर आपोआप बसेल. (ड्रॅग-अँड-ड्रॉप उपलब्ध)
             </p>
           </div>
         </div>

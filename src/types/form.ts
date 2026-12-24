@@ -15,6 +15,26 @@ export type FormCategory =
 
 export type YesNo = 'होय' | 'नाही';
 
+export interface VanshavalNode {
+  id: string;
+  name: string;
+  relation: string;
+  isDeceased?: boolean;
+  isApplicant?: boolean;
+  isFather?: boolean;
+  children: VanshavalNode[];
+}
+
+export interface NameDiscrepancyEntry {
+  id: string;
+  personRelation: string; // उदा. अर्जदार, वडील, आजोबा, पणजोबा, काका / चुलते, आत्या, भाऊ, इ.
+  personLabel?: string; // ऐच्छिक: विशिष्ट व्यक्तीचे नाव ओळखण्यासाठी (उदा. मोठे काका)
+  documentType: string; // उदा. शाळा सोडल्याचा दाखला, ७/१२ उतारा, ८-अ, फेरफार, जन्म दाखला, इ.
+  docRefNo?: string; // ऐच्छिक: गट क्र. / रजि. क्र. / सन
+  oldName: string;
+  correctName: string;
+}
+
 export type ASSKLogoType = 'official_assk' | 'custom_uploaded' | 'csc_logo' | 'none';
 
 // User Account & Authentication
@@ -199,10 +219,11 @@ export interface STFormData {
   relativeWithValidityName: string;
   relativeWithValidityRelation: string;
 
-  // वंशावळ व नाव बदल
+  // वंशावळ व नाव बदल / तफावत (अनेक व्यक्ती व सर्व महसूल/शाळा कागदपत्रे)
   nameDiscrepancyPerson: string;
   oldNameOnLC: string;
   newNameOfficial: string;
+  nameDiscrepancies?: NameDiscrepancyEntry[];
   vanshaval: {
     greatGreatGrandfather: string;
     greatGrandfather: string;
@@ -212,6 +233,9 @@ export interface STFormData {
     applicant: string;
     siblings: string[];
     cousins: string[];
+    smartTree?: VanshavalNode;
+    diagramScale?: 'auto' | 'normal' | 'compact' | 'ultra';
+    useSmartTree?: boolean;
   };
 
   // साक्षीदार

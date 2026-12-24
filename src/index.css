@@ -116,6 +116,64 @@
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
 }
 
+/* Universal Drag & Drop File Upload Feedback */
+.mauli-drag-over {
+  outline: 2.5px dashed #4f46e5 !important;
+  outline-offset: 2px !important;
+  background-color: rgba(79, 70, 229, 0.08) !important;
+  box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.14) !important;
+  transition: outline-color 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease !important;
+}
+
+.dark .mauli-drag-over {
+  outline-color: #818cf8 !important;
+  background-color: rgba(129, 140, 248, 0.14) !important;
+  box-shadow: 0 0 0 4px rgba(129, 140, 248, 0.2) !important;
+}
+
+.mauli-drop-badge {
+  position: fixed;
+  z-index: 99999;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%, 0);
+  pointer-events: none;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  background: #312e81;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px rgba(30, 27, 75, 0.35);
+  border: 1.5px solid #a5b4fc;
+}
+
+.mauli-drop-toast {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  z-index: 99999;
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  pointer-events: none;
+  padding: 8px 16px;
+  border-radius: 9999px;
+  background: #065f46;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  max-width: 90vw;
+  text-align: center;
+}
+
+.mauli-drop-toast[data-kind='error'] {
+  background: #b91c1c;
+}
+
 /* High Precision Multi-Page Print Rules */
 @media print {
   @page {

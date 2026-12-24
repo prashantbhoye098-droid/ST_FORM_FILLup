@@ -1,126 +1,230 @@
 import React from 'react';
-import { STFormData } from '../../types/form';
+import { STFormData, VanshavalNode } from '../../types/form';
+import {
+  getEffectiveVanshavalTree,
+  syncNamesIntoTree,
+  countTreeLeaves,
+  getTreeDepth,
+} from '../../utils/vanshavalHelpers';
 
 interface VanshavalTreeDiagramProps {
   data: STFormData;
 }
 
-export const VanshavalTreeDiagram: React.FC<VanshavalTreeDiagramProps> = ({ data }) => {
-  const v = data.vanshaval;
-  const applicantName = data.applicantName || 'अर्जदार';
-  const fatherName = data.fatherName || v.father || 'वडील';
-  const grandfatherName = v.grandfather || 'आजोबा';
-  const greatGrandfatherName = v.greatGrandfather || 'पणजोबा';
-  const greatGreatGrandfatherName = v.greatGreatGrandfather || 'खापर पणजोबा';
+type ScaleTier = 'normal' | 'compact' | 'ultra';
+
+const TIER_STYLES: Record<
+  ScaleTier,
+  {
+    boxPad: string;
+    boxMaxW: string;
+    boxMinW: string;
+    relText: string;
+    nameText: string;
+    stemH: string;
+    colPadX: string;
+    headingText: string;
+    containerPad: string;
+  }
+> = {
+  normal: {
+    boxPad: 'px-2 py-0.5',
+    boxMaxW: 'max-w-[140px]',
+    boxMinW: 'min-w-[88px]',
+    relText: 'text-[8.5px] leading-tight',
+    nameText: 'text-[10.5px] leading-tight',
+    stemH: 'h-2.5',
+    colPadX: 'px-1',
+    headingText: 'text-xs',
+    containerPad: 'px-1.5 py-1.5',
+  },
+  compact: {
+    boxPad: 'px-1.5 py-0.5',
+    boxMaxW: 'max-w-[108px]',
+    boxMinW: 'min-w-[66px]',
+    relText: 'text-[7.5px] leading-tight',
+    nameText: 'text-[9px] leading-tight',
+    stemH: 'h-2',
+    colPadX: 'px-[3px]',
+    headingText: 'text-[11px]',
+    containerPad: 'px-1 py-1',
+  },
+  ultra: {
+    boxPad: 'px-1 py-[2px]',
+    boxMaxW: 'max-w-[82px]',
+    boxMinW: 'min-w-[46px]',
+    relText: 'text-[6.5px] leading-[1.1]',
+    nameText: 'text-[7.8px] leading-[1.12]',
+    stemH: 'h-1.5',
+    colPadX: 'px-[2px]',
+    headingText: 'text-[10.5px]',
+    containerPad: 'px-0.5 py-1',
+  },
+};
+
+const formatDisplayName = (node: VanshavalNode): string => {
+  const raw = (node.name || '').trim();
+  if (!raw) return '________';
+  if (node.isDeceased && !raw.startsWith('कै.') && !raw.startsWith('कै ')) {
+    return `कै. ${raw}`;
+  }
+  return raw;
+};
+
+const getNodeBoxClasses = (node: VanshavalNode): string => {
+  if (node.isApplicant) {
+    return 'border-2 border-indigo-900 bg-indigo-50/90 text-slate-950';
+  }
+  if (node.isFather) {
+    return 'border-2 border-slate-900 bg-amber-50/80 text-slate-950';
+  }
+  const rel = node.relation || '';
+  if (rel.includes('आत्या')) {
+    return 'border border-slate-800 bg-rose-50/40 text-slate-900';
+  }
+  if (rel.includes('काका') || rel.includes('चुलते')) {
+    return 'border border-slate-800 bg-slate-50 text-slate-950';
+  }
+  return 'border border-slate-900 bg-white text-slate-950';
+};
+
+interface TreeBranchNodeProps {
+  node: VanshavalNode;
+  tier: ScaleTier;
+  isOnlyChild?: boolean;
+}
+
+const TreeBranchNode: React.FC<TreeBranchNodeProps> = ({ node, tier }) => {
+  const s = TIER_STYLES[tier];
+  const children = node.children || [];
+  const hasChildren = children.length > 0;
+  const displayName = formatDisplayName(node);
 
   return (
-    <div className="w-full my-1.5 px-2 py-1.5 border border-slate-700 bg-white text-xs">
-      <div className="text-center font-bold text-xs mb-1.5 tracking-wide underline">
+    <div className="flex flex-col items-center shrink-0">
+      {/* Person Box */}
+      <div
+        className={`${getNodeBoxClasses(node)} ${s.boxPad} ${s.boxMinW} ${s.boxMaxW} text-center rounded-[2px] break-words`}
+      >
+        <div
+          className={`${s.relText} ${
+            node.isApplicant ? 'font-bold text-indigo-900' : 'font-normal text-slate-700'
+          }`}
+        >
+          {node.relation || 'नातेवाईक'}
+        </div>
+        <div
+          className={`${s.nameText} ${
+            node.isApplicant || node.isFather ? 'font-bold' : 'font-semibold'
+          } text-slate-950`}
+        >
+          {displayName}
+        </div>
+      </div>
+
+      {/* Children Branches */}
+      {hasChildren && (
+        <div className="flex flex-col items-center w-full">
+          {/* Vertical stem down from parent box */}
+          <div className={`w-[1.5px] ${s.stemH} bg-slate-900 shrink-0`} />
+
+          {children.length === 1 ? (
+            <TreeBranchNode node={children[0]} tier={tier} isOnlyChild />
+          ) : (
+            /* Zero-gap flex row so horizontal borders meet seamlessly across all siblings */
+            <div className="flex items-start justify-center">
+              {children.map((child, idx) => (
+                <div key={child.id} className="flex flex-col items-center">
+                  {/* T-junction connector bar */}
+                  <div className={`w-full ${s.stemH} flex items-stretch`}>
+                    <div
+                      className={`flex-1 ${
+                        idx > 0 ? 'border-t-[1.5px] border-slate-900' : ''
+                      }`}
+                    />
+                    <div className="w-[1.5px] h-full bg-slate-900 shrink-0" />
+                    <div
+                      className={`flex-1 ${
+                        idx < children.length - 1 ? 'border-t-[1.5px] border-slate-900' : ''
+                      }`}
+                    />
+                  </div>
+                  {/* Child subtree with inner padding only (keeps connector bar continuous) */}
+                  <div className={s.colPadX}>
+                    <TreeBranchNode node={child} tier={tier} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export const VanshavalTreeDiagram: React.FC<VanshavalTreeDiagramProps> = ({ data }) => {
+  const v = data.vanshaval;
+  const rawTree = getEffectiveVanshavalTree(data);
+  const syncedTree = syncNamesIntoTree(
+    rawTree,
+    data.applicantName || v.applicant || '',
+    data.fatherName || v.father || ''
+  );
+
+  const leafCount = countTreeLeaves(syncedTree);
+  const depth = getTreeDepth(syncedTree);
+
+  const requestedScale = v.diagramScale || 'auto';
+  let tier: ScaleTier = 'normal';
+  if (requestedScale === 'auto') {
+    if (leafCount >= 8 || depth >= 7) {
+      tier = 'ultra';
+    } else if (leafCount >= 5 || depth >= 6) {
+      tier = 'compact';
+    } else {
+      tier = 'normal';
+    }
+  } else {
+    tier = requestedScale;
+  }
+
+  const s = TIER_STYLES[tier];
+
+  return (
+    <div
+      className={`w-full my-1.5 ${s.containerPad} border border-slate-800 bg-white overflow-hidden`}
+    >
+      <div className={`text-center font-bold ${s.headingText} mb-1.5 tracking-wide underline text-slate-950`}>
         कुटुंबाची वंशावळ (Family Tree)
       </div>
 
-      <div className="flex flex-col items-center w-full">
-        {/* Level 1: खापर पणजोबा */}
-        <div className="flex flex-col items-center">
-          <div className="border border-slate-900 bg-slate-50 px-2.5 py-0.5 font-semibold text-center min-w-[150px] shadow-2xs">
-            <div className="text-[9px] text-slate-700 font-normal leading-tight">खापर पणजोबा</div>
-            <div className="text-[11px] font-bold text-slate-950 leading-tight">{greatGreatGrandfatherName}</div>
-          </div>
-          {/* Connector down */}
-          <div className="w-0.5 h-2 bg-slate-800"></div>
+      {/* Centered flex wrapper so tree fits cleanly inside A4 without clipping */}
+      <div className="w-full flex justify-center items-start">
+        <div className="inline-flex flex-col items-center max-w-full">
+          <TreeBranchNode node={syncedTree} tier={tier} />
         </div>
+      </div>
 
-        {/* Level 2: पणजोबा */}
-        <div className="flex flex-col items-center">
-          <div className="border border-slate-900 bg-slate-50 px-2.5 py-0.5 font-semibold text-center min-w-[150px] shadow-2xs">
-            <div className="text-[9px] text-slate-700 font-normal leading-tight">पणजोबा</div>
-            <div className="text-[11px] font-bold text-slate-950 leading-tight">{greatGrandfatherName}</div>
-          </div>
-          {/* Connector down */}
-          <div className="w-0.5 h-2 bg-slate-800"></div>
-        </div>
-
-        {/* Level 3: आजोबा */}
-        <div className="flex flex-col items-center">
-          <div className="border border-slate-900 bg-slate-50 px-2.5 py-0.5 font-semibold text-center min-w-[150px] shadow-2xs">
-            <div className="text-[9px] text-slate-700 font-normal leading-tight">आजोबा</div>
-            <div className="text-[11px] font-bold text-slate-950 leading-tight">{grandfatherName}</div>
-          </div>
-          {/* Connector down */}
-          <div className="w-0.5 h-2 bg-slate-800"></div>
-        </div>
-
-        {/* Level 4: वडील and काका (Uncles) Branch */}
-        <div className="relative flex flex-col items-center w-full">
-          {/* Horizontal crossbar connecting Father and Uncles */}
-          <div className="flex items-start justify-center gap-3 sm:gap-4 w-full max-w-full overflow-x-auto py-0.5">
-            
-            {/* Father's Branch */}
-            <div className="flex flex-col items-center min-w-[150px]">
-              <div className="w-0.5 h-1.5 bg-slate-800 mb-0"></div>
-              <div className="border-2 border-slate-900 bg-amber-50/70 px-2.5 py-0.5 font-semibold text-center w-full">
-                <div className="text-[9px] text-slate-700 font-normal leading-tight">वडील</div>
-                <div className="text-[11px] font-bold text-slate-950 leading-tight">{fatherName}</div>
-              </div>
-
-              {/* Connector to Level 5 (Applicant & Siblings) */}
-              <div className="w-0.5 h-2 bg-slate-800"></div>
-
-              {/* Level 5: Applicant & Siblings */}
-              <div className="flex items-start justify-center gap-2 flex-wrap">
-                {/* Applicant */}
-                <div className="border-2 border-indigo-900 bg-indigo-50/80 px-2.5 py-1 text-center min-w-[130px]">
-                  <div className="text-[10px] font-bold text-indigo-900">अर्जदार (Applicant)</div>
-                  <div className="text-xs font-bold text-slate-950">{applicantName}</div>
-                </div>
-
-                {/* Siblings if any */}
-                {v.siblings && v.siblings.length > 0 && v.siblings.map((sib, idx) => (
-                  <div key={idx} className="border border-slate-800 bg-white px-2 py-1 text-center min-w-[110px]">
-                    <div className="text-[10px] text-slate-600">भाऊ / बहीण</div>
-                    <div className="text-xs font-medium text-slate-900">{sib}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Uncles (काका / चुलते) Branches */}
-            {v.uncles && v.uncles.length > 0 ? (
-              v.uncles.map((uncle, idx) => (
-                <div key={idx} className="flex flex-col items-center min-w-[140px]">
-                  <div className="w-0.5 h-2.5 bg-slate-800 mb-0"></div>
-                  <div className="border border-slate-800 bg-slate-50 px-2.5 py-1 font-semibold text-center w-full">
-                    <div className="text-[10px] text-slate-600 font-normal">काका / चुलते</div>
-                    <div className="text-xs font-bold text-slate-900">{uncle}</div>
-                  </div>
-
-                  {/* Cousins if linked or general cousins */}
-                  {idx === 0 && v.cousins && v.cousins.length > 0 && (
-                    <>
-                      <div className="w-0.5 h-3.5 bg-slate-800"></div>
-                      <div className="flex flex-col gap-1">
-                        {v.cousins.map((cos, cIdx) => (
-                          <div key={cIdx} className="border border-slate-700 bg-white px-2 py-0.5 text-center text-[11px]">
-                            <span className="text-[9px] text-slate-500 block">चुलत भाऊ / बहीण</span>
-                            {cos}
-                          </div>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                </div>
-              ))
-            ) : (
-              <div className="flex flex-col items-center min-w-[120px] opacity-70">
-                <div className="w-0.5 h-2.5 bg-slate-800 mb-0"></div>
-                <div className="border border-dashed border-slate-400 bg-slate-50 px-2 py-1 text-center w-full">
-                  <div className="text-[10px] text-slate-500">काका / चुलते</div>
-                  <div className="text-xs text-slate-600">(काका असल्यास जोडा)</div>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
+      {/* Compact legend row for print clarity */}
+      <div className="mt-1.5 pt-1 border-t border-dashed border-slate-300 flex items-center justify-center gap-3 text-[7.5px] text-slate-600 flex-wrap">
+        <span className="inline-flex items-center gap-1">
+          <span className="inline-block w-2.5 h-2 border-2 border-indigo-900 bg-indigo-50" />
+          अर्जदार
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="inline-block w-2.5 h-2 border-2 border-slate-900 bg-amber-50" />
+          वडील
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="inline-block w-2.5 h-2 border border-slate-800 bg-slate-50" />
+          काका / चुलते
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="inline-block w-2.5 h-2 border border-slate-800 bg-rose-50/60" />
+          आत्या
+        </span>
+        <span>(कै. = मयत)</span>
       </div>
     </div>
   );

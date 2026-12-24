@@ -1,6 +1,7 @@
 import React from 'react';
 import { STFormData } from '../../types/form';
 import { VanshavalTreeDiagram } from './VanshavalTreeDiagram';
+import { NameDiscrepancyClause } from './NameDiscrepancyClause';
 import { WatermarkOverlay } from '../WatermarkOverlay';
 
 interface Page5Props {
@@ -16,7 +17,6 @@ export const Page5: React.FC<Page5Props> = ({ data }) => {
     : data.applicantName || '—';
 
   const relationWord = data.gender === 'स्त्री' ? 'मुलगी' : 'मुलगा';
-  const personSubject = data.nameDiscrepancyPerson || 'माझे';
 
   return (
     <div className="a4-page p-8 sm:p-10 text-[13px] leading-relaxed relative flex flex-col justify-between border border-slate-300 print:border-none print:p-0 overflow-hidden">
@@ -62,22 +62,8 @@ export const Page5: React.FC<Page5Props> = ({ data }) => {
         {/* Dynamic & Clean Marathi Genealogical Family Tree (वंशावळ) */}
         <VanshavalTreeDiagram data={data} />
 
-        {/* Name Discrepancy Clause (तसेच शाळा सोडल्याच्या दाखल्यावर नाव बदल) */}
-        <div className="text-justify text-xs sm:text-[11.5px] leading-relaxed mt-2 bg-slate-50/70 p-2 border border-slate-300">
-          तसेच {personSubject}/वडिलांच्या/आजोबांच्या शाळा सोडल्याच्या दाखल्यावर{' '}
-          <span className="font-bold underline text-slate-950 bg-amber-50 px-1 border-b border-slate-900">
-            {data.oldNameOnLC || '____________________'}
-          </span>{' '}
-          असे नाव आहे तरी{' '}
-          <span className="font-bold underline text-slate-950 bg-amber-50 px-1 border-b border-slate-900">
-            {data.oldNameOnLC || '____________________'}
-          </span>{' '}
-          व{' '}
-          <span className="font-bold underline text-slate-950 bg-emerald-50 px-1 border-b border-slate-900">
-            {data.newNameOfficial || '____________________'}
-          </span>{' '}
-          ही दोन्ही नाव {personSubject}/ वडील / आजोबा ची आहेत ही दुसरी व्यक्ती नसून एकच व्यक्ती आहे. वरील प्रमाणे आमची वंशावळ असून हे माझेच कुटुंब आहे.
-        </div>
+        {/* Name Discrepancy Clause (सर्व व्यक्ती व सर्व महसूल/शाळा कागदपत्रे) */}
+        <NameDiscrepancyClause data={data} />
 
         {/* Sociological / Anthropological Evidence Clause */}
         <div className="text-justify text-[11px] leading-relaxed text-slate-800 mt-2">
