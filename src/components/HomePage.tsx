@@ -27,8 +27,11 @@ interface FeaturedToolItem {
   feeKey: ToolFeeKey;
 }
 
+type FormDept = 'ALL' | 'REVENUE' | 'KRUSHI' | 'GHARKUL' | 'PAN' | 'SHOKSANDESH';
+
 interface FormSuiteCard {
   category: FormCategory;
+  dept: Exclude<FormDept, 'ALL'>;
   title: string;
   subtitle: string;
   pagesLabel: string;
@@ -102,6 +105,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onOpenGuideById
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeDept, setActiveDept] = useState<FormDept>('ALL');
 
   const paymentActive = Boolean(adminSettings.payment.isPaymentSystemActive);
   const toolPaymentsActive =
@@ -118,51 +122,91 @@ export const HomePage: React.FC<HomePageProps> = ({
     return [
       {
         category: 'ST_CASTE' as FormCategory,
+        dept: 'REVENUE' as const,
         title: 'अनुसूचित जमाती (ST) जात प्रमाणपत्र व वंशावळ',
         subtitle: 'प्रपत्र-१ ते ५, नमुना ३ वंशावळ वृक्ष व शपथपत्रासह संपूर्ण संच.',
         pagesLabel: '६ पाने',
         fee: paymentActive ? docFees.stCasteFee : 0,
-        keywords: 'st caste tribe vanshaval jat pramanpatra',
+        keywords: 'st caste tribe vanshaval jat pramanpatra mahsul revenue',
         enabled: adminSettings.tabs.stFormEnabled ?? true
       },
       {
         category: 'OBC_SC_CASTE' as FormCategory,
+        dept: 'REVENUE' as const,
         title: 'OBC / SC / VJNT / SBC जात प्रमाणपत्र',
         subtitle: 'अर्ज, परिशिष्ट, नमुना २ व ३ आणि संपूर्ण ७ पानी तयार मसुदा.',
         pagesLabel: '७ पाने',
         fee: paymentActive ? docFees.obcScFee : 0,
-        keywords: 'obc sc vjnt sbc non creamy layer caste',
+        keywords: 'obc sc vjnt sbc non creamy layer caste mahsul',
         enabled: adminSettings.tabs.obcFormEnabled ?? true
       },
       {
         category: 'INCOME_DECLARATION' as FormCategory,
+        dept: 'REVENUE' as const,
         title: 'उत्पन्नाचा दाखला — प्रपत्र-अ',
         subtitle: 'मागील ३ वर्षांच्या उत्पन्नाचा अचूक तक्ता व स्वघोषणापत्र.',
         pagesLabel: '१ पान',
         fee: paymentActive ? docFees.incomeFee : 0,
-        keywords: 'income certificate utpann prapatra',
+        keywords: 'income certificate utpann prapatra mahsul',
         enabled: adminSettings.tabs.incomeFormEnabled ?? true
       },
       {
         category: 'SELF_DECLARATIONS_16' as FormCategory,
-        title: 'स्वयं घोषणापत्रे (१६ विविध नमुने)',
-        subtitle: 'रहिवास, विधवा, विभक्त कुटुंब, शौचालय, बेरोजगार व इतर अर्ज.',
-        pagesLabel: '१६ नमुने',
+        dept: 'REVENUE' as const,
+        title: 'स्वयं घोषणापत्रे (१८ विविध नमुने)',
+        subtitle: 'रहिवास, विधवा, आरटीएस-२०१९ लाभ न घेतल्याचे, प्रपत्र-ब स्वयं-साक्षांकन व इतर अर्ज.',
+        pagesLabel: '१८ नमुने',
         fee: paymentActive ? docFees.selfDeclFee : 0,
-        keywords: 'self declaration rahivas vidhva vibhakt shauchalay',
+        keywords: 'self declaration rahivas vidhva vibhakt shauchalay prapatra b rts 2019',
         enabled: adminSettings.tabs.selfDeclFormEnabled ?? true
       },
       {
+        category: 'KRUSHI_FORMS' as FormCategory,
+        dept: 'KRUSHI' as const,
+        title: 'कृषी विभाग — हमीपत्र व संमतीपत्र संच',
+        subtitle: 'ट्रॅक्टर/औजारे हमीपत्र, घटक बदल, कांदाचाळ (३ पाने), सामाईक संमतीपत्र, बिरसा मुंडा व पीक विमा.',
+        pagesLabel: '७ नमुने',
+        fee: paymentActive ? (docFees.krushiFee ?? 10) : 0,
+        keywords: 'krushi agriculture tractor mahadbt kandachal onion birsa munda pik vima sammatipatr hamipatr',
+        enabled: adminSettings.tabs.krushiFormEnabled ?? true
+      },
+      {
+        category: 'GHARKUL_FORMS' as FormCategory,
+        dept: 'GHARKUL' as const,
+        title: 'घरकुल व ग्रामपंचायत योजना संच',
+        subtitle: 'रमाई/शबरी घरकुल अंतिम हप्ता व पूर्णत्व (५ पाने) आणि शबरी संपूर्ण प्रस्ताव (१२ पाने).',
+        pagesLabel: '५ / १२ पाने',
+        fee: paymentActive ? (docFees.gharkulFee ?? 20) : 0,
+        keywords: 'gharkul ramai shabari awas grampanchayat prastav purnatva',
+        enabled: adminSettings.tabs.gharkulFormEnabled ?? true
+      },
+      {
         category: 'PAN_CARD_49A' as FormCategory,
+        dept: 'PAN' as const,
         title: 'पॅन कार्ड (PAN Form 49A / CR-01)',
         subtitle: '२-पानी अर्जावर फोटो व स्वाक्षरी आपोआप अचूक जागी पेस्ट करा.',
         pagesLabel: '२ पाने',
         fee: paymentActive ? docFees.panCardFee : 0,
         keywords: 'pan card 49a correction photo sign',
         enabled: adminSettings.tabs.panFormEnabled ?? true
+      },
+      {
+        category: 'SHOKSANDESH' as FormCategory,
+        dept: 'SHOKSANDESH' as const,
+        title: 'शोकसंदेश पत्रिका मेकर (B&W A4)',
+        subtitle: 'स्टायलिश मराठी फॉन्ट, फोटो व एका A4 पानावर १/२/४/६ पत्रिका कापण्याच्या रेषेसह.',
+        pagesLabel: 'A4 ४/६ पत्रिका',
+        fee: paymentActive ? (docFees.shoksandeshFee ?? 10) : 0,
+        keywords: 'shoksandesh patrika dashkriya mourning black white a4 print',
+        enabled: adminSettings.tabs.shoksandeshEnabled ?? true
       }
     ].filter((c) => c.enabled);
   }, [adminSettings, paymentActive]);
+
+  const filteredFormCards = useMemo(() => {
+    if (activeDept === 'ALL') return formCards;
+    return formCards.filter((f) => f.dept === activeDept);
+  }, [formCards, activeDept]);
 
   const toolsEnabled = adminSettings.tabs.digitalToolsEnabled ?? true;
 
@@ -218,7 +262,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="relative max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
           <div className="max-w-3xl mx-auto text-center space-y-5">
             <p className="text-xs sm:text-sm font-medium text-white/80 tracking-wide">
-              MAULISERVICES.IN · ५०+ डिजिटल टूल्स · ५ मराठी फॉर्म संच · मोफत मार्गदर्शक
+              MAULISERVICES.IN · ५०+ डिजिटल टूल्स · ८ मराठी फॉर्म संच · मोफत मार्गदर्शक
             </p>
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold leading-tight tracking-tight text-white [text-wrap:balance]">
               सर्व डिजिटल टूल्स आणि मराठी फॉर्म्स एकाच ठिकाणी
@@ -557,8 +601,35 @@ export const HomePage: React.FC<HomePageProps> = ({
               </button>
             </div>
 
+            {/* Department Filter Tabs */}
+            <div className="flex flex-wrap gap-2 mb-6">
+              {(
+                [
+                  ['ALL', 'सर्व विभाग'],
+                  ['REVENUE', 'महसूल व दाखले'],
+                  ['KRUSHI', 'कृषी विभाग'],
+                  ['GHARKUL', 'घरकुल व ग्रामपंचायत'],
+                  ['PAN', 'पॅन कार्ड'],
+                  ['SHOKSANDESH', 'शोकसंदेश पत्रिका']
+                ] as Array<[FormDept, string]>
+              ).map(([deptId, label]) => (
+                <button
+                  key={deptId}
+                  type="button"
+                  onClick={() => setActiveDept(deptId)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                    activeDept === deptId
+                      ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 border-slate-900 dark:border-amber-400 shadow-xs'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-slate-400'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-              {formCards.map((form) => (
+              {filteredFormCards.map((form) => (
                 <button
                   key={form.category}
                   type="button"

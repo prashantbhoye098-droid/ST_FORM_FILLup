@@ -11,6 +11,10 @@ import { OBCForm } from './FormPreview/OBCForm';
 import { IncomeForm } from './FormPreview/IncomeForm';
 import { SelfDeclarationForm } from './FormPreview/SelfDeclarationForm';
 import { PanCardForm } from './FormPreview/PanCardForm';
+import { KrushiFormPreview } from './FormPreview/KrushiFormPreview';
+import { GharkulFormPreview } from './FormPreview/GharkulFormPreview';
+import { ShoksandeshPreview } from './FormPreview/ShoksandeshPreview';
+import { KrushiFormData, GharkulFormData, ShoksandeshData } from '../types/extraForms';
 import { generatePanPdfWithOverlays } from '../utils/panPdfGenerator';
 import {
   exportDomElementsToCompressedPdf,
@@ -33,6 +37,9 @@ interface FormPdfDownloadModalProps {
   isOpen: boolean;
   onClose: () => void;
   formData: STFormData;
+  krushiData?: KrushiFormData;
+  gharkulData?: GharkulFormData;
+  shoksandeshData?: ShoksandeshData;
   totalPages: number;
   activePagePreview: number;
   onFallbackPrint: (all: boolean) => void;
@@ -48,6 +55,12 @@ const getCategoryTitle = (data: STFormData): string => {
       return 'उत्पन्न प्रपत्र-अ (३ वर्षे)';
     case 'SELF_DECLARATIONS_16':
       return `स्वयं घोषणापत्र — ${data.activeSelfDeclarationType || 'रहिवास प्रमाणपत्र'}`;
+    case 'KRUSHI_FORMS':
+      return 'कृषी विभाग — हमीपत्र व संमतीपत्र';
+    case 'GHARKUL_FORMS':
+      return 'घरकुल व ग्रामपंचायत योजना संच';
+    case 'SHOKSANDESH':
+      return 'शोकसंदेश पत्रिका (B&W A4)';
     case 'PAN_CARD_49A':
       return data.panFormType === 'CORRECTION_CR01'
         ? 'पॅन कार्ड दुरुस्ती फॉर्म (CR-01)'
@@ -67,6 +80,12 @@ const getFilePrefix = (data: STFormData): string => {
       return 'Income_Declaration';
     case 'SELF_DECLARATIONS_16':
       return 'Self_Declaration';
+    case 'KRUSHI_FORMS':
+      return 'Krushi_Form';
+    case 'GHARKUL_FORMS':
+      return 'Gharkul_Form';
+    case 'SHOKSANDESH':
+      return 'Shoksandesh_Patrika';
     case 'PAN_CARD_49A':
       return data.panFormType === 'CORRECTION_CR01' ? 'PAN_Correction_CR01' : 'PAN_New_Form49A';
     default:
@@ -78,6 +97,9 @@ export const FormPdfDownloadModal: React.FC<FormPdfDownloadModalProps> = ({
   isOpen,
   onClose,
   formData,
+  krushiData,
+  gharkulData,
+  shoksandeshData,
   totalPages,
   activePagePreview,
   onFallbackPrint
@@ -163,6 +185,35 @@ export const FormPdfDownloadModal: React.FC<FormPdfDownloadModalProps> = ({
     }
     if (formData.activeFormCategory === 'PAN_CARD_49A') {
       return <PanCardForm data={cleanExportData} pageNumber={(pageNum === 2 ? 2 : 1) as 1 | 2} />;
+    }
+    if (formData.activeFormCategory === 'KRUSHI_FORMS' && krushiData) {
+      return (
+        <KrushiFormPreview
+          data={krushiData}
+          pageNumber={pageNum}
+          watermarkEnabled={false}
+          isWatermarkRemoved
+        />
+      );
+    }
+    if (formData.activeFormCategory === 'GHARKUL_FORMS' && gharkulData) {
+      return (
+        <GharkulFormPreview
+          data={gharkulData}
+          pageNumber={pageNum}
+          watermarkEnabled={false}
+          isWatermarkRemoved
+        />
+      );
+    }
+    if (formData.activeFormCategory === 'SHOKSANDESH' && shoksandeshData) {
+      return (
+        <ShoksandeshPreview
+          data={shoksandeshData}
+          watermarkEnabled={false}
+          isWatermarkRemoved
+        />
+      );
     }
     return null;
   };

@@ -61,8 +61,11 @@ export interface AdminSettings {
       stCasteFee: number; // अनुसूचित जमाती (ST) जात प्रमाणपत्र व वंशावळ (६ पाने)
       obcScFee: number; // OBC / SC जात प्रमाणपत्र (७ पाने)
       incomeFee: number; // उत्पन्नाचा दाखला अर्ज (प्रपत्र-अ)
-      selfDeclFee: number; // १६ विविध शासकीय स्वघोषणापत्र दाखले
+      selfDeclFee: number; // १८ विविध शासकीय स्वघोषणापत्र दाखले
       panCardFee: number; // पॅन कार्ड अर्ज (२-पानी फॉर्म)
+      krushiFee?: number; // कृषी विभाग फॉर्म्स व संमतीपत्रे
+      gharkulFee?: number; // घरकुल व ग्रामपंचायत विभाग (रमाई / शबरी)
+      shoksandeshFee?: number; // शोकसंदेश पत्रिका मेकर (A4 B&W)
     };
 
     // Shop UPI QR Code Option On/Off Toggle (बिगर UTR प्रिंट रोखण्यासाठी)
@@ -149,6 +152,12 @@ export interface AdminSettings {
     selfDeclFormLabel: string;
     panFormEnabled: boolean;
     panFormLabel: string;
+    krushiFormEnabled?: boolean;
+    krushiFormLabel?: string;
+    gharkulFormEnabled?: boolean;
+    gharkulFormLabel?: string;
+    shoksandeshEnabled?: boolean;
+    shoksandeshLabel?: string;
     digitalToolsEnabled: boolean;
     digitalToolsLabel: string;
 
@@ -220,7 +229,10 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
       obcScFee: 20,
       incomeFee: 10,
       selfDeclFee: 10,
-      panCardFee: 15
+      panCardFee: 15,
+      krushiFee: 10,
+      gharkulFee: 20,
+      shoksandeshFee: 10
     },
     enableShopQrPayment: false,
     requireStrictUtrVerification: false,
@@ -292,11 +304,17 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
     incomeFormEnabled: true,
     incomeFormLabel: '३. उत्पन्नाचा दाखला - प्रपत्र-अ (३ वर्षे उत्पन्न)',
     selfDeclFormEnabled: true,
-    selfDeclFormLabel: '४. शासकीय स्वयं घोषणापत्र (१६ दाखले)',
+    selfDeclFormLabel: '४. शासकीय स्वयं घोषणापत्र (१८ दाखले)',
     panFormEnabled: true,
     panFormLabel: '५. पॅन कार्ड (PAN) फोटो व सही पेस्ट',
+    krushiFormEnabled: true,
+    krushiFormLabel: 'कृषी विभाग फॉर्म्स व संमतीपत्रे (७ नमुने)',
+    gharkulFormEnabled: true,
+    gharkulFormLabel: 'घरकुल व ग्रामपंचायत विभाग (रमाई / शबरी)',
+    shoksandeshEnabled: true,
+    shoksandeshLabel: 'शोकसंदेश पत्रिका मेकर (A4 · ४/६ ग्रिड)',
     digitalToolsEnabled: true,
-    digitalToolsLabel: '६. डिजिटल सेवा केंद्र टूल्स (PVC कार्ड, फोटो, PDF)',
+    digitalToolsLabel: 'डिजिटल सेवा केंद्र टूल्स (PVC कार्ड, फोटो, PDF)',
 
     tabCenter: 'केंद्र व लोगो',
     tabApplicant: '१. अर्जदार',

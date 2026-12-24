@@ -204,25 +204,46 @@ export const Header: React.FC<HeaderProps> = ({
                   <select
                     value={currentCategory}
                     onChange={(e) => onSelectCategory(e.target.value as FormCategory)}
-                    className="appearance-none bg-slate-800 dark:bg-slate-900 hover:bg-slate-700 text-white font-bold text-xs pl-2.5 pr-7 py-1.5 rounded-lg border border-slate-700 cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-400 max-w-[230px] truncate"
+                    className="appearance-none bg-slate-800 dark:bg-slate-900 hover:bg-slate-700 text-white font-bold text-xs pl-2.5 pr-7 py-1.5 rounded-lg border border-slate-700 cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-400 max-w-[260px] truncate"
                   >
-                    {(adminSettings.tabs.stFormEnabled ?? true) && (
-                      <option value="ST_CASTE">{adminSettings.tabs.stFormLabel || '१. अनुसूचित जमाती (ST) जात प्रमाणपत्र'}</option>
-                    )}
-                    {(adminSettings.tabs.obcFormEnabled ?? true) && (
-                      <option value="OBC_SC_CASTE">{adminSettings.tabs.obcFormLabel || '२. OBC / SC / VJNT / SBC जात प्रमाणपत्र'}</option>
-                    )}
-                    {(adminSettings.tabs.incomeFormEnabled ?? true) && (
-                      <option value="INCOME_DECLARATION">{adminSettings.tabs.incomeFormLabel || '३. उत्पन्नाचा दाखला - प्रपत्र-अ'}</option>
-                    )}
-                    {(adminSettings.tabs.selfDeclFormEnabled ?? true) && (
-                      <option value="SELF_DECLARATIONS_16">{adminSettings.tabs.selfDeclFormLabel || '४. शासकीय स्वयं घोषणापत्र (१६ दाखले)'}</option>
-                    )}
-                    {(adminSettings.tabs.panFormEnabled ?? true) && (
-                      <option value="PAN_CARD_49A">{adminSettings.tabs.panFormLabel || '५. पॅन कार्ड (PAN) फोटो व सही पेस्ट'}</option>
-                    )}
+                    <optgroup label="महसूल व जात प्रमाणपत्र">
+                      {(adminSettings.tabs.stFormEnabled ?? true) && (
+                        <option value="ST_CASTE">{adminSettings.tabs.stFormLabel || '१. अनुसूचित जमाती (ST) जात प्रमाणपत्र'}</option>
+                      )}
+                      {(adminSettings.tabs.obcFormEnabled ?? true) && (
+                        <option value="OBC_SC_CASTE">{adminSettings.tabs.obcFormLabel || '२. OBC / SC / VJNT / SBC जात प्रमाणपत्र'}</option>
+                      )}
+                      {(adminSettings.tabs.incomeFormEnabled ?? true) && (
+                        <option value="INCOME_DECLARATION">{adminSettings.tabs.incomeFormLabel || '३. उत्पन्नाचा दाखला - प्रपत्र-अ'}</option>
+                      )}
+                      {(adminSettings.tabs.selfDeclFormEnabled ?? true) && (
+                        <option value="SELF_DECLARATIONS_16">{adminSettings.tabs.selfDeclFormLabel || '४. शासकीय स्वयं घोषणापत्र (१८ दाखले)'}</option>
+                      )}
+                    </optgroup>
+                    <optgroup label="कृषी विभाग">
+                      {(adminSettings.tabs.krushiFormEnabled ?? true) && (
+                        <option value="KRUSHI_FORMS">{adminSettings.tabs.krushiFormLabel || '५. कृषी विभाग हमीपत्र व संमतीपत्रे (७)'}</option>
+                      )}
+                    </optgroup>
+                    <optgroup label="घरकुल व ग्रामपंचायत">
+                      {(adminSettings.tabs.gharkulFormEnabled ?? true) && (
+                        <option value="GHARKUL_FORMS">{adminSettings.tabs.gharkulFormLabel || '६. घरकुल संच (रमाई ५ / शबरी १२)'}</option>
+                      )}
+                    </optgroup>
+                    <optgroup label="पॅन कार्ड">
+                      {(adminSettings.tabs.panFormEnabled ?? true) && (
+                        <option value="PAN_CARD_49A">{adminSettings.tabs.panFormLabel || '७. पॅन कार्ड (PAN) फोटो व सही पेस्ट'}</option>
+                      )}
+                    </optgroup>
+                    <optgroup label="शोकसंदेश पत्रिका">
+                      {(adminSettings.tabs.shoksandeshEnabled ?? true) && (
+                        <option value="SHOKSANDESH">{adminSettings.tabs.shoksandeshLabel || '८. शोकसंदेश पत्रिका मेकर (B&W A4)'}</option>
+                      )}
+                    </optgroup>
                     {(adminSettings.tabs.digitalToolsEnabled ?? true) && (
-                      <option value="DIGITAL_TOOLS">{adminSettings.tabs.digitalToolsLabel || '६. डिजिटल सेवा केंद्र टूल्स'}</option>
+                      <optgroup label="डिजिटल टूल्स">
+                        <option value="DIGITAL_TOOLS">{adminSettings.tabs.digitalToolsLabel || 'डिजिटल सेवा केंद्र टूल्स'}</option>
+                      </optgroup>
                     )}
                   </select>
                   <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-2 pointer-events-none" />
@@ -446,21 +467,40 @@ export const Header: React.FC<HeaderProps> = ({
                 onChange={(e) => handleMobileAction(() => onSelectCategory(e.target.value as FormCategory))}
                 className="w-full bg-slate-800 text-white font-bold text-xs px-3 py-2.5 rounded-xl border border-slate-700"
               >
-                {(adminSettings.tabs.stFormEnabled ?? true) && (
-                  <option value="ST_CASTE">{adminSettings.tabs.stFormLabel || '१. अनुसूचित जमाती (ST) जात प्रमाणपत्र'}</option>
-                )}
-                {(adminSettings.tabs.obcFormEnabled ?? true) && (
-                  <option value="OBC_SC_CASTE">{adminSettings.tabs.obcFormLabel || '२. OBC / SC / VJNT / SBC जात प्रमाणपत्र'}</option>
-                )}
-                {(adminSettings.tabs.incomeFormEnabled ?? true) && (
-                  <option value="INCOME_DECLARATION">{adminSettings.tabs.incomeFormLabel || '३. उत्पन्नाचा दाखला - प्रपत्र-अ'}</option>
-                )}
-                {(adminSettings.tabs.selfDeclFormEnabled ?? true) && (
-                  <option value="SELF_DECLARATIONS_16">{adminSettings.tabs.selfDeclFormLabel || '४. शासकीय स्वयं घोषणापत्र (१६ दाखले)'}</option>
-                )}
-                {(adminSettings.tabs.panFormEnabled ?? true) && (
-                  <option value="PAN_CARD_49A">{adminSettings.tabs.panFormLabel || '५. पॅन कार्ड (PAN) फोटो व सही पेस्ट'}</option>
-                )}
+                <optgroup label="महसूल व जात प्रमाणपत्र">
+                  {(adminSettings.tabs.stFormEnabled ?? true) && (
+                    <option value="ST_CASTE">{adminSettings.tabs.stFormLabel || '१. अनुसूचित जमाती (ST) जात प्रमाणपत्र'}</option>
+                  )}
+                  {(adminSettings.tabs.obcFormEnabled ?? true) && (
+                    <option value="OBC_SC_CASTE">{adminSettings.tabs.obcFormLabel || '२. OBC / SC / VJNT / SBC जात प्रमाणपत्र'}</option>
+                  )}
+                  {(adminSettings.tabs.incomeFormEnabled ?? true) && (
+                    <option value="INCOME_DECLARATION">{adminSettings.tabs.incomeFormLabel || '३. उत्पन्नाचा दाखला - प्रपत्र-अ'}</option>
+                  )}
+                  {(adminSettings.tabs.selfDeclFormEnabled ?? true) && (
+                    <option value="SELF_DECLARATIONS_16">{adminSettings.tabs.selfDeclFormLabel || '४. शासकीय स्वयं घोषणापत्र (१८ दाखले)'}</option>
+                  )}
+                </optgroup>
+                <optgroup label="कृषी विभाग">
+                  {(adminSettings.tabs.krushiFormEnabled ?? true) && (
+                    <option value="KRUSHI_FORMS">{adminSettings.tabs.krushiFormLabel || '५. कृषी विभाग हमीपत्र व संमतीपत्रे (७)'}</option>
+                  )}
+                </optgroup>
+                <optgroup label="घरकुल व ग्रामपंचायत">
+                  {(adminSettings.tabs.gharkulFormEnabled ?? true) && (
+                    <option value="GHARKUL_FORMS">{adminSettings.tabs.gharkulFormLabel || '६. घरकुल संच (रमाई ५ / शबरी १२)'}</option>
+                  )}
+                </optgroup>
+                <optgroup label="पॅन कार्ड">
+                  {(adminSettings.tabs.panFormEnabled ?? true) && (
+                    <option value="PAN_CARD_49A">{adminSettings.tabs.panFormLabel || '७. पॅन कार्ड (PAN) फोटो व सही पेस्ट'}</option>
+                  )}
+                </optgroup>
+                <optgroup label="शोकसंदेश पत्रिका">
+                  {(adminSettings.tabs.shoksandeshEnabled ?? true) && (
+                    <option value="SHOKSANDESH">{adminSettings.tabs.shoksandeshLabel || '८. शोकसंदेश पत्रिका मेकर (B&W A4)'}</option>
+                  )}
+                </optgroup>
               </select>
               <div className="flex flex-wrap gap-2 pt-1">
                 <button

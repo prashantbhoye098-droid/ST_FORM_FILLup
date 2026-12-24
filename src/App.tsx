@@ -19,6 +19,9 @@ import { SignaturesPhotoTab } from './components/LeftFormTabs/SignaturesPhotoTab
 import { IncomeTab } from './components/LeftFormTabs/IncomeTab';
 import { SelfDeclarationsTab } from './components/LeftFormTabs/SelfDeclarationsTab';
 import { PanCardTab } from './components/LeftFormTabs/PanCardTab';
+import { KrushiFormsTab } from './components/LeftFormTabs/KrushiFormsTab';
+import { GharkulFormsTab } from './components/LeftFormTabs/GharkulFormsTab';
+import { ShoksandeshTab } from './components/LeftFormTabs/ShoksandeshTab';
 
 import { Page1 } from './components/FormPreview/Page1';
 import { Page2 } from './components/FormPreview/Page2';
@@ -30,6 +33,19 @@ import { IncomeForm } from './components/FormPreview/IncomeForm';
 import { OBCForm } from './components/FormPreview/OBCForm';
 import { SelfDeclarationForm } from './components/FormPreview/SelfDeclarationForm';
 import { PanCardForm } from './components/FormPreview/PanCardForm';
+import { KrushiFormPreview } from './components/FormPreview/KrushiFormPreview';
+import { GharkulFormPreview } from './components/FormPreview/GharkulFormPreview';
+import { ShoksandeshPreview } from './components/FormPreview/ShoksandeshPreview';
+import {
+  KrushiFormData,
+  GharkulFormData,
+  ShoksandeshData,
+  INITIAL_KRUSHI_DATA,
+  INITIAL_GHARKUL_DATA,
+  INITIAL_SHOKSANDESH_DATA,
+  getKrushiPageCount,
+  getGharkulPageCount
+} from './types/extraForms';
 import { DigitalToolsHub, DigitalToolType } from './components/DigitalTools/DigitalToolsHub';
 
 import { AdminPanelModal } from './components/AdminPanelModal';
@@ -73,7 +89,10 @@ import {
   Sparkles,
   ShieldCheck,
   ShieldAlert,
-  Lock
+  Lock,
+  Sprout,
+  Home,
+  ScrollText
 } from 'lucide-react';
 
 const LOCAL_STORAGE_FORM_KEY = 'st_caste_form_data_draft_v4';
@@ -81,6 +100,9 @@ const LOCAL_STORAGE_PROFILES_KEY = 'village_saved_profiles_v4';
 const LOCAL_STORAGE_ADMIN_KEY = 'assk_admin_settings_v5';
 const LOCAL_STORAGE_USER_KEY = 'assk_user_profile_v4';
 const LOCAL_STORAGE_SUBSCRIBED_CENTERS_KEY = 'assk_subscribed_centers_v4';
+const LOCAL_STORAGE_KRUSHI_KEY = 'mauli_krushi_data_v1';
+const LOCAL_STORAGE_GHARKUL_KEY = 'mauli_gharkul_data_v1';
+const LOCAL_STORAGE_SHOKSANDESH_KEY = 'mauli_shoksandesh_data_v1';
 
 const DEFAULT_SUBSCRIBED_CENTERS: SubscribedCenter[] = [
   {
@@ -231,6 +253,33 @@ export default function App() {
     } catch (e) {
       console.error('Failed to load local storage draft', e);
       return EMPTY_FORM_DATA;
+    }
+  });
+
+  const [krushiData, setKrushiData] = useState<KrushiFormData>(() => {
+    try {
+      const saved = localStorage.getItem(LOCAL_STORAGE_KRUSHI_KEY);
+      return saved ? { ...INITIAL_KRUSHI_DATA, ...JSON.parse(saved) } : INITIAL_KRUSHI_DATA;
+    } catch {
+      return INITIAL_KRUSHI_DATA;
+    }
+  });
+
+  const [gharkulData, setGharkulData] = useState<GharkulFormData>(() => {
+    try {
+      const saved = localStorage.getItem(LOCAL_STORAGE_GHARKUL_KEY);
+      return saved ? { ...INITIAL_GHARKUL_DATA, ...JSON.parse(saved) } : INITIAL_GHARKUL_DATA;
+    } catch {
+      return INITIAL_GHARKUL_DATA;
+    }
+  });
+
+  const [shoksandeshData, setShoksandeshData] = useState<ShoksandeshData>(() => {
+    try {
+      const saved = localStorage.getItem(LOCAL_STORAGE_SHOKSANDESH_KEY);
+      return saved ? { ...INITIAL_SHOKSANDESH_DATA, ...JSON.parse(saved) } : INITIAL_SHOKSANDESH_DATA;
+    } catch {
+      return INITIAL_SHOKSANDESH_DATA;
     }
   });
 
@@ -716,6 +765,9 @@ export default function App() {
     if (category === 'ST_CASTE') return 6;
     if (category === 'OBC_SC_CASTE') return 7;
     if (category === 'PAN_CARD_49A') return 2;
+    if (category === 'KRUSHI_FORMS') return getKrushiPageCount(krushiData.formType);
+    if (category === 'GHARKUL_FORMS') return getGharkulPageCount(gharkulData.formType);
+    if (category === 'SHOKSANDESH') return 1;
     return 1;
   };
 
@@ -756,6 +808,31 @@ export default function App() {
       console.error('Failed to save profiles', e);
     }
   }, [villageProfiles]);
+
+  // Auto-save Krushi, Gharkul, Shoksandesh drafts
+  useEffect(() => {
+    try {
+      localStorage.setItem(LOCAL_STORAGE_KRUSHI_KEY, JSON.stringify(krushiData));
+    } catch {
+      // ignore quota errors
+    }
+  }, [krushiData]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LOCAL_STORAGE_GHARKUL_KEY, JSON.stringify(gharkulData));
+    } catch {
+      // ignore quota errors
+    }
+  }, [gharkulData]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LOCAL_STORAGE_SHOKSANDESH_KEY, JSON.stringify(shoksandeshData));
+    } catch {
+      // ignore quota errors
+    }
+  }, [shoksandeshData]);
 
   const updateFormData = (updates: Partial<STFormData>) => {
     setFormData((prev) => ({
@@ -812,6 +889,12 @@ export default function App() {
       setActiveTab('self_decl');
     } else if (category === 'PAN_CARD_49A') {
       setActiveTab('pan_card');
+    } else if (category === 'KRUSHI_FORMS') {
+      setActiveTab('krushi');
+    } else if (category === 'GHARKUL_FORMS') {
+      setActiveTab('gharkul');
+    } else if (category === 'SHOKSANDESH') {
+      setActiveTab('shoksandesh');
     } else {
       setActiveTab('applicant');
     }
@@ -927,6 +1010,24 @@ export default function App() {
         { key: 'self_decl', label: adminSettings.tabs.tabSelfDecl || 'दाखला निवडा व माहिती', icon: FileCheck },
         { key: 'signatures', label: adminSettings.tabs.tabSignatures || 'स्वाक्षरी व फोटो', icon: PenTool },
         { key: 'center', label: adminSettings.tabs.tabCenter || 'केंद्र व लोगो', icon: Building2 }
+      ];
+    }
+
+    if (formData.activeFormCategory === 'KRUSHI_FORMS') {
+      return [
+        { key: 'krushi', label: 'कृषी फॉर्म व माहिती', icon: Sprout }
+      ];
+    }
+
+    if (formData.activeFormCategory === 'GHARKUL_FORMS') {
+      return [
+        { key: 'gharkul', label: 'घरकुल संच व फोटो', icon: Home }
+      ];
+    }
+
+    if (formData.activeFormCategory === 'SHOKSANDESH') {
+      return [
+        { key: 'shoksandesh', label: 'शोकसंदेश डिझायनर', icon: ScrollText }
       ];
     }
 
@@ -1117,6 +1218,38 @@ export default function App() {
             } w-full lg:w-[480px] xl:w-[530px] shrink-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex-col lg:h-[calc(100vh-65px)] shadow-xs transition-colors`}
           >
             
+            {/* Compact Department Quick-Switch Bar */}
+            <div className="flex overflow-x-auto border-b border-slate-200 dark:border-slate-800 px-2 py-1.5 gap-1 bg-slate-100 dark:bg-slate-950 shrink-0">
+              {(
+                [
+                  { id: 'ST_CASTE' as FormCategory, label: 'महसूल / जात' },
+                  { id: 'KRUSHI_FORMS' as FormCategory, label: 'कृषी विभाग' },
+                  { id: 'GHARKUL_FORMS' as FormCategory, label: 'घरकुल संच' },
+                  { id: 'PAN_CARD_49A' as FormCategory, label: 'पॅन कार्ड' },
+                  { id: 'SHOKSANDESH' as FormCategory, label: 'शोकसंदेश' }
+                ]
+              ).map((dept) => {
+                const isDeptActive =
+                  dept.id === 'ST_CASTE'
+                    ? ['ST_CASTE', 'OBC_SC_CASTE', 'INCOME_DECLARATION', 'SELF_DECLARATIONS_16'].includes(formData.activeFormCategory)
+                    : formData.activeFormCategory === dept.id;
+                return (
+                  <button
+                    key={dept.id}
+                    type="button"
+                    onClick={() => handleCategoryChange(dept.id)}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-black whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                      isDeptActive
+                        ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 shadow-2xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {dept.label}
+                  </button>
+                );
+              })}
+            </div>
+
             {/* Tabs Bar */}
             <div className="flex overflow-x-auto border-b border-slate-200 dark:border-slate-800 p-1.5 gap-1 bg-slate-50 dark:bg-slate-950/60 shrink-0">
               {currentTabs.map((tab) => {
@@ -1177,6 +1310,26 @@ export default function App() {
                   isPaymentActive={adminSettings.payment.isPaymentSystemActive}
                   isPaid={hasPaidCurrentDoc || !adminSettings.payment.isPaymentSystemActive}
                   onRequirePayment={() => setIsPaymentModalOpen(true)}
+                />
+              )}
+              {activeTab === 'krushi' && (
+                <KrushiFormsTab
+                  data={krushiData}
+                  onChange={(updates) => setKrushiData((prev) => ({ ...prev, ...updates }))}
+                  onJumpToPage={(page) => setActivePagePreview(page === 1 ? 0 : page)}
+                />
+              )}
+              {activeTab === 'gharkul' && (
+                <GharkulFormsTab
+                  data={gharkulData}
+                  onChange={(updates) => setGharkulData((prev) => ({ ...prev, ...updates }))}
+                  onJumpToPage={(page) => setActivePagePreview(page === 1 ? 0 : page)}
+                />
+              )}
+              {activeTab === 'shoksandesh' && (
+                <ShoksandeshTab
+                  data={shoksandeshData}
+                  onChange={(updates) => setShoksandeshData((prev) => ({ ...prev, ...updates }))}
                 />
               )}
             </div>
@@ -1241,6 +1394,9 @@ export default function App() {
                   {formData.activeFormCategory === 'INCOME_DECLARATION' && 'उत्पन्न प्रपत्र-अ'}
                   {formData.activeFormCategory === 'SELF_DECLARATIONS_16' && formData.activeSelfDeclarationType}
                   {formData.activeFormCategory === 'PAN_CARD_49A' && 'पॅन कार्ड (PAN) २-पानी फॉर्म'}
+                  {formData.activeFormCategory === 'KRUSHI_FORMS' && `कृषी विभाग — ${totalPages} ${totalPages === 1 ? 'पृष्ठ' : 'पृष्ठे'}`}
+                  {formData.activeFormCategory === 'GHARKUL_FORMS' && `घरकुल संच — ${totalPages} पृष्ठे`}
+                  {formData.activeFormCategory === 'SHOKSANDESH' && `शोकसंदेश — A4 (${shoksandeshData.layout} पत्रिका B&W)`}
                 </span>
 
                 {/* Watermark Status Pill */}
@@ -1460,6 +1616,71 @@ export default function App() {
                     )}
                   </>
                 )}
+
+                {/* 6. कृषी विभाग हमीपत्र व संमतीपत्र संच */}
+                {formData.activeFormCategory === 'KRUSHI_FORMS' && (
+                  <>
+                    {Array.from({ length: totalPages }, (_, i) => i + 1)
+                      .filter((p) => activePagePreview === 0 || activePagePreview === p)
+                      .map((pageNum) => (
+                        <div key={pageNum} className="a4-container">
+                          <KrushiFormPreview
+                            data={krushiData}
+                            pageNumber={pageNum}
+                            watermarkText={adminSettings.watermark.text}
+                            watermarkSubText={adminSettings.watermark.subText}
+                            watermarkColor={adminSettings.watermark.color}
+                            watermarkOpacity={adminSettings.watermark.opacity}
+                            watermarkFontSize={adminSettings.watermark.fontSize}
+                            watermarkRotation={adminSettings.watermark.rotation}
+                            watermarkEnabled={adminSettings.watermark.enabled}
+                            isWatermarkRemoved={isWatermarkRemoved}
+                          />
+                        </div>
+                      ))}
+                  </>
+                )}
+
+                {/* 7. घरकुल व ग्रामपंचायत योजना संच */}
+                {formData.activeFormCategory === 'GHARKUL_FORMS' && (
+                  <>
+                    {Array.from({ length: totalPages }, (_, i) => i + 1)
+                      .filter((p) => activePagePreview === 0 || activePagePreview === p)
+                      .map((pageNum) => (
+                        <div key={pageNum} className="a4-container">
+                          <GharkulFormPreview
+                            data={gharkulData}
+                            pageNumber={pageNum}
+                            watermarkText={adminSettings.watermark.text}
+                            watermarkSubText={adminSettings.watermark.subText}
+                            watermarkColor={adminSettings.watermark.color}
+                            watermarkOpacity={adminSettings.watermark.opacity}
+                            watermarkFontSize={adminSettings.watermark.fontSize}
+                            watermarkRotation={adminSettings.watermark.rotation}
+                            watermarkEnabled={adminSettings.watermark.enabled}
+                            isWatermarkRemoved={isWatermarkRemoved}
+                          />
+                        </div>
+                      ))}
+                  </>
+                )}
+
+                {/* 8. शोकसंदेश पत्रिका मेकर (B&W A4) */}
+                {formData.activeFormCategory === 'SHOKSANDESH' && (
+                  <div className="a4-container">
+                    <ShoksandeshPreview
+                      data={shoksandeshData}
+                      watermarkText={adminSettings.watermark.text}
+                      watermarkSubText={adminSettings.watermark.subText}
+                      watermarkColor={adminSettings.watermark.color}
+                      watermarkOpacity={adminSettings.watermark.opacity}
+                      watermarkFontSize={adminSettings.watermark.fontSize}
+                      watermarkRotation={adminSettings.watermark.rotation}
+                      watermarkEnabled={adminSettings.watermark.enabled}
+                      isWatermarkRemoved={isWatermarkRemoved}
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Bottom Notice */}
@@ -1546,6 +1767,66 @@ export default function App() {
               <PanCardForm data={formData} pageNumber={pageNum as 1 | 2} />
             </div>
           ))
+        )}
+
+        {formData.activeFormCategory === 'KRUSHI_FORMS' && (
+          (printTarget === 'single' && activePagePreview !== 0
+            ? [activePagePreview]
+            : Array.from({ length: totalPages }, (_, i) => i + 1)
+          ).map((pageNum) => (
+            <div key={pageNum} className="print-sheet">
+              <KrushiFormPreview
+                data={krushiData}
+                pageNumber={pageNum}
+                watermarkText={adminSettings.watermark.text}
+                watermarkSubText={adminSettings.watermark.subText}
+                watermarkColor={adminSettings.watermark.color}
+                watermarkOpacity={adminSettings.watermark.opacity}
+                watermarkFontSize={adminSettings.watermark.fontSize}
+                watermarkRotation={adminSettings.watermark.rotation}
+                watermarkEnabled={adminSettings.watermark.enabled}
+                isWatermarkRemoved={isWatermarkRemoved}
+              />
+            </div>
+          ))
+        )}
+
+        {formData.activeFormCategory === 'GHARKUL_FORMS' && (
+          (printTarget === 'single' && activePagePreview !== 0
+            ? [activePagePreview]
+            : Array.from({ length: totalPages }, (_, i) => i + 1)
+          ).map((pageNum) => (
+            <div key={pageNum} className="print-sheet">
+              <GharkulFormPreview
+                data={gharkulData}
+                pageNumber={pageNum}
+                watermarkText={adminSettings.watermark.text}
+                watermarkSubText={adminSettings.watermark.subText}
+                watermarkColor={adminSettings.watermark.color}
+                watermarkOpacity={adminSettings.watermark.opacity}
+                watermarkFontSize={adminSettings.watermark.fontSize}
+                watermarkRotation={adminSettings.watermark.rotation}
+                watermarkEnabled={adminSettings.watermark.enabled}
+                isWatermarkRemoved={isWatermarkRemoved}
+              />
+            </div>
+          ))
+        )}
+
+        {formData.activeFormCategory === 'SHOKSANDESH' && (
+          <div className="print-sheet">
+            <ShoksandeshPreview
+              data={shoksandeshData}
+              watermarkText={adminSettings.watermark.text}
+              watermarkSubText={adminSettings.watermark.subText}
+              watermarkColor={adminSettings.watermark.color}
+              watermarkOpacity={adminSettings.watermark.opacity}
+              watermarkFontSize={adminSettings.watermark.fontSize}
+              watermarkRotation={adminSettings.watermark.rotation}
+              watermarkEnabled={adminSettings.watermark.enabled}
+              isWatermarkRemoved={isWatermarkRemoved}
+            />
+          </div>
         )}
       </div>
 
@@ -1636,6 +1917,9 @@ export default function App() {
           ...formData,
           isWatermarkRemoved: isWatermarkRemoved || !adminSettings.payment.isPaymentSystemActive
         }}
+        krushiData={krushiData}
+        gharkulData={gharkulData}
+        shoksandeshData={shoksandeshData}
         totalPages={totalPages}
         activePagePreview={activePagePreview}
         onFallbackPrint={(all) => executePrint(all)}

@@ -1,0 +1,524 @@
+export type KrushiFormType =
+  | 'tractor_hamipatr'
+  | 'joint_tractor_hamipatr'
+  | 'change_component_affidavit'
+  | 'onion_storage_bundle'
+  | 'coowner_consent'
+  | 'birsa_munda_bundle'
+  | 'pik_vima_consent';
+
+export interface KrushiCoOwner {
+  id: string;
+  name: string;
+  age: string;
+  address: string;
+}
+
+export interface BirsaFarmerRow {
+  id: string;
+  name: string;
+  village: string;
+  taluka: string;
+  district: string;
+  area: string;
+  gatNo: string;
+  surveyNo: string;
+  bankAccount: string;
+}
+
+export interface KrushiFormData {
+  formType: KrushiFormType;
+  applicantName: string;
+  applicantAge: string;
+  applicantAddress: string;
+  village: string;
+  postOffice: string;
+  taluka: string;
+  district: string;
+  officePlace: string;
+  receiverType?: 'taluka' | 'district';
+  receiverName?: string;
+  receiverCustomText?: string;
+  receiverTaluka?: string;
+  receiverDistrict?: string;
+  place: string;
+  date: string;
+  isAutoDateEnabled?: boolean;
+  financialYear: string;
+  mobile: string;
+
+  // Land details
+  gatNumber: string;
+  surveyNumber: string;
+  khataNumber: string;
+  areaHectare: string;
+  potKharaba: string;
+  assessment: string;
+
+  // Scheme / Equipment details
+  schemeName: string;
+  componentName: string;
+  oldComponentName: string;
+  newComponentName: string;
+  subsidyAmount: string;
+  prevYearRange: string;
+  tractorNumber: string;
+
+  // Onion storage (कांदाचाळ)
+  onionCapacityMT: string;
+  onionAreaHectare: string;
+
+  // Witnesses
+  witness1Name: string;
+  witness1Address: string;
+  witness2Name: string;
+  witness2Address: string;
+
+  // Co-owner consent (सामाईक ७/१२ संमतीपत्र)
+  coOwners: KrushiCoOwner[];
+  consentPurposeScheme: string;
+
+  // Birsa Munda (बिरसा मुंडा कृषी क्रांती योजना)
+  birsaCaste: string;
+  birsaSchemeComponent: string;
+  birsaGroupName: string;
+  birsaFarmers: BirsaFarmerRow[];
+
+  // Pik Vima (पीक विमा सामाईक संमतीपत्र)
+  pikVimaSeason: string;
+  pikVimaCrop: string;
+  pikVimaTotalHolders: string;
+  pikVimaMembers: string[];
+}
+
+export const KRUSHI_FORM_LIST: Array<{
+  id: KrushiFormType;
+  title: string;
+  shortTitle: string;
+  subtitle: string;
+  pages: number;
+}> = [
+  {
+    id: 'tractor_hamipatr',
+    title: '१. ट्रॅक्टर व औजारे हमीपत्र (कृषी यांत्रिकीकरण)',
+    shortTitle: 'ट्रॅक्टर/औजारे हमीपत्र',
+    subtitle: 'MahaDBT लॉटरी निवड, ₹१ लाख मर्यादा व ६/३ वर्षे विक्री न करणे हमीपत्र',
+    pages: 1,
+  },
+  {
+    id: 'joint_tractor_hamipatr',
+    title: '२. एकत्रित कुटुंब ट्रॅक्टर औजार हमीपत्र',
+    shortTitle: 'एकत्रित कुटुंब हमीपत्र',
+    subtitle: 'मा. तालुका कृषी अधिकारी यांच्यासाठी ब्लोअर/नांगर/रोटाव्हेटर/ट्रॉली हमीपत्र',
+    pages: 1,
+  },
+  {
+    id: 'change_component_affidavit',
+    title: '३. यंत्र/औजार घटक बदलाबाबत प्रतिज्ञापत्र',
+    shortTitle: 'घटक बदल प्रतिज्ञापत्र',
+    subtitle: 'मंजूर घटकाऐवजी गरजेनुसार दुसरा घटक खरेदीसाठी संमती व प्रतिज्ञापत्र',
+    pages: 1,
+  },
+  {
+    id: 'onion_storage_bundle',
+    title: '४. कांदाचाळ उभारणी हमीपत्र व बंधपत्र (प्रपत्र-२ व ३)',
+    shortTitle: 'कांदाचाळ हमीपत्र संच',
+    subtitle: 'एकात्मिक फलोत्पादन विकास अभियान — नियम १ ते १० व पूर्वसंमती बंधपत्र',
+    pages: 3,
+  },
+  {
+    id: 'coowner_consent',
+    title: '५. सामाईक ७/१२ सहकब्जेदार संमतीपत्र',
+    shortTitle: 'सामाईक संमतीपत्र',
+    subtitle: '१४ पर्यंत सहखातेदार नावे, वय, पत्ता व स्वाक्षरी यादीसह २ पाणी नमुना',
+    pages: 2,
+  },
+  {
+    id: 'birsa_munda_bundle',
+    title: '६. बिरसा मुंडा कृषी क्रांती योजना (परिशिष्ट-५ व ६)',
+    shortTitle: 'बिरसा मुंडा योजना',
+    subtitle: 'शेतकरी हमीपत्र (परिशिष्ट-५) आणि सामूहिक करारनामा नमुना (परिशिष्ट-६)',
+    pages: 2,
+  },
+  {
+    id: 'pik_vima_consent',
+    title: '७. प्रधानमंत्री पीक विमा — सामाईक संमतीपत्र',
+    shortTitle: 'पीक विमा संमतीपत्र',
+    subtitle: 'सामाईक खाते क्र., गट क्र., एकूण क्षेत्र व सहखातेदारांची संमती',
+    pages: 1,
+  },
+];
+
+export const getKrushiPageCount = (formType: KrushiFormType): number => {
+  const found = KRUSHI_FORM_LIST.find((f) => f.id === formType);
+  return found ? found.pages : 1;
+};
+
+export const INITIAL_KRUSHI_DATA: KrushiFormData = {
+  formType: 'tractor_hamipatr',
+  applicantName: '',
+  applicantAge: '',
+  applicantAddress: '',
+  village: '',
+  postOffice: '',
+  taluka: '',
+  district: '',
+  officePlace: '',
+  receiverType: 'taluka',
+  receiverName: '',
+  receiverCustomText: '',
+  receiverTaluka: '',
+  receiverDistrict: '',
+  place: '',
+  date: '',
+  isAutoDateEnabled: true,
+  financialYear: '२०२५-२६',
+  mobile: '',
+  gatNumber: '',
+  surveyNumber: '',
+  khataNumber: '',
+  areaHectare: '',
+  potKharaba: '',
+  assessment: '',
+  schemeName: '',
+  componentName: '',
+  oldComponentName: '',
+  newComponentName: '',
+  subsidyAmount: '',
+  prevYearRange: '२०२५ - २०२६',
+  tractorNumber: '',
+  onionCapacityMT: '',
+  onionAreaHectare: '',
+  witness1Name: '',
+  witness1Address: '',
+  witness2Name: '',
+  witness2Address: '',
+  coOwners: [
+    { id: 'co-1', name: '', age: '', address: '' },
+    { id: 'co-2', name: '', age: '', address: '' },
+    { id: 'co-3', name: '', age: '', address: '' },
+    { id: 'co-4', name: '', age: '', address: '' },
+  ],
+  consentPurposeScheme: '',
+  birsaCaste: '',
+  birsaSchemeComponent: 'नवीन विहीर / वीज जोडणी / सूक्ष्म सिंचन',
+  birsaGroupName: '',
+  birsaFarmers: [
+    { id: 'bf-1', name: '', village: '', taluka: '', district: '', area: '', gatNo: '', surveyNo: '', bankAccount: '' },
+    { id: 'bf-2', name: '', village: '', taluka: '', district: '', area: '', gatNo: '', surveyNo: '', bankAccount: '' },
+    { id: 'bf-3', name: '', village: '', taluka: '', district: '', area: '', gatNo: '', surveyNo: '', bankAccount: '' },
+  ],
+  pikVimaSeason: 'खरीप २०२६',
+  pikVimaCrop: '',
+  pikVimaTotalHolders: '',
+  pikVimaMembers: ['', '', '', '', ''],
+};
+
+/* ---------------- Gharkul & Grampanchayat Forms ---------------- */
+
+export type GharkulFormType = 'ramai_5page' | 'shabari_12page';
+
+export interface RationMemberRow {
+  id: string;
+  name: string;
+  prevBenefit: string;
+  remark: string;
+}
+
+export interface GharkulFormData {
+  formType: GharkulFormType;
+
+  // Common beneficiary & location
+  beneficiaryName: string;
+  fatherOrHusbandName: string;
+  address: string;
+  gramPanchayat: string;
+  village: string;
+  postOffice: string;
+  taluka: string;
+  district: string;
+  officePlace: string;
+  place: string;
+  date: string;
+  isAutoDateEnabled?: boolean;
+  mobile: string;
+
+  // Scheme & approval details
+  schemeName: string;
+  sanctionYear: string;
+  regNumber: string;
+  category: string;
+  caste: string;
+  subCaste: string;
+  dob: string;
+  age: string;
+  gender: string;
+  maritalStatus: string;
+  education: string;
+  familyCount: string;
+  childrenCount: string;
+  benefitType: string;
+  aadhaarLast4: string;
+  rationCardNo: string;
+
+  // Economic / BPL details
+  bplCardNo: string;
+  bplScore: string;
+  annualIncome: string;
+  occupation: string;
+  ownLandStatus: string;
+  plotNumber: string;
+  plotAreaSqft: string;
+  prevBenefitStatus: string;
+  isDisability: boolean;
+  isWidow: boolean;
+  isPrimitiveTribe: boolean;
+  isDisasterAffected: boolean;
+
+  // Bank details
+  bankName: string;
+  bankBranch: string;
+  bankAccount: string;
+  ifscCode: string;
+
+  // House valuation / completion (Ramai 5-page)
+  houseAreaSqft: string;
+  houseLengthFt: string;
+  houseWidthFt: string;
+  roofType: string;
+  floorType: string;
+  wallType: string;
+  toiletStatus: string;
+  valuationAmount: string;
+  stage1Amount: string;
+  stage2Amount: string;
+  stage3Amount: string;
+  stage4Amount: string;
+  stage5Amount: string;
+  totalSpentAmount: string;
+  lastInstallmentAmount: string;
+  engineerName: string;
+  gramsevakName: string;
+  sarpanchName: string;
+
+  // Shabari 12-page specific
+  yearsLiving: string;
+  prioritySerialNo: string;
+  houseNo: string;
+  houseOwnerName: string;
+  rentFromYear: string;
+  monthlyRent: string;
+  rationMembers: RationMemberRow[];
+
+  // Photos (optional data URLs)
+  toiletPhotoUrl: string;
+  houseFrontPhotoUrl: string;
+  familyPhotoUrl: string;
+}
+
+export const GHARKUL_FORM_LIST: Array<{
+  id: GharkulFormType;
+  title: string;
+  shortTitle: string;
+  subtitle: string;
+  pages: number;
+}> = [
+  {
+    id: 'ramai_5page',
+    title: '१. रमाई / शबरी घरकुल — अंतिम हप्ता व पूर्णत्वाचा संच',
+    shortTitle: 'घरकुल पूर्णत्व (५ पाने)',
+    subtitle: 'नजरपाहणी अहवाल, मूल्यांकन तक्ता, भौतिक पूर्णत्व दाखला, ताबा पावती व फोटो पेज',
+    pages: 5,
+  },
+  {
+    id: 'shabari_12page',
+    title: '२. शबरी आदिवासी घरकुल योजना — संपूर्ण प्रस्ताव संच',
+    shortTitle: 'शबरी प्रस्ताव (१२ पाने)',
+    subtitle: 'अर्ज (१८ प्रश्न), २० कागदपत्र चेकलिस्ट, पंचनामा, सर्व दाखले, फोटो हमीपत्र व रेशनकार्ड तक्ता',
+    pages: 12,
+  },
+];
+
+export const getGharkulPageCount = (formType: GharkulFormType): number => {
+  return formType === 'ramai_5page' ? 5 : 12;
+};
+
+export const INITIAL_GHARKUL_DATA: GharkulFormData = {
+  formType: 'ramai_5page',
+  beneficiaryName: '',
+  fatherOrHusbandName: '',
+  address: '',
+  gramPanchayat: '',
+  village: '',
+  postOffice: '',
+  taluka: '',
+  district: '',
+  officePlace: '',
+  place: '',
+  date: '',
+  isAutoDateEnabled: true,
+  mobile: '',
+  schemeName: 'रमाई आवास योजना',
+  sanctionYear: '२०२५-२६',
+  regNumber: '',
+  category: 'अनुसूचित जाती / अनुसूचित जमाती',
+  caste: '',
+  subCaste: '',
+  dob: '',
+  age: '',
+  gender: 'पुरुष / स्त्री',
+  maritalStatus: 'विवाहित',
+  education: '',
+  familyCount: '',
+  childrenCount: '',
+  benefitType: 'नवीन घरकुल बांधकाम',
+  aadhaarLast4: '',
+  rationCardNo: '',
+  bplCardNo: '',
+  bplScore: '',
+  annualIncome: '',
+  occupation: 'शेतमजुरी / मजुरी',
+  ownLandStatus: 'होय',
+  plotNumber: '',
+  plotAreaSqft: '',
+  prevBenefitStatus: 'नाही',
+  isDisability: false,
+  isWidow: false,
+  isPrimitiveTribe: false,
+  isDisasterAffected: false,
+  bankName: '',
+  bankBranch: '',
+  bankAccount: '',
+  ifscCode: '',
+  houseAreaSqft: '२६९.००',
+  houseLengthFt: '',
+  houseWidthFt: '',
+  roofType: 'आर.सी.सी. / पत्रा',
+  floorType: 'सिमेंट / फरशी',
+  wallType: 'वीट बांधकाम',
+  toiletStatus: 'पूर्ण / वापरात आहे',
+  valuationAmount: '',
+  stage1Amount: '',
+  stage2Amount: '',
+  stage3Amount: '',
+  stage4Amount: '',
+  stage5Amount: '',
+  totalSpentAmount: '',
+  lastInstallmentAmount: '',
+  engineerName: '',
+  gramsevakName: '',
+  sarpanchName: '',
+  yearsLiving: '',
+  prioritySerialNo: '',
+  houseNo: '',
+  houseOwnerName: '',
+  rentFromYear: '',
+  monthlyRent: '',
+  rationMembers: [
+    { id: 'rm-1', name: '', prevBenefit: 'नाही', remark: '' },
+    { id: 'rm-2', name: '', prevBenefit: 'नाही', remark: '' },
+    { id: 'rm-3', name: '', prevBenefit: 'नाही', remark: '' },
+    { id: 'rm-4', name: '', prevBenefit: 'नाही', remark: '' },
+    { id: 'rm-5', name: '', prevBenefit: 'नाही', remark: '' },
+    { id: 'rm-6', name: '', prevBenefit: 'नाही', remark: '' },
+    { id: 'rm-7', name: '', prevBenefit: 'नाही', remark: '' },
+    { id: 'rm-8', name: '', prevBenefit: 'नाही', remark: '' },
+    { id: 'rm-9', name: '', prevBenefit: 'नाही', remark: '' },
+  ],
+  toiletPhotoUrl: '',
+  houseFrontPhotoUrl: '',
+  familyPhotoUrl: '',
+};
+
+/* ---------------- Shoksandesh Patrika Maker ---------------- */
+
+export type ShoksandeshFont =
+  | 'Yatra One'
+  | 'Rozha One'
+  | 'Eczar'
+  | 'Khand'
+  | 'Noto Serif Devanagari'
+  | 'Mukta';
+
+export type ShoksandeshLayout = 1 | 2 | 4 | 6;
+
+export type ShoksandeshBorder = 'double_ornate' | 'single' | 'corner_frame' | 'simple';
+
+export interface ShoksandeshData {
+  topVillage: string;
+  topDate: string;
+  isAutoDateEnabled?: boolean;
+  heading: string;
+  introLine: string;
+  deceasedName: string;
+  deathDayDate: string;
+  deathTime: string;
+  age: string;
+  prayerLine: string;
+  ritualTitle: string;
+  ritualDayDate: string;
+  ritualTime: string;
+  ritualPlace: string;
+  mournersHeading: string;
+  mourners: string[];
+  familyGroupLine: string;
+  extraEventLine: string;
+  footerVillage: string;
+  footerTaluka: string;
+  footerDistrict: string;
+  photoUrl: string;
+  photoGrayscale: boolean;
+  photoContrast: number;
+  photoBrightness: number;
+  headingFontFamily: ShoksandeshFont;
+  fontFamily: ShoksandeshFont;
+  borderStyle: ShoksandeshBorder;
+  layout: ShoksandeshLayout;
+  showCutLines: boolean;
+}
+
+export const SHOKSANDESH_FONTS: Array<{
+  family: ShoksandeshFont;
+  label: string;
+  sample: string;
+}> = [
+  { family: 'Yatra One', label: 'यात्रा वन (पारंपारिक ठळक)', sample: 'शोकसंदेश' },
+  { family: 'Rozha One', label: 'रोझा वन (क्लासिक सेरिफ)', sample: 'शोकसंदेश' },
+  { family: 'Eczar', label: 'एक्झार (धार्मिक लेखन)', sample: 'शोकसंदेश' },
+  { family: 'Khand', label: 'खंड (सुटसुटीत ठळक)', sample: 'शोकसंदेश' },
+  { family: 'Noto Serif Devanagari', label: 'नोटो सेरिफ (औपचारिक)', sample: 'शोकसंदेश' },
+  { family: 'Mukta', label: 'मुक्ता (साधे व स्वच्छ)', sample: 'शोकसंदेश' },
+];
+
+export const INITIAL_SHOKSANDESH_DATA: ShoksandeshData = {
+  topVillage: '',
+  topDate: '',
+  isAutoDateEnabled: true,
+  heading: 'शोकसंदेश',
+  introLine: 'कळविण्यात अत्यंत दुःख होते की,',
+  deceasedName: '',
+  deathDayDate: '',
+  deathTime: '',
+  age: '',
+  prayerLine: 'यांचे दुःखद निधन झाले. ईश्वर त्यांच्या आत्म्यास चिरशांती देवो हीच प्रार्थना.',
+  ritualTitle: 'यांचा दशक्रिया विधी',
+  ritualDayDate: '',
+  ritualTime: '',
+  ritualPlace: '',
+  mournersHeading: 'आपले शोकाकुल',
+  mourners: ['', '', '', '', '', ''],
+  familyGroupLine: 'समस्त ____ परिवार',
+  extraEventLine: '',
+  footerVillage: '',
+  footerTaluka: '',
+  footerDistrict: '',
+  photoUrl: '',
+  photoGrayscale: true,
+  photoContrast: 115,
+  photoBrightness: 105,
+  headingFontFamily: 'Yatra One',
+  fontFamily: 'Noto Serif Devanagari',
+  borderStyle: 'double_ornate',
+  layout: 4,
+  showCutLines: true,
+};

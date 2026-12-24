@@ -269,15 +269,36 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     if (currentCategory === 'SELF_DECLARATIONS_16') {
       return {
         title: '४. शासकीय स्वघोषणापत्र दाखला',
-        subtitle: '१६ शासकीय दाखल्यांपैकी निवडलेला दाखला',
+        subtitle: '१८ शासकीय दाखल्यांपैकी निवडलेला दाखला',
         fee: docFees.selfDeclFee ?? 10
+      };
+    }
+    if (currentCategory === 'KRUSHI_FORMS') {
+      return {
+        title: '५. कृषी विभाग — हमीपत्र व संमतीपत्र',
+        subtitle: 'निवडलेला कृषी फॉर्म स्वच्छ A4 PDF डाउनलोड व प्रिंट',
+        fee: docFees.krushiFee ?? 10
+      };
+    }
+    if (currentCategory === 'GHARKUL_FORMS') {
+      return {
+        title: '६. घरकुल व ग्रामपंचायत योजना संच',
+        subtitle: 'रमाई पूर्णत्व (५ पाने) किंवा शबरी प्रस्ताव (१२ पाने)',
+        fee: docFees.gharkulFee ?? 20
       };
     }
     if (currentCategory === 'PAN_CARD_49A') {
       return {
-        title: '५. पॅन कार्ड अर्ज (२-पानी Form)',
+        title: '७. पॅन कार्ड अर्ज (२-पानी Form)',
         subtitle: 'नवीन Form 49A किंवा दुरुस्ती CR-01 फोटो व सहीसह',
         fee: docFees.panCardFee ?? 15
+      };
+    }
+    if (currentCategory === 'SHOKSANDESH') {
+      return {
+        title: '८. शोकसंदेश पत्रिका (B&W A4 प्रिंट)',
+        subtitle: 'एका A4 पानावर १ / २ / ४ / ६ पत्रिका कापण्याच्या रेषेसह',
+        fee: docFees.shoksandeshFee ?? 10
       };
     }
 

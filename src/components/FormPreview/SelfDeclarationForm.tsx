@@ -26,6 +26,21 @@ export const SelfDeclarationForm: React.FC<SelfDeclarationFormProps> = ({ data }
       ? 'यांची पत्नी'
       : 'यांचा मुलगा';
 
+  const activeType = data.activeSelfDeclarationType || 'रहिवास प्रमाणपत्र';
+  const isRts2019 = activeType === 'कोणत्याही योजनेचा लाभ न घेतल्याचे स्वयंघोषणापत्र (आरटीएस-२०१९)';
+  const isFormB = activeType === 'स्वयं-साक्षांकनासाठी स्वयंघोषणापत्र (प्रपत्र-ब)';
+  const isNewTemplate = isRts2019 || isFormB;
+
+  const grLine = isRts2019
+    ? '(शासन निर्णय क्रमांक : आरटीएस-२०१८/प्र.क्र.१७४/आस्था.५, दिनांक १३ फेब्रुवारी २०१९)'
+    : isFormB
+    ? '(शासन निर्णय क्रमांक : प्रसुधा १६१४/३४५/प्र.क्र.७१/१८-अ)'
+    : '(शासन निर्णय क्रमांक : आरटीएस-२०१८/प्र.क्र.१४५/आस्था.५)';
+
+  const talukaText = data.taluka || (isNewTemplate ? '________________' : 'बागलाण');
+  const districtText = data.district || (isNewTemplate ? '________________' : 'नाशिक');
+  const placeText = data.declarationPlace || data.village || (isNewTemplate ? '________________' : 'बागलाण');
+
   return (
     <div className="a4-page p-10 sm:p-14 text-xs leading-relaxed relative flex flex-col justify-between border-2 border-dashed border-slate-900 print:border-2 print:border-dashed print:border-slate-900 print:shadow-none print:p-8 bg-white m-auto overflow-hidden">
       <WatermarkOverlay
@@ -41,10 +56,9 @@ export const SelfDeclarationForm: React.FC<SelfDeclarationFormProps> = ({ data }
       <div>
         {/* Top Header */}
         <div className="text-center font-bold mb-4">
+          {isFormB && <div className="text-sm font-black mb-0.5">प्रपत्र - ब</div>}
           <div className="text-sm tracking-wide">महाराष्ट्र शासन</div>
-          <div className="text-[11px] font-normal text-slate-700">
-            (शासन निर्णय क्रमांक : आरटीएस-२०१८/प्र.क्र.१४५/आस्था.५)
-          </div>
+          <div className="text-[11px] font-normal text-slate-700">{grLine}</div>
           <div className="text-xl font-black mt-2 tracking-wide">स्वयं घोषणापत्र</div>
         </div>
 
@@ -52,7 +66,7 @@ export const SelfDeclarationForm: React.FC<SelfDeclarationFormProps> = ({ data }
         <div className="flex justify-between items-center my-6">
           <div className="flex-1 pr-6">
             <div className="bg-slate-900 text-white font-extrabold text-sm sm:text-base px-6 py-2.5 rounded-sm text-center tracking-wide shadow-xs">
-              {data.activeSelfDeclarationType || 'रहिवास प्रमाणपत्र'}
+              {activeType}
             </div>
           </div>
 
@@ -85,8 +99,15 @@ export const SelfDeclarationForm: React.FC<SelfDeclarationFormProps> = ({ data }
           <p>
             व्यवसाय <span className="font-bold border-b border-dotted border-slate-900 px-1 text-slate-950">{data.applicantCurrentOccupation || 'शिक्षण'}</span>{' '}
             राहणार मु. पो. <span className="font-bold border-b border-dotted border-slate-900 px-1 text-slate-950">{data.village || data.currentAddress || '________________________'}</span>{' '}
-            ता. <span className="font-bold border-b border-dotted border-slate-900 px-1 text-slate-950">{data.taluka || 'बागलाण'}</span> जि.{' '}
-            <span className="font-bold border-b border-dotted border-slate-900 px-1 text-slate-950">{data.district || 'नाशिक'}</span> याद्वारे घोषित करतो / करते की, वरील सर्व माहिती माझ्या व्यक्तिगत माहिती व समजुतीनुसार खरी आहे.
+            ता. <span className="font-bold border-b border-dotted border-slate-900 px-1 text-slate-950">{talukaText}</span> जि.{' '}
+            <span className="font-bold border-b border-dotted border-slate-900 px-1 text-slate-950">{districtText}</span> याद्वारे घोषित करतो / करते की,{' '}
+            {isRts2019 ? (
+              <>मी किंवा माझ्या कुटुंबातील कोणत्याही सदस्याने यापूर्वी कोणत्याही शासकीय योजनेचा लाभ घेतलेला नाही व वरील सर्व माहिती माझ्या व्यक्तिगत माहिती व समजुतीनुसार खरी आहे.</>
+            ) : isFormB ? (
+              <>या अर्जासोबत जोडलेल्या सर्व कागदपत्रांच्या प्रती मूळ प्रतीवरूनच काढलेल्या असून त्या सत्य व अचूक आहेत. मी त्या स्वयं-साक्षांकित केलेल्या आहेत.</>
+            ) : (
+              <>वरील सर्व माहिती माझ्या व्यक्तिगत माहिती व समजुतीनुसार खरी आहे.</>
+            )}
           </p>
           <p>
             सदर माहिती खोटी आढळून आल्यास, भारतीय न्याय संहिता २०२३ व भारतीय दंड संहिता अन्वये आणि / किंवा संबंधित कायद्यानुसार माझ्यावर खटला भरला जाईल व त्यानुसार मी शिक्षेस पात्र राहीन. तसेच सदर स्वयंघोषणापत्राद्वारे मला मिळालेले सर्व लाभ सर्वंकषरित्या काढून घेण्यात येतील, याची मला पूर्ण जाणीव आहे.
@@ -99,7 +120,7 @@ export const SelfDeclarationForm: React.FC<SelfDeclarationFormProps> = ({ data }
             <div className="flex items-baseline gap-1">
               <span className="font-bold">ठिकाण :-</span>
               <span className="font-semibold border-b border-dotted border-slate-800 min-w-[140px] pb-0.5 inline-block text-slate-950">
-                {data.declarationPlace || 'बागलाण'}
+                {placeText}
               </span>
             </div>
 
