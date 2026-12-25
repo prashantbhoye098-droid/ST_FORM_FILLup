@@ -351,7 +351,46 @@ export async function savePublicPortalConfig(settings: AdminSettings): Promise<v
         await setDoc(doc(db, 'portalConfig', 'public'), buildPublicPortalConfigPayload(settings, user.uid));
         return;
       } catch (retryError) {
-        handleFirestoreError(retryError, OperationType.WRITE, path);
+        let diag: Record<string, unknown> = {};
+        try {
+          const tokenRes = await user.getIdTokenResult();
+          let centersListOk = false;
+          let centersListErr = '';
+          try {
+            await getDocs(query(collection(db, 'subscribedCenters'), limit(1)));
+            centersListOk = true;
+          } catch (listErr) {
+            centersListErr = (listErr as { code?: string })?.code || String(listErr);
+          }
+          const rawJson = JSON.stringify({ ...payload, updatedAt: 'x' });
+          diag = {
+            tokenEmailMatch:
+              typeof tokenRes.claims.email === 'string' &&
+              tokenRes.claims.email.toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase(),
+            tokenEmailVerified: tokenRes.claims.email_verified === true,
+            centersListOk,
+            centersListErr,
+            uidMatch: payload.updatedBy === user.uid,
+            dbId: firebaseConfig.firestoreDatabaseId,
+            docBytes: utf8Encoder ? utf8Encoder.encode(rawJson).length : rawJson.length,
+            qrLen: payload.payment.customQrCodeUrl.length,
+            logoLen: payload.branding.centerLogoUrl.length,
+            asskLogoLen: payload.branding.customAsskLogoUrl.length,
+            opacity: payload.watermark.opacity,
+            fontSize: payload.watermark.fontSize,
+            rotation: payload.watermark.rotation,
+            perPageFee: payload.payment.perPageFee,
+            docFees: payload.payment.docFees,
+            asskOpt: payload.branding.asskLogoOption,
+            annType: payload.announcement.type,
+          };
+        } catch {
+          // ignore diagnostic errors
+        }
+        console.error('Firestore Write Diag:', JSON.stringify(diag));
+        const errInfo = retryError instanceof Error ? retryError.message : String(retryError);
+        const enriched = new Error(`${errInfo} | DIAG: ${JSON.stringify(diag)}`);
+        handleFirestoreError(enriched, OperationType.WRITE, path);
       }
     }
     handleFirestoreError(error, OperationType.WRITE, path);
