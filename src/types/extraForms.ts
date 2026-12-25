@@ -130,7 +130,7 @@ export const KRUSHI_FORM_LIST: Array<{
     id: 'coowner_consent',
     title: '५. सामाईक ७/१२ सहकब्जेदार संमतीपत्र',
     shortTitle: 'सामाईक संमतीपत्र',
-    subtitle: '१४ पर्यंत सहखातेदार नावे, वय, पत्ता व स्वाक्षरी यादीसह २ पाणी नमुना',
+    subtitle: 'अमर्यादित (५०+) सहखातेदार नावे, वय, पत्ता व स्वाक्षरी यादीसह ऑटो A4 पाने',
     pages: 2,
   },
   {
@@ -144,12 +144,153 @@ export const KRUSHI_FORM_LIST: Array<{
     id: 'pik_vima_consent',
     title: '७. प्रधानमंत्री पीक विमा — सामाईक संमतीपत्र',
     shortTitle: 'पीक विमा संमतीपत्र',
-    subtitle: 'सामाईक खाते क्र., गट क्र., एकूण क्षेत्र व सहखातेदारांची संमती',
+    subtitle: 'अमर्यादित (५०+) सहखातेदारांची नावे व स्वाक्षऱ्या — आपोआप अतिरिक्त A4 पाने',
     pages: 1,
   },
 ];
 
-export const getKrushiPageCount = (formType: KrushiFormType): number => {
+export const COOWNER_P1_WITH_TEXT_MAX = 14;
+export const COOWNER_P1_FULL_MAX = 24;
+export const COOWNER_CONT_FULL_MAX = 30;
+export const COOWNER_CONT_WITH_TEXT_MAX = 14;
+
+export const COOWNER_SIG_FULL_MAX = 22;
+export const COOWNER_SIG_WITH_FOOTER_MAX = 14;
+
+// Backward-compatible aliases
+export const COOWNER_PAGE1_MAX_ROWS = COOWNER_P1_FULL_MAX;
+export const COOWNER_CONT_ROWS_PER_PAGE = COOWNER_CONT_FULL_MAX;
+export const COOWNER_SIG_ROWS_PER_PAGE = COOWNER_SIG_FULL_MAX;
+
+export const PIK_VIMA_P1_WITH_TEXT_MAX = 12;
+export const PIK_VIMA_P1_FULL_MAX = 20;
+export const PIK_VIMA_CONT_FULL_MAX = 26;
+export const PIK_VIMA_CONT_WITH_TEXT_MAX = 18;
+
+// Backward-compatible aliases
+export const PIK_VIMA_PAGE1_MAX_ROWS = PIK_VIMA_P1_FULL_MAX;
+export const PIK_VIMA_CONT_ROWS_PER_PAGE = PIK_VIMA_CONT_FULL_MAX;
+
+export function getCoOwnerPagination(totalRows: number) {
+  const count = Math.max(1, totalRows);
+
+  // Table slicing: fill Page 1 first, then continuation pages
+  const tableChunks: Array<{ start: number; end: number }> = [];
+  let legalOnPage1 = false;
+  let legalOnLastTablePage = false;
+
+  if (count <= COOWNER_P1_WITH_TEXT_MAX) {
+    tableChunks.push({ start: 0, end: count });
+    legalOnPage1 = true;
+    legalOnLastTablePage = true;
+  } else {
+    const p1End = Math.min(count, COOWNER_P1_FULL_MAX);
+    tableChunks.push({ start: 0, end: p1End });
+    let cursor = p1End;
+    while (cursor < count) {
+      const nextEnd = Math.min(count, cursor + COOWNER_CONT_FULL_MAX);
+      tableChunks.push({ start: cursor, end: nextEnd });
+      cursor = nextEnd;
+    }
+    const lastChunk = tableChunks[tableChunks.length - 1];
+    const lastChunkSize = lastChunk.end - lastChunk.start;
+    if (tableChunks.length > 1 && lastChunkSize <= COOWNER_CONT_WITH_TEXT_MAX) {
+      legalOnLastTablePage = true;
+    }
+  }
+
+  const extraLegalPage = legalOnPage1 || legalOnLastTablePage ? 0 : 1;
+  const tablePages = tableChunks.length;
+  const legalPageNum = legalOnPage1
+    ? 1
+    : legalOnLastTablePage
+    ? tablePages
+    : tablePages + 1;
+
+  // Signature slicing: fill each signature page to full A4 capacity
+  const sigChunks: Array<{ start: number; end: number }> = [];
+  let sCursor = 0;
+  while (sCursor < count) {
+    const sEnd = Math.min(count, sCursor + COOWNER_SIG_FULL_MAX);
+    sigChunks.push({ start: sCursor, end: sEnd });
+    sCursor = sEnd;
+  }
+  const lastSigChunk = sigChunks[sigChunks.length - 1];
+  const lastSigSize = lastSigChunk.end - lastSigChunk.start;
+  const witnessOnLastSigPage = lastSigSize <= COOWNER_SIG_WITH_FOOTER_MAX;
+  const extraWitnessPage = witnessOnLastSigPage ? 0 : 1;
+
+  const sigStartPage = tablePages + extraLegalPage + 1;
+  const sigPages = sigChunks.length;
+  const totalPages = tablePages + extraLegalPage + sigPages + extraWitnessPage;
+
+  return {
+    count,
+    tableChunks,
+    tablePages,
+    legalOnPage1,
+    legalOnLastTablePage,
+    extraLegalPage,
+    legalPageNum,
+    sigChunks,
+    sigStartPage,
+    sigPages,
+    witnessOnLastSigPage,
+    extraWitnessPage,
+    totalPages,
+  };
+}
+
+export function getPikVimaPagination(totalRows: number) {
+  const count = Math.max(1, totalRows);
+  const chunks: Array<{ start: number; end: number }> = [];
+  let footerOnPage1 = false;
+  let footerOnLastTablePage = false;
+
+  if (count <= PIK_VIMA_P1_WITH_TEXT_MAX) {
+    chunks.push({ start: 0, end: count });
+    footerOnPage1 = true;
+    footerOnLastTablePage = true;
+  } else {
+    const p1End = Math.min(count, PIK_VIMA_P1_FULL_MAX);
+    chunks.push({ start: 0, end: p1End });
+    let cursor = p1End;
+    while (cursor < count) {
+      const nextEnd = Math.min(count, cursor + PIK_VIMA_CONT_FULL_MAX);
+      chunks.push({ start: cursor, end: nextEnd });
+      cursor = nextEnd;
+    }
+    const lastChunk = chunks[chunks.length - 1];
+    const lastChunkSize = lastChunk.end - lastChunk.start;
+    if (chunks.length > 1 && lastChunkSize <= PIK_VIMA_CONT_WITH_TEXT_MAX) {
+      footerOnLastTablePage = true;
+    }
+  }
+
+  const extraFooterPage = footerOnPage1 || footerOnLastTablePage ? 0 : 1;
+  const totalPages = chunks.length + extraFooterPage;
+
+  return {
+    count,
+    chunks,
+    tablePages: chunks.length,
+    footerOnPage1,
+    footerOnLastTablePage,
+    extraFooterPage,
+    totalPages,
+  };
+}
+
+export const getKrushiPageCount = (
+  formType: KrushiFormType,
+  data?: Pick<KrushiFormData, 'coOwners' | 'pikVimaMembers'>
+): number => {
+  if (formType === 'coowner_consent' && data) {
+    return getCoOwnerPagination(data.coOwners?.length || 0).totalPages;
+  }
+  if (formType === 'pik_vima_consent' && data) {
+    return getPikVimaPagination(data.pikVimaMembers?.length || 0).totalPages;
+  }
   const found = KRUSHI_FORM_LIST.find((f) => f.id === formType);
   return found ? found.pages : 1;
 };

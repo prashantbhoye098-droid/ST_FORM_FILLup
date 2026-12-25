@@ -261,8 +261,8 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     }
     if (currentCategory === 'OBC_SC_CASTE') {
       return {
-        title: '३. इतर मागासवर्गीय (OBC / SC) जात प्रमाणपत्र अर्ज',
-        subtitle: '७ पाने संपूर्ण संच (परिशिष्ट व प्रतिज्ञापत्र)',
+        title: '३. OBC / SC / VJNT / SBC जात प्रमाणपत्र अर्ज',
+        subtitle: '७ पाने संपूर्ण संच (नमुना १, २ व ३ शपथपत्र व वंशावळ)',
         fee: docFees.obcScFee ?? 20
       };
     }

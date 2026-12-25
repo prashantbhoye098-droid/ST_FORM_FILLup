@@ -5,8 +5,11 @@ import {
   KRUSHI_FORM_LIST,
   KrushiCoOwner,
   BirsaFarmerRow,
+  getCoOwnerPagination,
+  getPikVimaPagination,
+  INITIAL_KRUSHI_DATA,
 } from '../../types/extraForms';
-import { Sprout, FileText, Plus, Trash2, Users, Tractor, MapPin } from 'lucide-react';
+import { Sprout, FileText, Plus, Trash2, Users, Tractor, MapPin, RotateCcw } from 'lucide-react';
 import { getTodayFormatted } from '../../constants/initialData';
 
 interface KrushiFormsTabProps {
@@ -25,6 +28,11 @@ export const KrushiFormsTab: React.FC<KrushiFormsTabProps> = ({
   onJumpToPage,
 }) => {
   const [mode, setMode] = useState<'select' | 'fill'>('select');
+  const [showCoBulk, setShowCoBulk] = useState(false);
+  const [coBulkText, setCoBulkText] = useState('');
+  const [showPikBulk, setShowPikBulk] = useState(false);
+  const [pikBulkText, setPikBulkText] = useState('');
+  const [confirmAction, setConfirmAction] = useState<'form' | 'co_all' | 'pik_all' | null>(null);
 
   const activeMeta = KRUSHI_FORM_LIST.find((f) => f.id === data.formType) || KRUSHI_FORM_LIST[0];
 
@@ -34,15 +42,40 @@ export const KrushiFormsTab: React.FC<KrushiFormsTabProps> = ({
     setMode('fill');
   };
 
-  const addCoOwner = () => {
-    if (data.coOwners.length >= 14) return;
-    const next: KrushiCoOwner = {
-      id: `co-${Date.now()}`,
+  const addCoOwner = (count: number = 1) => {
+    const base = Date.now();
+    const added: KrushiCoOwner[] = Array.from({ length: count }, (_, i) => ({
+      id: `co-${base}-${i}-${Math.random().toString(36).slice(2, 6)}`,
       name: '',
       age: '',
       address: '',
-    };
-    onChange({ coOwners: [...data.coOwners, next] });
+    }));
+    onChange({ coOwners: [...data.coOwners, ...added] });
+  };
+
+  const handleBulkPasteCoOwners = () => {
+    const lines = coBulkText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length === 0) return;
+    const base = Date.now();
+    const parsed: KrushiCoOwner[] = lines.map((line, i) => {
+      // Supports "Name", "Name, Age", or "Name, Age, Address"
+      const parts = line.split(/[,\t|]+/).map((p) => p.trim());
+      return {
+        id: `co-${base}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+        name: parts[0] || '',
+        age: parts[1] || '',
+        address: parts.slice(2).join(', ') || '',
+      };
+    });
+    const existingNonEmpty = data.coOwners.filter(
+      (r) => r.name.trim() || r.age.trim() || r.address.trim()
+    );
+    onChange({ coOwners: [...existingNonEmpty, ...parsed] });
+    setCoBulkText('');
+    setShowCoBulk(false);
   };
 
   const updateCoOwner = (id: string, patch: Partial<KrushiCoOwner>) => {
@@ -93,9 +126,21 @@ export const KrushiFormsTab: React.FC<KrushiFormsTabProps> = ({
     onChange({ pikVimaMembers: next });
   };
 
-  const addPikVimaMember = () => {
-    if (data.pikVimaMembers.length >= 10) return;
-    onChange({ pikVimaMembers: [...data.pikVimaMembers, ''] });
+  const addPikVimaMember = (count: number = 1) => {
+    const added = Array.from({ length: count }, () => '');
+    onChange({ pikVimaMembers: [...data.pikVimaMembers, ...added] });
+  };
+
+  const handleBulkPastePikVima = () => {
+    const lines = pikBulkText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length === 0) return;
+    const existingNonEmpty = data.pikVimaMembers.filter((m) => m.trim());
+    onChange({ pikVimaMembers: [...existingNonEmpty, ...lines] });
+    setPikBulkText('');
+    setShowPikBulk(false);
   };
 
   const removePikVimaMember = (index: number) => {
@@ -103,19 +148,122 @@ export const KrushiFormsTab: React.FC<KrushiFormsTabProps> = ({
     onChange({ pikVimaMembers: data.pikVimaMembers.filter((_, i) => i !== index) });
   };
 
+  const resetCoOwnersToDefault = () => {
+    const base = Date.now();
+    onChange({
+      coOwners: [
+        { id: `co-${base}-1`, name: '', age: '', address: '' },
+        { id: `co-${base}-2`, name: '', age: '', address: '' },
+        { id: `co-${base}-3`, name: '', age: '', address: '' },
+        { id: `co-${base}-4`, name: '', age: '', address: '' },
+      ],
+    });
+    setShowCoBulk(false);
+    setCoBulkText('');
+    setConfirmAction(null);
+    onJumpToPage?.(1);
+  };
+
+  const clearAllCoOwners = () => {
+    onChange({
+      coOwners: [{ id: `co-${Date.now()}-1`, name: '', age: '', address: '' }],
+    });
+    setShowCoBulk(false);
+    setCoBulkText('');
+    setConfirmAction(null);
+    onJumpToPage?.(1);
+  };
+
+  const resetPikVimaToDefault = () => {
+    onChange({ pikVimaMembers: ['', '', '', '', ''] });
+    setShowPikBulk(false);
+    setPikBulkText('');
+    setConfirmAction(null);
+    onJumpToPage?.(1);
+  };
+
+  const clearAllPikVima = () => {
+    onChange({ pikVimaMembers: [''] });
+    setShowPikBulk(false);
+    setPikBulkText('');
+    setConfirmAction(null);
+    onJumpToPage?.(1);
+  };
+
+  const resetEntireFormToDefault = () => {
+    const base = Date.now();
+    onChange({
+      ...INITIAL_KRUSHI_DATA,
+      formType: data.formType,
+      coOwners: INITIAL_KRUSHI_DATA.coOwners.map((c, idx) => ({
+        ...c,
+        id: `co-${base}-${idx + 1}`,
+      })),
+      birsaFarmers: INITIAL_KRUSHI_DATA.birsaFarmers.map((b, idx) => ({
+        ...b,
+        id: `bf-${base}-${idx + 1}`,
+      })),
+      pikVimaMembers: [...INITIAL_KRUSHI_DATA.pikVimaMembers],
+    });
+    setShowCoBulk(false);
+    setCoBulkText('');
+    setShowPikBulk(false);
+    setPikBulkText('');
+    setConfirmAction(null);
+    onJumpToPage?.(1);
+  };
+
   return (
     <div className="space-y-4 font-devanagari">
       {/* Banner */}
-      <div className="p-3.5 rounded-xl bg-gradient-to-r from-emerald-700 to-green-800 text-white shadow-sm">
-        <div className="flex items-center gap-2">
-          <Sprout className="w-5 h-5 text-lime-300 shrink-0" />
-          <div>
-            <h2 className="font-black text-sm leading-tight">कृषी विभाग — हमीपत्र व संमतीपत्र संच</h2>
-            <p className="text-[11px] text-emerald-100">
-              गाव, तालुका, जिल्हा, गट क्रमांक व सर्व्हे नं. तुम्ही हवे तसे बदला
-            </p>
+      <div className="p-3.5 rounded-xl bg-gradient-to-r from-emerald-700 to-green-800 text-white shadow-sm space-y-2.5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Sprout className="w-5 h-5 text-lime-300 shrink-0" />
+            <div>
+              <h2 className="font-black text-sm leading-tight">कृषी विभाग — हमीपत्र व संमतीपत्र संच</h2>
+              <p className="text-[11px] text-emerald-100">
+                गाव, तालुका, जिल्हा, गट क्रमांक व सर्व्हे नं. तुम्ही हवे तसे बदला
+              </p>
+            </div>
           </div>
+
+          {confirmAction !== 'form' && (
+            <button
+              type="button"
+              onClick={() => setConfirmAction('form')}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-[10.5px] font-black shrink-0 cursor-pointer"
+              title="संपूर्ण फॉर्म मूळ कोऱ्या रूपात आणा"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              मूळ रूपात आणा
+            </button>
+          )}
         </div>
+
+        {confirmAction === 'form' && (
+          <div className="p-2 rounded-lg bg-red-950/70 border border-red-300/60 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <span className="font-bold text-red-100">
+              या फॉर्मची सर्व माहिती व यादी रिकामी करून मूळ रूपात आणायची का?
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={resetEntireFormToDefault}
+                className="px-2.5 py-1 rounded-md bg-red-600 hover:bg-red-700 text-white font-black text-[10.5px] cursor-pointer"
+              >
+                होय, मूळ रूपात आणा
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmAction(null)}
+                className="px-2.5 py-1 rounded-md bg-white/20 hover:bg-white/30 text-white font-bold text-[10.5px] cursor-pointer"
+              >
+                रद्द करा
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Mode Switch */}
@@ -199,14 +347,28 @@ export const KrushiFormsTab: React.FC<KrushiFormsTabProps> = ({
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div className="sm:col-span-2">
-                <label className={labelCls}>अर्जदार / लिहून देणार यांचे पूर्ण नाव</label>
-                <input
-                  className={inputCls}
-                  value={data.applicantName}
-                  onChange={(e) => onChange({ applicantName: e.target.value })}
-                  placeholder="उदा. श्री. / श्रीमती ..."
-                />
+              <div className="sm:col-span-2 grid grid-cols-12 gap-2">
+                <div className="col-span-8 sm:col-span-9">
+                  <label className={labelCls}>अर्जदार / लिहून देणार / घेणार यांचे पूर्ण नाव</label>
+                  <input
+                    className={inputCls}
+                    value={data.applicantName}
+                    onChange={(e) => onChange({ applicantName: e.target.value })}
+                    placeholder="उदा. श्री. / श्रीमती ..."
+                  />
+                </div>
+                <div className="col-span-4 sm:col-span-3">
+                  <label className={labelCls}>वय (Age) *</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={120}
+                    className={inputCls}
+                    value={data.applicantAge || ''}
+                    onChange={(e) => onChange({ applicantAge: e.target.value })}
+                    placeholder="उदा. ३५"
+                  />
+                </div>
               </div>
 
               <div>
@@ -535,22 +697,128 @@ export const KrushiFormsTab: React.FC<KrushiFormsTabProps> = ({
             </div>
           )}
 
-          {data.formType === 'coowner_consent' && (
+          {data.formType === 'coowner_consent' && (() => {
+            const pg = getCoOwnerPagination(data.coOwners.length);
+            return (
             <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="font-black text-xs text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>संमतीपत्र लिहून देणारे सहकब्जेदार ({data.coOwners.length}/१४)</span>
-                </h3>
-                <button
-                  type="button"
-                  onClick={addCoOwner}
-                  disabled={data.coOwners.length >= 14}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black cursor-pointer disabled:opacity-40"
-                >
-                  <Plus className="w-3 h-3" /> जोडा
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-black text-xs text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>संमतीपत्र लिहून देणारे सहकब्जेदार ({data.coOwners.length} नावे)</span>
+                  </h3>
+                  <p className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">
+                    अमर्यादित (50+) नावे जोडा • आपोआप {pg.totalPages} A4 पाने तयार होतील
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => addCoOwner(1)}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" /> १ जोडा
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => addCoOwner(10)}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-black cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" /> १० जोडा
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowCoBulk((v) => !v)}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-black cursor-pointer"
+                  >
+                    पेस्ट (50+)
+                  </button>
+                </div>
               </div>
+
+              {/* Restore Original / Delete All Row Controls */}
+              <div className="flex flex-wrap items-center justify-between gap-1.5 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                {confirmAction === 'co_all' ? (
+                  <>
+                    <span className="text-[10.5px] font-bold text-red-700 dark:text-red-300">
+                      सर्व {data.coOwners.length} सहखातेदारांची नावे हटवायची का?
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={clearAllCoOwners}
+                        className="px-2 py-1 rounded bg-red-600 hover:bg-red-700 text-white text-[10px] font-black cursor-pointer"
+                      >
+                        होय, सर्व हटवा
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmAction(null)}
+                        className="px-2 py-1 rounded bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-100 text-[10px] font-bold cursor-pointer"
+                      >
+                        नाही
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                      यादी व्यवस्थापन:
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={resetCoOwnersToDefault}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 hover:bg-slate-100 text-slate-800 dark:text-slate-100 text-[10px] font-bold cursor-pointer"
+                      >
+                        <RotateCcw className="w-3 h-3" /> मूळ रूपात (४ ओळी)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmAction('co_all')}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-red-50 dark:bg-red-950/40 border border-red-300 dark:border-red-800 hover:bg-red-100 text-red-700 dark:text-red-300 text-[10px] font-black cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" /> सर्व हटवा
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {showCoBulk && (
+                <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700 space-y-2">
+                  <div className="text-[10px] font-bold text-amber-950 dark:text-amber-200 leading-snug">
+                    प्रत्येक ओळीवर एक नाव पेस्ट करा (उदा. <b>रमेश पाटील</b> किंवा <b>रमेश पाटील, ४५, नाशिक</b>) — ५०+ नावे एकाच वेळी जोडली जातील:
+                  </div>
+                  <textarea
+                    rows={4}
+                    className={`${inputCls} font-medium`}
+                    value={coBulkText}
+                    onChange={(e) => setCoBulkText(e.target.value)}
+                    placeholder={'रमेश गणपत पाटील, ४५, नाशिक\nसुरेश गणपत पाटील, ४२, नाशिक\n...'}
+                  />
+                  <div className="flex justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowCoBulk(false);
+                        setCoBulkText('');
+                      }}
+                      className="px-2.5 py-1 rounded-md bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-100 text-[10px] font-bold cursor-pointer"
+                    >
+                      रद्द करा
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleBulkPasteCoOwners}
+                      className="px-3 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black cursor-pointer"
+                    >
+                      सर्व नावे यादीत जोडा
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div>
                 <label className={labelCls}>संमती देण्याचे प्रयोजन / योजना</label>
                 <input
@@ -560,7 +828,7 @@ export const KrushiFormsTab: React.FC<KrushiFormsTabProps> = ({
                   placeholder="उदा. सूक्ष्म सिंचन / विहीर / कांदाचाळ / महाडीबीटी योजना"
                 />
               </div>
-              <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+              <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
                 {data.coOwners.map((row, idx) => (
                   <div
                     key={row.id}
@@ -605,7 +873,8 @@ export const KrushiFormsTab: React.FC<KrushiFormsTabProps> = ({
                 ))}
               </div>
             </div>
-          )}
+            );
+          })()}
 
           {data.formType === 'birsa_munda_bundle' && (
             <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-3">
@@ -692,20 +961,127 @@ export const KrushiFormsTab: React.FC<KrushiFormsTabProps> = ({
             </div>
           )}
 
-          {data.formType === 'pik_vima_consent' && (
+          {data.formType === 'pik_vima_consent' && (() => {
+            const pg = getPikVimaPagination(data.pikVimaMembers.length);
+            return (
             <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h3 className="font-black text-xs text-slate-800 dark:text-slate-100">
-                  पीक विमा व सहखातेदार नावे
-                </h3>
-                <button
-                  type="button"
-                  onClick={addPikVimaMember}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-600 text-white text-[10px] font-black cursor-pointer"
-                >
-                  <Plus className="w-3 h-3" /> जोडा
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-black text-xs text-slate-800 dark:text-slate-100">
+                    पीक विमा व सहखातेदार नावे ({data.pikVimaMembers.length} नावे)
+                  </h3>
+                  <p className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">
+                    अमर्यादित (50+) नावे जोडा • आपोआप {pg.totalPages} A4 पाने तयार होतील
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => addPikVimaMember(1)}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" /> १ जोडा
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => addPikVimaMember(10)}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-black cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" /> १० जोडा
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowPikBulk((v) => !v)}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-black cursor-pointer"
+                  >
+                    पेस्ट (50+)
+                  </button>
+                </div>
               </div>
+
+              {/* Restore Original / Delete All Row Controls */}
+              <div className="flex flex-wrap items-center justify-between gap-1.5 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                {confirmAction === 'pik_all' ? (
+                  <>
+                    <span className="text-[10.5px] font-bold text-red-700 dark:text-red-300">
+                      सर्व {data.pikVimaMembers.length} सहखातेदारांची नावे हटवायची का?
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={clearAllPikVima}
+                        className="px-2 py-1 rounded bg-red-600 hover:bg-red-700 text-white text-[10px] font-black cursor-pointer"
+                      >
+                        होय, सर्व हटवा
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmAction(null)}
+                        className="px-2 py-1 rounded bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-100 text-[10px] font-bold cursor-pointer"
+                      >
+                        नाही
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                      यादी व्यवस्थापन:
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={resetPikVimaToDefault}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 hover:bg-slate-100 text-slate-800 dark:text-slate-100 text-[10px] font-bold cursor-pointer"
+                      >
+                        <RotateCcw className="w-3 h-3" /> मूळ रूपात (५ ओळी)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmAction('pik_all')}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-red-50 dark:bg-red-950/40 border border-red-300 dark:border-red-800 hover:bg-red-100 text-red-700 dark:text-red-300 text-[10px] font-black cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" /> सर्व हटवा
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {showPikBulk && (
+                <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700 space-y-2">
+                  <div className="text-[10px] font-bold text-amber-950 dark:text-amber-200 leading-snug">
+                    प्रत्येक ओळीवर एक सहखातेदाराचे नाव पेस्ट करा (५०+ नावे एकाच वेळी जोडता येतील):
+                  </div>
+                  <textarea
+                    rows={4}
+                    className={`${inputCls} font-medium`}
+                    value={pikBulkText}
+                    onChange={(e) => setPikBulkText(e.target.value)}
+                    placeholder={'रमेश गणपत पाटील\nसुरेश गणपत पाटील\n...'}
+                  />
+                  <div className="flex justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowPikBulk(false);
+                        setPikBulkText('');
+                      }}
+                      className="px-2.5 py-1 rounded-md bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-100 text-[10px] font-bold cursor-pointer"
+                    >
+                      रद्द करा
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleBulkPastePikVima}
+                      className="px-3 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black cursor-pointer"
+                    >
+                      सर्व नावे यादीत जोडा
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className={labelCls}>हंगाम</label>
@@ -726,10 +1102,10 @@ export const KrushiFormsTab: React.FC<KrushiFormsTabProps> = ({
                   />
                 </div>
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 max-h-80 overflow-y-auto pr-1">
                 {data.pikVimaMembers.map((name, idx) => (
                   <div key={idx} className="flex items-center gap-1.5">
-                    <span className="text-[11px] font-bold w-5 text-slate-500">{idx + 1}.</span>
+                    <span className="text-[11px] font-bold w-6 text-slate-500 shrink-0">{idx + 1}.</span>
                     <input
                       className={inputCls}
                       placeholder={`सहखातेदार ${idx + 1} यांचे नाव`}
@@ -749,7 +1125,8 @@ export const KrushiFormsTab: React.FC<KrushiFormsTabProps> = ({
                 ))}
               </div>
             </div>
-          )}
+            );
+          })()}
 
           {/* Witnesses (used by most forms) */}
           {data.formType !== 'joint_tractor_hamipatr' && (

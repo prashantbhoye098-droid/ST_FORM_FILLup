@@ -50,7 +50,8 @@ export const EMPTY_FORM_DATA: STFormData = {
   subDivisionalOffice: 'बागलाण',
   subDivisionPlace: 'बागलाण',
 
-  watermarkText: 'माऊली डिजिटल सेवा केंद्र पाथवे दिगर',
+  watermarkText: 'MAULISERVICES.IN',
+  watermarkSubText: 'डिजिटल फॉर्म्स, PDF, फोटो व सेवा टूल्स पोर्टल',
   isWatermarkRemoved: false,
 
   applicantName: '',

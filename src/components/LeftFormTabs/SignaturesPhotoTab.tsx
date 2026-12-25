@@ -217,7 +217,9 @@ export const SignaturesPhotoTab: React.FC<SignaturesPhotoTabProps> = ({ data, on
       {/* 3. साक्षीदाराची स्वाक्षरी (Witness Signature) */}
       <div className="border border-slate-200 rounded-lg p-3 bg-white">
         <label className="font-bold text-slate-800 text-sm block mb-1.5">
-          ३. साक्षीदाराची स्वाक्षरी (Witness Signature - पृष्ठ ४ व ५)
+          {data.activeFormCategory === 'OBC_SC_CASTE'
+            ? '३. साक्षीदाराची स्वाक्षरी (Witness Signature - पृष्ठ ६ व ७ / नमुना २ व ३)'
+            : '३. साक्षीदाराची स्वाक्षरी (Witness Signature - पृष्ठ ४ व ५)'}
         </label>
 
         <div className="flex items-center gap-3">

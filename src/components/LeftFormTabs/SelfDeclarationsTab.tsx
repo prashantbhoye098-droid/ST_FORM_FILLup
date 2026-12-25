@@ -1,5 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { STFormData, SelfDeclarationType } from '../../types/form';
+import { SignaturesPhotoTab } from './SignaturesPhotoTab';
+import { ImageCropModal } from '../ImageCropModal';
 import {
   FileCheck,
   Search,
@@ -9,7 +11,12 @@ import {
   Users,
   MapPin,
   Info,
-  X
+  X,
+  Upload,
+  Crop,
+  Trash2,
+  PenTool,
+  Camera
 } from 'lucide-react';
 
 interface SelfDeclarationsTabProps {
@@ -121,9 +128,19 @@ const CERT_META: Record<
 export const SelfDeclarationsTab: React.FC<SelfDeclarationsTabProps> = ({ data, onChange }) => {
   const [sectionMode, setSectionMode] = useState<'select' | 'details'>('select');
   const [searchQuery, setSearchQuery] = useState('');
+  const [photoCropSrc, setPhotoCropSrc] = useState<string | null>(null);
+  const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement>(null);
 
   const selectedCert: SelfDeclarationType =
     data.activeSelfDeclarationType || 'रहिवास प्रमाणपत्र';
+
+  const handlePhotoFile = (file: File) => {
+    if (!file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = () => setPhotoCropSrc(reader.result as string);
+    reader.readAsDataURL(file);
+  };
   const selectedIndex = Math.max(0, SELF_DECLARATION_TYPES.indexOf(selectedCert));
   const selectedMeta = CERT_META[selectedCert] || {
     subtitle: 'महाराष्ट्र शासन आरटीएस-२०१८',
@@ -498,6 +515,102 @@ export const SelfDeclarationsTab: React.FC<SelfDeclarationsTabProps> = ({ data, 
             </div>
           </div>
 
+          {/* Photo & Signatures integrated directly inside Fill Info */}
+          <div className="border border-indigo-200 rounded-xl p-3 bg-indigo-50/40 space-y-3">
+            <div className="flex items-center gap-1.5 font-black text-indigo-950 text-xs">
+              <PenTool className="w-4 h-4 text-indigo-600" />
+              <span>स्वाक्षरी व फोटो (अर्जदार फोटो व सही)</span>
+            </div>
+
+            {/* Applicant Photo Upload with Auto-Crop & Drag-Drop */}
+            <div className="border border-slate-200 rounded-lg p-3 bg-white space-y-2">
+              <div className="font-bold text-slate-800 text-xs flex items-center gap-1.5">
+                <Camera className="w-3.5 h-3.5 text-amber-600" />
+                <span>अर्जदाराचा पासपोर्ट फोटो (ऐच्छिक)</span>
+              </div>
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDraggingPhoto(true);
+                }}
+                onDragLeave={() => setIsDraggingPhoto(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDraggingPhoto(false);
+                  const f = e.dataTransfer.files?.[0];
+                  if (f) handlePhotoFile(f);
+                }}
+                className={`flex items-center gap-3 p-2 rounded-lg border-2 border-dashed transition-colors ${
+                  isDraggingPhoto
+                    ? 'border-amber-500 bg-amber-50'
+                    : 'border-slate-200 bg-slate-50/60'
+                }`}
+              >
+                {data.applicantPhotoUrl ? (
+                  <div className="relative w-16 h-20 rounded border border-slate-300 bg-white overflow-hidden shrink-0">
+                    <img
+                      src={data.applicantPhotoUrl}
+                      alt="Applicant Photo"
+                      className="w-full h-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => onChange({ applicantPhotoUrl: '' })}
+                      className="absolute top-0.5 right-0.5 bg-red-600 text-white rounded-full p-0.5 shadow-sm hover:bg-red-700"
+                      title="काढा"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="w-16 h-20 rounded border border-dashed border-slate-300 bg-white flex items-center justify-center text-[10px] text-slate-400 text-center shrink-0 px-1">
+                    फोटो नाही
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-1.5">
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = '';
+                      if (f) handlePhotoFile(f);
+                    }}
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => photoInputRef.current?.click()}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold rounded-md cursor-pointer"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      फोटो अपलोड
+                    </button>
+                    {data.applicantPhotoUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setPhotoCropSrc(data.applicantPhotoUrl)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-amber-100 border border-amber-300 hover:bg-amber-200 text-amber-950 font-bold rounded-md cursor-pointer"
+                      >
+                        <Crop className="w-3.5 h-3.5" />
+                        क्रॉप
+                      </button>
+                    )}
+                  </div>
+                  <span className="text-[9.5px] text-slate-500">
+                    अपलोड करताच क्रॉप टूल उघडेल • ड्रॅग-अँड-ड्रॉप सपोर्ट
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Embedded Signatures Section (Applicant, Father/Guardian, Witness) */}
+            <SignaturesPhotoTab data={data} onChange={onChange} />
+          </div>
+
           <button
             type="button"
             onClick={() => setSectionMode('select')}
@@ -508,6 +621,17 @@ export const SelfDeclarationsTab: React.FC<SelfDeclarationsTabProps> = ({ data, 
           </button>
         </div>
       )}
+
+      {/* Photo Crop Modal */}
+      <ImageCropModal
+        isOpen={photoCropSrc !== null}
+        imageSrc={photoCropSrc || ''}
+        mode="photo"
+        title="अर्जदाराचा फोटो क्रॉप करा"
+        onConfirm={(croppedUrl) => onChange({ applicantPhotoUrl: croppedUrl })}
+        onSkip={(originalUrl) => onChange({ applicantPhotoUrl: originalUrl })}
+        onClose={() => setPhotoCropSrc(null)}
+      />
     </div>
   );
 };

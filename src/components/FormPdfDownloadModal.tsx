@@ -50,7 +50,7 @@ const getCategoryTitle = (data: STFormData): string => {
     case 'ST_CASTE':
       return 'अनुसूचित जमाती (ST) जात प्रमाणपत्र';
     case 'OBC_SC_CASTE':
-      return 'OBC / SC / VJNT जात प्रमाणपत्र';
+      return 'OBC / SC / VJNT / SBC जात प्रमाणपत्र';
     case 'INCOME_DECLARATION':
       return 'उत्पन्न प्रपत्र-अ (३ वर्षे)';
     case 'SELF_DECLARATIONS_16':
@@ -75,7 +75,7 @@ const getFilePrefix = (data: STFormData): string => {
     case 'ST_CASTE':
       return 'ST_Caste_Form';
     case 'OBC_SC_CASTE':
-      return 'OBC_SC_VJNT_Form';
+      return 'OBC_SC_VJNT_SBC_Form';
     case 'INCOME_DECLARATION':
       return 'Income_Declaration';
     case 'SELF_DECLARATIONS_16':

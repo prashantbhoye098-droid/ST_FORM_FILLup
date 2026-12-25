@@ -12,6 +12,7 @@ interface ApplicantTabProps {
 export const ApplicantTab: React.FC<ApplicantTabProps> = ({ data, onChange }) => {
   const photoInputRef = useRef<HTMLInputElement>(null);
   const [cropSrc, setCropSrc] = useState<string | null>(null);
+  const isObcMode = data.activeFormCategory === 'OBC_SC_CASTE';
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -61,7 +62,9 @@ export const ApplicantTab: React.FC<ApplicantTabProps> = ({ data, onChange }) =>
           अर्जदाराचा फोटो (Applicant Photo) *
         </label>
         <p className="text-[11px] text-slate-500 mb-2">
-          हा फोटो फॉर्मच्या पृष्ठ १ व पृष्ठ ६ (दोन्ही ठिकाणी) आपोआप लागेल.
+          {isObcMode
+            ? 'हा फोटो फॉर्मच्या पृष्ठ १ (नमुना १) मधील पासपोर्ट बॉक्समध्ये आपोआप लागेल.'
+            : 'हा फोटो फॉर्मच्या पृष्ठ १ व पृष्ठ ६ (दोन्ही ठिकाणी) आपोआप लागेल.'}
         </p>
 
         <div className="flex items-center gap-3">
@@ -123,10 +126,26 @@ export const ApplicantTab: React.FC<ApplicantTabProps> = ({ data, onChange }) =>
         </div>
       </div>
 
+      {/* SDO Office (Addressee on Page 1 for OBC/SC/VJNT/SBC) */}
+      {isObcMode && (
+        <div>
+          <label className="font-bold text-slate-800 block mb-1">
+            प्रति, उपविभागीय अधिकारी कार्यालय (तालुका / उपविभाग) *
+          </label>
+          <input
+            type="text"
+            value={data.subDivisionalOffice}
+            onChange={(e) => onChange({ subDivisionalOffice: e.target.value })}
+            placeholder="उदा. बागलाण / मालेगाव / नाशिक / सटाणा"
+            className="w-full px-3 py-2 border border-indigo-300 rounded-md bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500 text-slate-900 font-semibold"
+          />
+        </div>
+      )}
+
       {/* Applicant Full Name */}
       <div>
         <label className="font-bold text-slate-800 block mb-1">
-          १(अ) अर्जदाराचे पूर्ण नाव (Full Name) *
+          {isObcMode ? '१(क) अर्जदाराचे संपूर्ण नाव (Full Name) *' : '१(अ) अर्जदाराचे पूर्ण नाव (Full Name) *'}
         </label>
         <input
           type="text"
@@ -244,36 +263,46 @@ export const ApplicantTab: React.FC<ApplicantTabProps> = ({ data, onChange }) =>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200">
         <div>
           <label className="font-bold text-slate-800 block mb-1">
-            १(ब) अर्जदाराचा सध्याचा व्यवसाय
+            {isObcMode ? '१(छ) सध्याचा व्यवसाय' : '१(ब) अर्जदाराचा सध्याचा व्यवसाय'}
           </label>
-          <select
+          <input
+            list="applicant-curr-occ-list"
             value={data.applicantCurrentOccupation}
             onChange={(e) => onChange({ applicantCurrentOccupation: e.target.value })}
+            placeholder="लिहा किंवा निवडा (उदा. शिक्षण / शेती / मजुरी)"
             className="w-full px-2.5 py-2 border border-slate-300 rounded-md bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500 text-slate-900"
-          >
-            <option value="शिक्षण">शिक्षण</option>
-            <option value="शेती">शेती</option>
-            <option value="नोकरी">नोकरी</option>
-            <option value="मजुरी">मजुरी</option>
-            <option value="इतर">इतर</option>
-          </select>
+          />
+          <datalist id="applicant-curr-occ-list">
+            <option value="शिक्षण" />
+            <option value="शेती" />
+            <option value="नोकरी" />
+            <option value="मजुरी" />
+            <option value="व्यवसाय" />
+            <option value="गृहिणी" />
+            <option value="इतर" />
+          </datalist>
         </div>
 
         <div>
           <label className="font-bold text-slate-800 block mb-1">
-            १(क) अर्जदाराचा परंपरागत व्यवसाय
+            {isObcMode ? '१(ज) वंशपरंपरागत व्यवसाय' : '१(क) अर्जदाराचा परंपरागत व्यवसाय'}
           </label>
-          <select
+          <input
+            list="applicant-trad-occ-list"
             value={data.applicantTraditionalOccupation}
             onChange={(e) => onChange({ applicantTraditionalOccupation: e.target.value })}
+            placeholder="लिहा किंवा निवडा (उदा. शेती / कारागिरी)"
             className="w-full px-2.5 py-2 border border-slate-300 rounded-md bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500 text-slate-900"
-          >
-            <option value="शेती">शेती</option>
-            <option value="मजुरी">मजुरी</option>
-            <option value="शिक्षण">शिक्षण</option>
-            <option value="नोकरी">नोकरी</option>
-            <option value="इतर">इतर</option>
-          </select>
+          />
+          <datalist id="applicant-trad-occ-list">
+            <option value="शेती" />
+            <option value="मजुरी" />
+            <option value="कारागिरी" />
+            <option value="व्यवसाय" />
+            <option value="नोकरी" />
+            <option value="शिक्षण" />
+            <option value="इतर" />
+          </datalist>
         </div>
       </div>
 

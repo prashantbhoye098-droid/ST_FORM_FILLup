@@ -148,6 +148,12 @@ export default function App() {
         const merged: AdminSettings = {
           ...DEFAULT_ADMIN_SETTINGS,
           ...parsed,
+          watermark: {
+            ...DEFAULT_ADMIN_SETTINGS.watermark,
+            ...(parsed.watermark || {}),
+            text: DEFAULT_ADMIN_SETTINGS.watermark.text,
+            subText: DEFAULT_ADMIN_SETTINGS.watermark.subText
+          },
           tabs: {
             ...DEFAULT_ADMIN_SETTINGS.tabs,
             ...(parsed.tabs || {}),
@@ -232,6 +238,21 @@ export default function App() {
         base.vanshaval?.greatGreatGrandfather?.includes('भोये')
       ) {
         base = { ...EMPTY_FORM_DATA };
+      }
+
+      // Ensure OBC/SC/VJNT/SBC never loads leftover ST caste/tribe defaults from an older draft
+      if (
+        base.activeFormCategory === 'OBC_SC_CASTE' &&
+        base.casteCategory === 'अनुसूचित जमाती (ST)'
+      ) {
+        const stDefaultTribes = ['कोकणा', 'कोकणी', 'भिल्ल', 'महादेव कोळी', 'वारली', 'कातकरी'];
+        base = {
+          ...base,
+          casteCategory: 'इतर मागासवर्ग (OBC)',
+          tribeName: stDefaultTribes.includes((base.tribeName || '').trim()) ? '' : base.tribeName,
+          subTribe: (base.subTribe || '').trim() === 'कोकणी' ? '' : base.subTribe,
+          spokenDialect: (base.spokenDialect || '').trim() === 'कोकणी' ? 'मराठी' : base.spokenDialect,
+        };
       }
 
       // Merge permanent center profile if operator previously saved one
@@ -406,7 +427,12 @@ export default function App() {
       ...DEFAULT_ADMIN_SETTINGS,
       adminId: current.adminId || DEFAULT_ADMIN_SETTINGS.adminId,
       adminPassword: '',
-      watermark: { ...DEFAULT_ADMIN_SETTINGS.watermark, ...(incoming.watermark || {}) },
+      watermark: {
+        ...DEFAULT_ADMIN_SETTINGS.watermark,
+        ...(incoming.watermark || {}),
+        text: DEFAULT_ADMIN_SETTINGS.watermark.text,
+        subText: DEFAULT_ADMIN_SETTINGS.watermark.subText
+      },
       payment: {
         ...DEFAULT_ADMIN_SETTINGS.payment,
         ...p,
@@ -766,7 +792,7 @@ export default function App() {
     if (category === 'ST_CASTE') return 6;
     if (category === 'OBC_SC_CASTE') return 7;
     if (category === 'PAN_CARD_49A') return 2;
-    if (category === 'KRUSHI_FORMS') return getKrushiPageCount(krushiData.formType);
+    if (category === 'KRUSHI_FORMS') return getKrushiPageCount(krushiData.formType, krushiData);
     if (category === 'GHARKUL_FORMS') return getGharkulPageCount(gharkulData.formType);
     if (category === 'SHOKSANDESH') return 1;
     return 1;
@@ -877,7 +903,34 @@ export default function App() {
   };
 
   const handleCategoryChange = (category: FormCategory) => {
-    updateFormData({ activeFormCategory: category });
+    const stDefaultTribes = ['कोकणा', 'कोकणी', 'भिल्ल', 'महादेव कोळी', 'वारली', 'कातकरी'];
+    setFormData((prev) => {
+      if (category === 'OBC_SC_CASTE') {
+        const wasST = !prev.casteCategory || prev.casteCategory === 'अनुसूचित जमाती (ST)';
+        return {
+          ...prev,
+          activeFormCategory: category,
+          casteCategory: wasST ? 'इतर मागासवर्ग (OBC)' : prev.casteCategory,
+          tribeName:
+            wasST && stDefaultTribes.includes((prev.tribeName || '').trim())
+              ? ''
+              : prev.tribeName,
+          subTribe: wasST && (prev.subTribe || '').trim() === 'कोकणी' ? '' : prev.subTribe,
+          spokenDialect:
+            wasST && (prev.spokenDialect || '').trim() === 'कोकणी'
+              ? 'मराठी'
+              : prev.spokenDialect,
+        };
+      }
+      if (category === 'ST_CASTE' && prev.casteCategory !== 'अनुसूचित जमाती (ST)') {
+        return {
+          ...prev,
+          activeFormCategory: category,
+          casteCategory: 'अनुसूचित जमाती (ST)',
+        };
+      }
+      return { ...prev, activeFormCategory: category };
+    });
     setActivePagePreview(0);
     setHasPaidCurrentDoc(false); // New form requires payment before watermark is removed!
     setActiveView('workspace');
@@ -951,6 +1004,7 @@ export default function App() {
         subDivisionalOffice: permanentCenter?.subDivisionalOffice || formData.subDivisionalOffice,
         subDivisionPlace: permanentCenter?.subDivisionPlace || formData.subDivisionPlace,
         watermarkText: adminSettings.watermark.text,
+        watermarkSubText: adminSettings.watermark.subText,
         isWatermarkRemoved: isWatermarkRemoved
       });
     }
@@ -958,6 +1012,26 @@ export default function App() {
 
   const handleReset = () => {
     if (window.confirm('नवीन अर्ज भरण्यासाठी अर्जदाराची माहिती रिकामी करायची का? (तुमच्या केंद्राची माहिती, पत्ता व लोगो कायमस्वरूपी सुरक्षित राहील)')) {
+      if (formData.activeFormCategory === 'KRUSHI_FORMS') {
+        const base = Date.now();
+        setKrushiData({
+          ...INITIAL_KRUSHI_DATA,
+          formType: krushiData.formType,
+          coOwners: INITIAL_KRUSHI_DATA.coOwners.map((c, idx) => ({
+            ...c,
+            id: `co-${base}-${idx + 1}`,
+          })),
+          birsaFarmers: INITIAL_KRUSHI_DATA.birsaFarmers.map((b, idx) => ({
+            ...b,
+            id: `bf-${base}-${idx + 1}`,
+          })),
+          pikVimaMembers: [...INITIAL_KRUSHI_DATA.pikVimaMembers],
+        });
+        setActivePagePreview(0);
+        setHasPaidCurrentDoc(false);
+        return;
+      }
+
       let permanentCenter: any = null;
       try {
         const saved = localStorage.getItem('permanent_center_profile_v4');
@@ -966,8 +1040,17 @@ export default function App() {
         console.error(e);
       }
 
+      const isObcReset = formData.activeFormCategory === 'OBC_SC_CASTE';
       setFormData({
         ...EMPTY_FORM_DATA,
+        ...(isObcReset
+          ? {
+              casteCategory: 'इतर मागासवर्ग (OBC)' as const,
+              tribeName: '',
+              subTribe: '',
+              spokenDialect: 'मराठी',
+            }
+          : {}),
         centerName: permanentCenter?.centerName || formData.centerName || adminSettings.branding.centerName,
         centerAddress: permanentCenter?.centerAddress || formData.centerAddress || adminSettings.branding.centerAddress,
         centerLogoUrl: permanentCenter?.centerLogoUrl !== undefined ? permanentCenter.centerLogoUrl : (formData.centerLogoUrl || adminSettings.branding.centerLogoUrl),
@@ -978,6 +1061,7 @@ export default function App() {
         subDivisionPlace: permanentCenter?.subDivisionPlace || formData.subDivisionPlace,
         activeFormCategory: formData.activeFormCategory,
         watermarkText: adminSettings.watermark.text,
+        watermarkSubText: adminSettings.watermark.subText,
         isWatermarkRemoved: isWatermarkRemoved
       });
       setHasPaidCurrentDoc(false);
@@ -1008,9 +1092,7 @@ export default function App() {
 
     if (formData.activeFormCategory === 'SELF_DECLARATIONS_16') {
       return [
-        { key: 'self_decl', label: adminSettings.tabs.tabSelfDecl || 'दाखला निवडा व माहिती', icon: FileCheck },
-        { key: 'signatures', label: adminSettings.tabs.tabSignatures || 'स्वाक्षरी व फोटो', icon: PenTool },
-        { key: 'center', label: adminSettings.tabs.tabCenter || 'केंद्र व लोगो', icon: Building2 }
+        { key: 'self_decl', label: adminSettings.tabs.tabSelfDecl || 'दाखला निवडा व माहिती', icon: FileCheck }
       ];
     }
 
@@ -1033,11 +1115,18 @@ export default function App() {
     }
 
     // Caste Certificate Forms (ST or OBC/SC/VJNT/SBC)
+    const isObcCategory = formData.activeFormCategory === 'OBC_SC_CASTE';
     return [
       ...commonStart,
       { key: 'family', label: adminSettings.tabs.tabFamily || '२. कुटुंब व जात', icon: Users },
       { key: 'education', label: adminSettings.tabs.tabEducation || '३. शिक्षण व पुरावे', icon: GraduationCap },
-      { key: 'other', label: adminSettings.tabs.tabOther || '४. इतर व पृष्ठ ३', icon: FileCheck2 },
+      {
+        key: 'other',
+        label: isObcCategory
+          ? '४. इतर माहिती (पृष्ठ ४ व ५)'
+          : adminSettings.tabs.tabOther || '४. इतर व पृष्ठ ३',
+        icon: FileCheck2
+      },
       { key: 'vanshaval', label: adminSettings.tabs.tabVanshaval || '५. वंशावळ व नाव बदल', icon: GitBranch },
       { key: 'signatures', label: adminSettings.tabs.tabSignatures || '६. स्वाक्षरी व फोटो', icon: PenTool }
     ];
@@ -1251,28 +1340,30 @@ export default function App() {
               })}
             </div>
 
-            {/* Tabs Bar */}
-            <div className="flex overflow-x-auto border-b border-slate-200 dark:border-slate-800 p-1.5 gap-1 bg-slate-50 dark:bg-slate-950/60 shrink-0">
-              {currentTabs.map((tab) => {
-                const Icon = tab.icon;
-                const isActive = activeTab === tab.key;
-                return (
-                  <button
-                    type="button"
-                    key={tab.key}
-                    onClick={() => setActiveTab(tab.key)}
-                    className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
-                      isActive
-                        ? 'brand-btn shadow-xs'
-                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+            {/* Tabs Bar (Hidden when category has a single unified editor to avoid duplicate tab rows) */}
+            {currentTabs.length > 1 && (
+              <div className="flex overflow-x-auto border-b border-slate-200 dark:border-slate-800 p-1.5 gap-1 bg-slate-50 dark:bg-slate-950/60 shrink-0">
+                {currentTabs.map((tab) => {
+                  const Icon = tab.icon;
+                  const isActive = activeTab === tab.key;
+                  return (
+                    <button
+                      type="button"
+                      key={tab.key}
+                      onClick={() => setActiveTab(tab.key)}
+                      className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
+                        isActive
+                          ? 'brand-btn shadow-xs'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {/* Tab Content */}
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 bg-white text-slate-900 space-y-4">
@@ -1397,7 +1488,7 @@ export default function App() {
                 </span>
                 <span className="text-xs font-extrabold text-indigo-900 dark:text-indigo-200 bg-indigo-50 dark:bg-indigo-950 border border-indigo-200 dark:border-indigo-800 px-2 py-0.5 rounded">
                   {formData.activeFormCategory === 'ST_CASTE' && 'अनुसूचित जमाती (ST) - ६ पृष्ठे'}
-                  {formData.activeFormCategory === 'OBC_SC_CASTE' && 'OBC / SC / VJNT - ७ पृष्ठे'}
+                  {formData.activeFormCategory === 'OBC_SC_CASTE' && 'OBC / SC / VJNT / SBC - ७ पृष्ठे'}
                   {formData.activeFormCategory === 'INCOME_DECLARATION' && 'उत्पन्न प्रपत्र-अ'}
                   {formData.activeFormCategory === 'SELF_DECLARATIONS_16' && formData.activeSelfDeclarationType}
                   {formData.activeFormCategory === 'PAN_CARD_49A' && 'पॅन कार्ड (PAN) २-पानी फॉर्म'}

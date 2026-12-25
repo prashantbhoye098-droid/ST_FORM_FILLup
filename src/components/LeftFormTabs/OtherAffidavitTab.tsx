@@ -8,6 +8,7 @@ interface OtherAffidavitTabProps {
 }
 
 export const OtherAffidavitTab: React.FC<OtherAffidavitTabProps> = ({ data, onChange }) => {
+  const isObcMode = data.activeFormCategory === 'OBC_SC_CASTE';
   const renderYesNoSwitch = (label: string, field: keyof STFormData, val: YesNo) => {
     return (
       <div className="flex items-center justify-between p-2.5 bg-white border border-slate-200 rounded-md">
@@ -45,12 +46,14 @@ export const OtherAffidavitTab: React.FC<OtherAffidavitTabProps> = ({ data, onCh
       {/* ६. इतर माहिती (पृष्ठ ३) */}
       <div className="border border-slate-200 rounded-lg p-3 bg-slate-50 space-y-3">
         <div className="font-bold text-sm text-slate-800 border-b pb-1 border-slate-200">
-          ६. इतर माहिती (पृष्ठ ३ तपशील)
+          {isObcMode ? '६(२). अतिरिक्त माहिती (पृष्ठ ४ तपशील)' : '६. इतर माहिती (पृष्ठ ३ तपशील)'}
         </div>
 
         <div>
           <label className="font-bold text-slate-800 block mb-1">
-            ६(अ) नातेवाईक राहत असलेल्या ५ गावांची नावे *
+            {isObcMode
+              ? '६(२)(क) नातेवाईक राहत असलेल्या ५ गावांची नावे *'
+              : '६(अ) नातेवाईक राहत असलेल्या ५ गावांची नावे *'}
           </label>
           <input
             type="text"
@@ -63,20 +66,28 @@ export const OtherAffidavitTab: React.FC<OtherAffidavitTabProps> = ({ data, onCh
 
         <div>
           <label className="font-bold text-slate-800 block mb-1">
-            ६(ब) अनुसूचित जमातीच्या देवदेवतांची नावे *
+            {isObcMode
+              ? '६(२)(ख) जातीच्या देवदेवतांची आणि देव / देवींची नावे *'
+              : '६(ब) अनुसूचित जमातीच्या देवदेवतांची नावे *'}
           </label>
           <input
             type="text"
             value={data.deityNames}
             onChange={(e) => onChange({ deityNames: e.target.value })}
-            placeholder="उदा. कणसरा माता, भवानी माता, डोंगरदेव, नारंदेव"
+            placeholder={
+              isObcMode
+                ? 'उदा. कुलदैवत, खंडोबा, भवानी माता, महादेव इ.'
+                : 'उदा. कणसरा माता, भवानी माता, डोंगरदेव, नारंदेव'
+            }
             className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500 text-slate-900 font-medium"
           />
         </div>
 
         <div>
           <label className="font-semibold text-slate-700 block mb-1">
-            ६(क) धर्मांतर केले असल्यास पूर्वीच्या देवदेवतांचे नाव
+            {isObcMode
+              ? '६(२)(ग) धर्मांतराअगोदर पूजा करीत असे त्या देवांची नावे'
+              : '६(क) धर्मांतर केले असल्यास पूर्वीच्या देवदेवतांचे नाव'}
           </label>
           <input
             type="text"
@@ -104,25 +115,47 @@ export const OtherAffidavitTab: React.FC<OtherAffidavitTabProps> = ({ data, onCh
       {/* पृष्ठ ३ मधील होय / नाही प्रश्न */}
       <div className="border border-slate-200 rounded-lg p-3 bg-slate-50 space-y-2.5">
         <div className="font-bold text-sm text-slate-800 border-b pb-1 border-slate-200">
-          पृष्ठ ३ मधील होय/नाही पर्याय
+          {isObcMode ? 'पृष्ठ ४ व ५ मधील होय/नाही पर्याय' : 'पृष्ठ ३ मधील होय/नाही पर्याय'}
         </div>
 
         {renderYesNoSwitch('८. मूळ गावासंबंधी पुरावा उपलब्ध आहे काय?', 'hasOriginalVillageProof', data.hasOriginalVillageProof)}
-        {renderYesNoSwitch('९(अ) पूर्वी जात प्रमाणपत्र किंवा शासकीय सवलती घेतल्या आहेत का?', 'hasGovtBenefitsOrCert', data.hasGovtBenefitsOrCert)}
-        {renderYesNoSwitch('९(ब) नमुना अ-१ मधील शपथपत्र अर्जासोबत जोडले आहे काय?', 'affidavitFormA1Attached', data.affidavitFormA1Attached)}
-        {renderYesNoSwitch('१०(अ) पूर्वी सक्षम प्राधिकाऱ्याकडे अर्ज केला होता काय?', 'hasPreviousApplication', data.hasPreviousApplication)}
-        {renderYesNoSwitch('१०(ब) नातेवाईकांचे जात वैधता प्रमाणपत्र आहे काय?', 'hasRelativeValidityCert', data.hasRelativeValidityCert)}
+        {renderYesNoSwitch('९(क) पूर्वी जात प्रमाणपत्र किंवा शासकीय सवलती घेतल्या आहेत का?', 'hasGovtBenefitsOrCert', data.hasGovtBenefitsOrCert)}
+        {renderYesNoSwitch(
+          isObcMode
+            ? '९(ख) या सोबत नमुना-२ व नमुना-३ मधील शपथपत्र जोडले आहे काय?'
+            : '९(ब) नमुना अ-१ मधील शपथपत्र अर्जासोबत जोडले आहे काय?',
+          'affidavitFormA1Attached',
+          data.affidavitFormA1Attached
+        )}
+        {renderYesNoSwitch('१०(क) पूर्वी सक्षम प्राधिकाऱ्याकडे अर्ज केला होता काय?', 'hasPreviousApplication', data.hasPreviousApplication)}
+        {isObcMode && data.hasPreviousApplication === 'होय' && (
+          <div className="pt-1">
+            <label className="font-semibold text-slate-800 block mb-1">
+              पूर्वी अर्ज केला असल्यास कोणाकडे व केव्हा?
+            </label>
+            <input
+              type="text"
+              value={data.previousApplicationDetails || ''}
+              onChange={(e) => onChange({ previousApplicationDetails: e.target.value })}
+              placeholder="उदा. उपविभागीय अधिकारी, ... दिनांक ..."
+              className="w-full px-3 py-1.5 border border-slate-300 rounded-md bg-white text-slate-900 text-xs"
+            />
+          </div>
+        )}
+        {renderYesNoSwitch('१०(ख) नातेवाईकांचे जात वैधता प्रमाणपत्र आहे काय?', 'hasRelativeValidityCert', data.hasRelativeValidityCert)}
 
         {data.hasRelativeValidityCert === 'होय' && (
           <div className="pt-2">
             <label className="font-semibold text-slate-800 block mb-1">
-              वैधता प्रमाणपत्राचा सविस्तर तपशील (नमुना अ-१ व पृष्ठ ३ साठी)
+              {isObcMode
+                ? 'वैधता प्रमाणपत्र कोणाला व केव्हा दिले (पृष्ठ ५ साठी)'
+                : 'वैधता प्रमाणपत्राचा सविस्तर तपशील (नमुना अ-१ व पृष्ठ ३ साठी)'}
             </label>
             <textarea
               rows={2}
               value={data.relativeValidityDetails || ''}
               onChange={(e) => onChange({ relativeValidityDetails: e.target.value })}
-              placeholder="उदा. नातेवाईकाचे वैधता प्रमाणपत्र क्र. व समितीचा तपशील"
+              placeholder="उदा. नातेवाईकाचे नाव, वैधता प्रमाणपत्र क्र., समिती व दिनांक"
               className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500 text-slate-900 text-xs"
             />
           </div>
@@ -184,13 +217,15 @@ export const OtherAffidavitTab: React.FC<OtherAffidavitTabProps> = ({ data, onCh
       {/* नमुना अ-१ मधील नातेवाईक व साक्षीदार तपशील */}
       <div className="border border-slate-200 rounded-lg p-3 bg-slate-50 space-y-3">
         <div className="font-bold text-sm text-slate-800 border-b pb-1 border-slate-200">
-          पृष्ठ ४ (नमुना अ-१) नातेवाईक व साक्षीदार माहिती
+          {isObcMode
+            ? 'पृष्ठ ६ व ७ (नमुना २ व नमुना ३) नातेवाईक व साक्षीदार माहिती'
+            : 'पृष्ठ ४ (नमुना अ-१) नातेवाईक व साक्षीदार माहिती'}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div>
             <label className="font-semibold text-slate-700 block mb-1">
-              वैधता असलेले नातेवाईकाचे नाव
+              वैधता असलेले नातेवाईक क्र. १ नाव
             </label>
             <input
               type="text"
@@ -200,6 +235,21 @@ export const OtherAffidavitTab: React.FC<OtherAffidavitTabProps> = ({ data, onCh
               className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500 text-slate-900"
             />
           </div>
+
+          {isObcMode && (
+            <div>
+              <label className="font-semibold text-slate-700 block mb-1">
+                वैधता असलेले नातेवाईक क्र. २ नाव (ऐच्छिक)
+              </label>
+              <input
+                type="text"
+                value={data.relativeWithValidityName2 || ''}
+                onChange={(e) => onChange({ relativeWithValidityName2: e.target.value })}
+                placeholder="दुसऱ्या नातेवाईकाचे नाव (असल्यास)"
+                className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500 text-slate-900"
+              />
+            </div>
+          )}
 
           <div>
             <label className="font-semibold text-slate-700 block mb-1">
@@ -214,6 +264,21 @@ export const OtherAffidavitTab: React.FC<OtherAffidavitTabProps> = ({ data, onCh
             />
           </div>
         </div>
+
+        {isObcMode && (
+          <div>
+            <label className="font-semibold text-slate-700 block mb-1">
+              नमुना ३ (क्र. ३) समाजशास्त्रीय / वांशिक विशेष लक्षणे (ऐच्छिक)
+            </label>
+            <textarea
+              rows={2}
+              value={data.obcAnthropologicalNotes || ''}
+              onChange={(e) => onChange({ obcAnthropologicalNotes: e.target.value })}
+              placeholder="असल्यास जातीची संबंधित निवेदने / स्पष्टीकरणे / विशेष लक्षणे लिहा..."
+              className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white text-slate-900 text-xs"
+            />
+          </div>
+        )}
 
         <div>
           <label className="font-bold text-slate-800 block mb-1">

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Camera,
   Upload,
@@ -12,15 +12,30 @@ import {
   Move,
   ZoomIn,
   ShieldCheck,
+  Crop,
+  Focus,
+  Eye,
+  Eraser,
+  RectangleVertical,
+  RectangleHorizontal,
+  FileText
 } from 'lucide-react';
 import { loadImage, downloadBlob, downloadDataUrl } from '../../utils/imageProcessors';
 import {
+  AiSegmentationResult,
   exportCanvasToTargetKb,
   renderCompositeCanvas,
   segmentPersonAi,
 } from '../../utils/aiBackgroundRemover';
+import { applyUnblurEnhance, UNBLUR_PRESETS, UnblurPresetId } from '../../utils/photoUnblur';
 import { AiPhotoCheckResult, prepareImageForAi, runAiPhotoCheck } from '../../utils/aiClient';
+import { ImageCropModal } from '../ImageCropModal';
 import { PDFDocument } from 'pdf-lib';
+import {
+  getPdfPageCount,
+  isPdfPasswordError,
+  renderPdfPageToDataUrl,
+} from '../../utils/pdfWorker';
 
 interface PhotoPreset {
   id: string;
@@ -39,7 +54,8 @@ const PHOTO_PRESETS: PhotoPreset[] = [
 ];
 
 const BG_SWATCHES = [
-  { id: 'orig', label: 'मूळ (Original)', hex: '' },
+  { id: 'orig', label: 'मूळ', hex: '' },
+  { id: 'transparent', label: 'Transparent', hex: 'transparent' },
   { id: 'white', label: 'White', hex: '#ffffff' },
   { id: 'blue', label: 'Passport Blue', hex: '#2563eb' },
   { id: 'sky', label: 'Sky Blue', hex: '#87c3f5' },
@@ -47,16 +63,134 @@ const BG_SWATCHES = [
   { id: 'red', label: 'Red', hex: '#d72638' },
 ];
 
+type PaperSizeId = '4x6' | '5x7' | 'a5' | 'a4';
+type SheetOrientation = 'portrait' | 'landscape';
+
+interface PaperSpec {
+  id: PaperSizeId;
+  label: string;
+  shortLabel: string;
+  portraitWPx: number;
+  portraitHPx: number;
+  portraitWPt: number;
+  portraitHPt: number;
+  portraitSizeText: string;
+  landscapeSizeText: string;
+  portraitCssSize: string;
+  landscapeCssSize: string;
+  defaultCount: number;
+}
+
+const PAPER_SPECS: PaperSpec[] = [
+  {
+    id: '4x6',
+    label: '4×6 Photo',
+    shortLabel: '4×6',
+    portraitWPx: 1200,
+    portraitHPx: 1800,
+    portraitWPt: 288,
+    portraitHPt: 432,
+    portraitSizeText: '4×6 inch',
+    landscapeSizeText: '6×4 inch',
+    portraitCssSize: '4in 6in',
+    landscapeCssSize: '6in 4in',
+    defaultCount: 8,
+  },
+  {
+    id: '5x7',
+    label: '5×7 Photo',
+    shortLabel: '5×7',
+    portraitWPx: 1500,
+    portraitHPx: 2100,
+    portraitWPt: 360,
+    portraitHPt: 504,
+    portraitSizeText: '5×7 inch',
+    landscapeSizeText: '7×5 inch',
+    portraitCssSize: '5in 7in',
+    landscapeCssSize: '7in 5in',
+    defaultCount: 12,
+  },
+  {
+    id: 'a5',
+    label: 'A5 Sheet',
+    shortLabel: 'A5',
+    portraitWPx: 1748,
+    portraitHPx: 2480,
+    portraitWPt: 419.53,
+    portraitHPt: 595.28,
+    portraitSizeText: '148×210 mm',
+    landscapeSizeText: '210×148 mm',
+    portraitCssSize: 'A5 portrait',
+    landscapeCssSize: 'A5 landscape',
+    defaultCount: 12,
+  },
+  {
+    id: 'a4',
+    label: 'A4 Sheet',
+    shortLabel: 'A4',
+    portraitWPx: 2480,
+    portraitHPx: 3508,
+    portraitWPt: 595.28,
+    portraitHPt: 841.89,
+    portraitSizeText: '210×297 mm',
+    landscapeSizeText: '297×210 mm',
+    portraitCssSize: 'A4 portrait',
+    landscapeCssSize: 'A4 landscape',
+    defaultCount: 16,
+  },
+];
+
+function getSheetDimensions(paperSize: PaperSizeId, orientation: SheetOrientation) {
+  const spec = PAPER_SPECS.find((p) => p.id === paperSize) || PAPER_SPECS[0];
+  const isLandscape = orientation === 'landscape';
+  return {
+    spec,
+    sheetW: isLandscape ? spec.portraitHPx : spec.portraitWPx,
+    sheetH: isLandscape ? spec.portraitWPx : spec.portraitHPx,
+    pdfW: isLandscape ? spec.portraitHPt : spec.portraitWPt,
+    pdfH: isLandscape ? spec.portraitWPt : spec.portraitHPt,
+    sizeText: isLandscape ? spec.landscapeSizeText : spec.portraitSizeText,
+    cssSize: isLandscape ? spec.landscapeCssSize : spec.portraitCssSize,
+    orientationLabel: isLandscape ? 'आडवा (Landscape)' : 'उभा (Portrait)',
+  };
+}
+
 export const PassportPhotoMakerTool: React.FC = () => {
   const [originalSrc, setOriginalSrc] = useState<string>('');
+  const [croppedSrc, setCroppedSrc] = useState<string>('');
+  const [bgProcessedSrc, setBgProcessedSrc] = useState<string>('');
   const [activePhotoSrc, setActivePhotoSrc] = useState<string>('');
+  const segCacheRef = useRef<{ src: string; seg: AiSegmentationResult } | null>(null);
+
+  // Crop modal state
+  const [cropModalSrc, setCropModalSrc] = useState<string | null>(null);
+  const [autoCropOnUpload, setAutoCropOnUpload] = useState<boolean>(true);
+
+  // Background removal state
   const [isRemovingBg, setIsRemovingBg] = useState<boolean>(false);
   const [bgProgress, setBgProgress] = useState<string>('');
   const [bgHex, setBgHex] = useState<string>('');
+
+  // Unblur / HD clarity state
+  const [unblurPreset, setUnblurPreset] = useState<UnblurPresetId>('off');
+  const [unblurAmount, setUnblurAmount] = useState<number>(0);
+  const [denoiseAmount, setDenoiseAmount] = useState<number>(0);
+  const [clarityAmount, setClarityAmount] = useState<number>(0);
+  const [isUnblurring, setIsUnblurring] = useState<boolean>(false);
+  const [compareOriginal, setCompareOriginal] = useState<boolean>(false);
+
   const [statusMsg, setStatusMsg] = useState<string>('');
   const [errorMsg, setErrorMsg] = useState<string>('');
 
-  // Crop / framing (fixes face squishing bug via aspect-ratio cover-fit!)
+  // File / PDF upload state (JPG, JPEG, PNG, PDF)
+  const [isLoadingFile, setIsLoadingFile] = useState<boolean>(false);
+  const [isDragging, setIsDragging] = useState<boolean>(false);
+  const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
+  const [pdfFileName, setPdfFileName] = useState<string>('');
+  const [pdfPageCount, setPdfPageCount] = useState<number>(0);
+  const [pdfPageNum, setPdfPageNum] = useState<number>(1);
+
+  // Framing controls (aspect-ratio cover-fit prevents face squishing!)
   const [presetId, setPresetId] = useState<string>('indian-passport');
   const [zoom, setZoom] = useState<number>(1);
   const [offsetX, setOffsetX] = useState<number>(0); // -50..50
@@ -75,7 +209,8 @@ export const PassportPhotoMakerTool: React.FC = () => {
   });
 
   // Sheet settings
-  const [paperSize, setPaperSize] = useState<'4x6' | 'a4'>('4x6');
+  const [paperSize, setPaperSize] = useState<PaperSizeId>('4x6');
+  const [orientation, setOrientation] = useState<SheetOrientation>('landscape');
   const [photoCount, setPhotoCount] = useState<number>(8);
   const [hasBorder, setHasBorder] = useState<boolean>(true);
   const [hasCutLines, setHasCutLines] = useState<boolean>(true);
@@ -90,47 +225,206 @@ export const PassportPhotoMakerTool: React.FC = () => {
 
   const preset = PHOTO_PRESETS.find((p) => p.id === presetId) || PHOTO_PRESETS[0];
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  // Apply Unblur / HD clarity automatically whenever bgProcessedSrc or unblur sliders change
+  useEffect(() => {
+    const base = bgProcessedSrc || croppedSrc || originalSrc;
+    if (!base) {
+      setActivePhotoSrc('');
+      return;
+    }
+    if (unblurAmount <= 0 && denoiseAmount <= 0 && clarityAmount <= 0) {
+      setActivePhotoSrc(base);
+      return;
+    }
+    let cancelled = false;
+    setIsUnblurring(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const enhanced = await applyUnblurEnhance(base, {
+          amount: unblurAmount,
+          denoise: denoiseAmount,
+          clarity: clarityAmount,
+          minWidth: 826,
+        });
+        if (!cancelled) setActivePhotoSrc(enhanced);
+      } catch (err) {
+        console.error(err);
+        if (!cancelled) setActivePhotoSrc(base);
+      } finally {
+        if (!cancelled) setIsUnblurring(false);
+      }
+    }, 120);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [bgProcessedSrc, croppedSrc, originalSrc, unblurAmount, denoiseAmount, clarityAmount]);
+
+  const applyNewCroppedPhoto = (src: string, msg?: string) => {
+    setCroppedSrc(src);
+    setBgProcessedSrc(src);
+    segCacheRef.current = null;
+    setBgHex('');
+    setZoom(1);
+    setOffsetX(0);
+    setOffsetY(0);
+    setCompareOriginal(false);
+    setAiCheck(null);
+    setErrorMsg('');
+    setStatusMsg(msg || 'फोटो क्रॉप झाला! आता बॅकग्राउंड काढा किंवा Unblur (HD स्पष्ट) वापरा.');
+  };
+
+  const loadImageDataUrlIntoTool = (src: string, loadedMsg: string) => {
+    setOriginalSrc(src);
+    setUnblurPreset('off');
+    setUnblurAmount(0);
+    setDenoiseAmount(0);
+    setClarityAmount(0);
+    setCompareOriginal(false);
+    setErrorMsg('');
+    if (autoCropOnUpload) {
+      setCropModalSrc(src);
+    } else {
+      applyNewCroppedPhoto(src, loadedMsg);
+    }
+  };
+
+  const renderSelectedPdfPage = async (bytes: Uint8Array, pageNum: number, fileName: string) => {
+    setIsLoadingFile(true);
+    setErrorMsg('');
+    setStatusMsg(`PDF (${fileName}) पृष्ठ ${pageNum} HD फोटोमध्ये रूपांतरित करत आहे...`);
+    try {
+      const rendered = await renderPdfPageToDataUrl(bytes, pageNum, 3.0, 'image/png', 1.0);
+      setPdfPageNum(pageNum);
+      loadImageDataUrlIntoTool(
+        rendered.dataUrl,
+        `PDF पृष्ठ ${pageNum} अचूक HD फोटोमध्ये लोड झाले! आता क्रॉप, बॅकग्राउंड Remove किंवा Unblur वापरा.`
+      );
+      if (autoCropOnUpload) {
+        setStatusMsg(`PDF पृष्ठ ${pageNum} लोड झाले — कृपया फोटोचा भाग क्रॉप करा.`);
+      }
+    } catch (err) {
+      console.error(err);
+      const pwErr = isPdfPasswordError(err);
+      if (pwErr) {
+        setErrorMsg('ही PDF पासवर्डने लॉक आहे. कृपया अनलॉक केलेली PDF अपलोड करा.');
+      } else {
+        setErrorMsg('PDF मधील पृष्ठ फोटोमध्ये रूपांतरित करताना त्रुटी आली.');
+      }
+    } finally {
+      setIsLoadingFile(false);
+    }
+  };
+
+  const processUploadedFile = async (file: File) => {
+    const lowerName = file.name.toLowerCase();
+    const isPdf = file.type === 'application/pdf' || lowerName.endsWith('.pdf');
+    const isImage =
+      file.type.startsWith('image/') ||
+      /\.(jpe?g|png|webp|bmp)$/i.test(lowerName);
+
+    if (!isPdf && !isImage) {
+      setErrorMsg('कृपया फक्त JPG, JPEG, PNG किंवा PDF फाईल निवडा.');
+      return;
+    }
+
+    setErrorMsg('');
+
+    if (isPdf) {
+      setIsLoadingFile(true);
+      setStatusMsg('PDF वाचत आहे व उच्च दर्जाच्या फोटोमध्ये रूपांतरित करत आहे...');
+      try {
+        const buffer = await file.arrayBuffer();
+        const bytes = new Uint8Array(buffer.slice(0));
+        const count = await getPdfPageCount(bytes);
+        setPdfBytes(bytes);
+        setPdfFileName(file.name);
+        setPdfPageCount(count);
+        await renderSelectedPdfPage(bytes, 1, file.name);
+      } catch (err) {
+        console.error(err);
+        setPdfBytes(null);
+        setPdfFileName('');
+        setPdfPageCount(0);
+        const pwErr = isPdfPasswordError(err);
+        if (pwErr) {
+          setErrorMsg('ही PDF पासवर्डने लॉक आहे. कृपया आधी पासवर्ड काढलेली PDF अपलोड करा.');
+        } else {
+          setErrorMsg('PDF फाईल वाचता आली नाही. कृपया वैध PDF, JPG, JPEG किंवा PNG अपलोड करा.');
+        }
+        setIsLoadingFile(false);
+      }
+      return;
+    }
+
+    // Clear PDF state for regular image uploads
+    setPdfBytes(null);
+    setPdfFileName('');
+    setPdfPageCount(0);
+    setPdfPageNum(1);
+
     const reader = new FileReader();
     reader.onload = () => {
       const src = reader.result as string;
-      setOriginalSrc(src);
-      setActivePhotoSrc(src);
-      setBgHex('');
-      setZoom(1);
-      setOffsetX(0);
-      setOffsetY(0);
-      setAiCheck(null);
-      setErrorMsg('');
-      setStatusMsg('फोटो लोड झाला! आता Zoom/Pan किंवा 1-Click AI बॅकग्राउंड वापरा.');
+      loadImageDataUrlIntoTool(
+        src,
+        'फोटो लोड झाला! आता क्रॉप, बॅकग्राउंड Remove किंवा Unblur वापरा.'
+      );
+    };
+    reader.onerror = () => {
+      setErrorMsg('फोटो वाचता आला नाही. कृपया दुसरी फाईल निवडा.');
     };
     reader.readAsDataURL(file);
   };
 
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    void processUploadedFile(file);
+  };
+
+  const handleDropFile = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    void processUploadedFile(file);
+  };
+
   const handleAiBgApply = async (hex: string) => {
-    if (!originalSrc) return;
+    const baseForBg = croppedSrc || originalSrc;
+    if (!baseForBg) return;
     setBgHex(hex);
     setErrorMsg('');
     if (!hex) {
-      setActivePhotoSrc(originalSrc);
+      setBgProcessedSrc(baseForBg);
       setStatusMsg('मूळ बॅकग्राउंड परत आणले.');
       return;
     }
+
     setIsRemovingBg(true);
-    setBgProgress('AI व्यक्ती ओळखून बॅकग्राउंड बदलत आहे...');
+    setBgProgress('AI व्यक्ती ओळखून बॅकग्राउंड काढत आहे...');
     try {
-      const seg = await segmentPersonAi(originalSrc, (lbl) => setBgProgress(lbl), 1100);
+      let seg: AiSegmentationResult;
+      if (segCacheRef.current && segCacheRef.current.src === baseForBg) {
+        seg = segCacheRef.current.seg;
+      } else {
+        seg = await segmentPersonAi(baseForBg, (lbl) => setBgProgress(lbl), 1100);
+        segCacheRef.current = { src: baseForBg, seg };
+      }
+
+      const isTransparent = hex === 'transparent';
       const out = renderCompositeCanvas(seg, {
-        bgMode: 'solid',
-        bgColor: hex,
+        bgMode: isTransparent ? 'transparent' : 'solid',
+        bgColor: isTransparent ? '#ffffff' : hex,
         threshold: 0.5,
         feather: 1.8,
         decontaminate: 0.72,
       });
-      setActivePhotoSrc(out.toDataURL('image/jpeg', 0.95));
-      setStatusMsg('AI बॅकग्राउंड यशस्वीरित्या बदलले!');
+      setBgProcessedSrc(isTransparent ? out.toDataURL('image/png') : out.toDataURL('image/jpeg', 0.96));
+      setStatusMsg(isTransparent ? 'बॅकग्राउंड काढून Transparent PNG तयार केले!' : 'AI बॅकग्राउंड यशस्वीरित्या बदलले!');
     } catch (err) {
       console.error(err);
       setErrorMsg('AI बॅकग्राउंड काढता आले नाही. कृपया इंटरनेट कनेक्शन तपासा.');
@@ -138,6 +432,19 @@ export const PassportPhotoMakerTool: React.FC = () => {
       setIsRemovingBg(false);
       setBgProgress('');
     }
+  };
+
+  const handleSelectUnblurPreset = (id: UnblurPresetId) => {
+    const p = UNBLUR_PRESETS.find((x) => x.id === id);
+    if (!p) return;
+    setUnblurPreset(id);
+    setUnblurAmount(p.amount);
+    setDenoiseAmount(p.denoise);
+    setClarityAmount(p.clarity);
+    setCompareOriginal(false);
+    setStatusMsg(
+      id === 'off' ? 'मूळ स्पष्टता परत आणली.' : `HD Unblur ("${p.label}") लागू होत आहे...`
+    );
   };
 
   const handleAutoEnhance = () => {
@@ -156,11 +463,15 @@ export const PassportPhotoMakerTool: React.FC = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas उपलब्ध नाही.');
 
-    ctx.fillStyle = bgHex || '#ffffff';
-    ctx.fillRect(0, 0, outW, outH);
+    const isTransparentBg = bgHex === 'transparent' && !compareOriginal;
+    if (!isTransparentBg) {
+      ctx.fillStyle = bgHex || '#ffffff';
+      ctx.fillRect(0, 0, outW, outH);
+    }
 
-    if (!activePhotoSrc) return canvas;
-    const img = await loadImage(activePhotoSrc);
+    const srcToDraw = compareOriginal ? (croppedSrc || originalSrc) : activePhotoSrc;
+    if (!srcToDraw) return canvas;
+    const img = await loadImage(srcToDraw);
 
     const stripH = addNameDate ? Math.round(outH * 0.17) : 0;
     const photoAreaH = outH - stripH;
@@ -222,45 +533,45 @@ export const PassportPhotoMakerTool: React.FC = () => {
     return canvas;
   };
 
-  /** Generates exact 300 DPI printable sheet (4x6 or A4) with crisp cut marks. */
+  /** Generates exact 300 DPI printable sheet (4x6, 5x7, A5, or A4) in Portrait or Landscape with crisp cut marks. */
   const generatePassportSheetCanvas = async (): Promise<HTMLCanvasElement> => {
     const single = await drawSinglePassportCanvas();
     const photoW = single.width;
     const photoH = single.height;
     const gapPx = Math.round(gapMm * 11.811); // 300 DPI
 
-    let sheetW = 1800;
-    let sheetH = 1200;
-    let cols = 4;
-    let rows = 2;
+    const { sheetW, sheetH } = getSheetDimensions(paperSize, orientation);
+    const availW = sheetW - 90;
+    const availH = sheetH - 90;
 
-    if (paperSize === '4x6') {
-      if (photoCount <= 6) {
-        sheetW = 1800;
-        sheetH = 1200;
-        cols = 3;
-        rows = 2;
-      } else if (photoCount <= 8) {
-        sheetW = 1800;
-        sheetH = 1200;
-        cols = 4;
-        rows = 2;
-      } else {
-        sheetW = 1800;
-        sheetH = 1200;
-        cols = Math.min(6, Math.max(4, Math.floor((sheetW - 60) / (photoW + gapPx))));
-        rows = Math.ceil(photoCount / cols);
-      }
+    let cols = 1;
+    let rows = photoCount;
+
+    if (paperSize === '4x6' && photoCount <= 6) {
+      cols = orientation === 'landscape' ? 3 : 2;
+      rows = orientation === 'landscape' ? 2 : 3;
+    } else if (paperSize === '4x6' && photoCount <= 8) {
+      cols = orientation === 'landscape' ? 4 : 2;
+      rows = orientation === 'landscape' ? 2 : 4;
     } else {
-      sheetW = 2480;
-      sheetH = 3508;
-      cols = Math.max(2, Math.min(6, Math.floor((sheetW - 140) / (photoW + gapPx))));
-      rows = Math.ceil(photoCount / cols);
+      let bestScale = -1;
+      let bestWaste = Infinity;
+      for (let c = 1; c <= photoCount; c++) {
+        const r = Math.ceil(photoCount / c);
+        const gridW = c * photoW + (c - 1) * gapPx;
+        const gridH = r * photoH + (r - 1) * gapPx;
+        const scale = Math.min(1, availW / gridW, availH / gridH);
+        const waste = c * r - photoCount;
+        if (scale > bestScale + 0.001 || (Math.abs(scale - bestScale) <= 0.001 && waste < bestWaste)) {
+          bestScale = scale;
+          bestWaste = waste;
+          cols = c;
+          rows = r;
+        }
+      }
     }
 
     // Scale tile cleanly if selected preset + count exceeds sheet area
-    const availW = sheetW - 90;
-    const availH = sheetH - 90;
     const rawGridW = cols * photoW + (cols - 1) * gapPx;
     const rawGridH = rows * photoH + (rows - 1) * gapPx;
     const fitScale = Math.min(1, availW / rawGridW, availH / rawGridH);
@@ -353,46 +664,115 @@ export const PassportPhotoMakerTool: React.FC = () => {
     candidateName,
     photoDate,
     paperSize,
+    orientation,
     photoCount,
     hasBorder,
     hasCutLines,
     gapMm,
     bgHex,
+    compareOriginal,
+    croppedSrc,
   ]);
+
+  const flattenCanvasOnWhite = (source: HTMLCanvasElement): HTMLCanvasElement => {
+    const out = document.createElement('canvas');
+    out.width = source.width;
+    out.height = source.height;
+    const ctx = out.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, out.width, out.height);
+      ctx.drawImage(source, 0, 0);
+    }
+    return out;
+  };
 
   const handleDownloadSingleKb = async () => {
     if (!activePhotoSrc) return;
     const single = await drawSinglePassportCanvas();
+    if (bgHex === 'transparent') {
+      downloadDataUrl(single.toDataURL('image/png'), `passport_transparent_single.png`);
+      setStatusMsg('Transparent PNG सिंगल फोटो डाउनलोड झाला!');
+      return;
+    }
     const { dataUrl, kb } = exportCanvasToTargetKb(single, singleTargetKb, bgHex || '#ffffff');
     downloadDataUrl(dataUrl, `passport_single_${kb}kb.jpg`);
     setStatusMsg(`सिंगल पासपोर्ट फोटो (${kb} KB) डाउनलोड झाला!`);
   };
 
-  const handleDownloadJpg = async () => {
-    if (!activePhotoSrc) return;
-    const canvas = await generatePassportSheetCanvas();
-    downloadDataUrl(canvas.toDataURL('image/jpeg', 0.96), `passport_${paperSize}_${photoCount}pcs.jpg`);
-  };
-
-  const handleDownloadPdf = async () => {
+  const handleDownloadSingleFormat = async (format: 'jpg' | 'jpeg' | 'png' | 'pdf') => {
     if (!activePhotoSrc) return;
     try {
-      const canvas = await generatePassportSheetCanvas();
-      const imgData = canvas.toDataURL('image/jpeg', 0.95);
+      const single = await drawSinglePassportCanvas();
+      const baseName = `passport_single_${preset.id}`;
+
+      if (format === 'png') {
+        downloadDataUrl(single.toDataURL('image/png'), `${baseName}.png`);
+        setStatusMsg('सिंगल पासपोर्ट फोटो (PNG) डाउनलोड झाला!');
+        return;
+      }
+
+      const jpgCanvas = bgHex === 'transparent' ? flattenCanvasOnWhite(single) : single;
+      const jpgDataUrl = jpgCanvas.toDataURL('image/jpeg', 0.96);
+
+      if (format === 'jpg' || format === 'jpeg') {
+        downloadDataUrl(jpgDataUrl, `${baseName}.${format}`);
+        setStatusMsg(`सिंगल पासपोर्ट फोटो (${format.toUpperCase()}) डाउनलोड झाला!`);
+        return;
+      }
+
+      // Exact physical dimensions at 300 DPI converted to PDF points (72 pt/in)
+      const pdfW = Number(((single.width / 300) * 72).toFixed(2));
+      const pdfH = Number(((single.height / 300) * 72).toFixed(2));
       const pdfDoc = await PDFDocument.create();
-      const pageW = paperSize === '4x6' ? 432 : 595.28;
-      const pageH = paperSize === '4x6' ? 288 : 841.89;
-      const page = pdfDoc.addPage([pageW, pageH]);
-      const jpgImg = await pdfDoc.embedJpg(imgData);
-      page.drawImage(jpgImg, { x: 0, y: 0, width: pageW, height: pageH });
+      const page = pdfDoc.addPage([pdfW, pdfH]);
+      const jpgImg = await pdfDoc.embedJpg(jpgDataUrl);
+      page.drawImage(jpgImg, { x: 0, y: 0, width: pdfW, height: pdfH });
       const bytes = await pdfDoc.save();
       downloadBlob(
         new Blob([bytes as unknown as BlobPart], { type: 'application/pdf' }),
-        `passport_${paperSize}_${photoCount}pcs.pdf`
+        `${baseName}.pdf`
       );
+      setStatusMsg('सिंगल पासपोर्ट फोटो (PDF) डाउनलोड झाला!');
     } catch (e) {
       console.error(e);
-      setErrorMsg('PDF तयार करताना त्रुटी आली.');
+      setErrorMsg(`सिंगल फोटो ${format.toUpperCase()} डाउनलोड करताना त्रुटी आली.`);
+    }
+  };
+
+  const handleDownloadSheetFormat = async (format: 'jpg' | 'jpeg' | 'png' | 'pdf') => {
+    if (!activePhotoSrc) return;
+    try {
+      const canvas = await generatePassportSheetCanvas();
+      const baseName = `passport_${paperSize}_${orientation}_${photoCount}pcs`;
+
+      if (format === 'png') {
+        downloadDataUrl(canvas.toDataURL('image/png'), `${baseName}.png`);
+        setStatusMsg('पासपोर्ट शीट (PNG) डाउनलोड झाली!');
+        return;
+      }
+
+      if (format === 'jpg' || format === 'jpeg') {
+        downloadDataUrl(canvas.toDataURL('image/jpeg', 0.96), `${baseName}.${format}`);
+        setStatusMsg(`पासपोर्ट शीट (${format.toUpperCase()}) डाउनलोड झाली!`);
+        return;
+      }
+
+      const imgData = canvas.toDataURL('image/jpeg', 0.95);
+      const pdfDoc = await PDFDocument.create();
+      const { pdfW, pdfH } = getSheetDimensions(paperSize, orientation);
+      const page = pdfDoc.addPage([pdfW, pdfH]);
+      const jpgImg = await pdfDoc.embedJpg(imgData);
+      page.drawImage(jpgImg, { x: 0, y: 0, width: pdfW, height: pdfH });
+      const bytes = await pdfDoc.save();
+      downloadBlob(
+        new Blob([bytes as unknown as BlobPart], { type: 'application/pdf' }),
+        `${baseName}.pdf`
+      );
+      setStatusMsg('पासपोर्ट शीट (PDF) डाउनलोड झाली!');
+    } catch (e) {
+      console.error(e);
+      setErrorMsg(`शीट ${format.toUpperCase()} तयार करताना त्रुटी आली.`);
     }
   };
 
@@ -411,7 +791,8 @@ export const PassportPhotoMakerTool: React.FC = () => {
     document.body.appendChild(iframe);
     const doc = iframe.contentWindow?.document;
     if (!doc) return;
-    const sizeCss = paperSize === '4x6' ? '6in 4in' : 'A4 portrait';
+    const { cssSize } = getSheetDimensions(paperSize, orientation);
+    const sizeCss = cssSize;
     doc.open();
     doc.write(`
       <!doctype html>
@@ -477,12 +858,12 @@ export const PassportPhotoMakerTool: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             disabled={!activePhotoSrc || isCheckingAi}
             onClick={handleGeminiCheck}
-            className="px-3 py-2 bg-amber-500 hover:bg-amber-600 disabled:bg-slate-300 text-white font-bold text-xs rounded-lg flex items-center gap-1.5"
+            className="px-2.5 py-2 bg-amber-500 hover:bg-amber-600 disabled:bg-slate-300 text-white font-bold text-xs rounded-lg flex items-center gap-1.5"
           >
             {isCheckingAi ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
             AI तपासणी
@@ -490,20 +871,38 @@ export const PassportPhotoMakerTool: React.FC = () => {
           <button
             type="button"
             disabled={!activePhotoSrc}
-            onClick={handleDownloadJpg}
-            className="px-3 py-2 bg-slate-900 hover:bg-black disabled:bg-slate-300 text-white font-bold text-xs rounded-lg flex items-center gap-1.5"
+            onClick={() => handleDownloadSheetFormat('jpg')}
+            className="px-2.5 py-2 bg-slate-900 hover:bg-black disabled:bg-slate-300 text-white font-bold text-xs rounded-lg flex items-center gap-1"
           >
             <Download className="w-3.5 h-3.5" />
-            शीट JPG
+            JPG
           </button>
           <button
             type="button"
             disabled={!activePhotoSrc}
-            onClick={handleDownloadPdf}
-            className="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-bold text-xs rounded-lg flex items-center gap-1.5"
+            onClick={() => handleDownloadSheetFormat('jpeg')}
+            className="px-2.5 py-2 bg-slate-700 hover:bg-slate-800 disabled:bg-slate-300 text-white font-bold text-xs rounded-lg flex items-center gap-1"
           >
             <Download className="w-3.5 h-3.5" />
-            शीट PDF
+            JPEG
+          </button>
+          <button
+            type="button"
+            disabled={!activePhotoSrc}
+            onClick={() => handleDownloadSheetFormat('png')}
+            className="px-2.5 py-2 bg-teal-600 hover:bg-teal-700 disabled:bg-slate-300 text-white font-bold text-xs rounded-lg flex items-center gap-1"
+          >
+            <Download className="w-3.5 h-3.5" />
+            PNG
+          </button>
+          <button
+            type="button"
+            disabled={!activePhotoSrc}
+            onClick={() => handleDownloadSheetFormat('pdf')}
+            className="px-2.5 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-bold text-xs rounded-lg flex items-center gap-1"
+          >
+            <Download className="w-3.5 h-3.5" />
+            PDF
           </button>
           <button
             type="button"
@@ -534,60 +933,292 @@ export const PassportPhotoMakerTool: React.FC = () => {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
         {/* Left Controls */}
         <div className="xl:col-span-4 space-y-4">
-          {/* 1. Upload */}
+          {/* 1. Upload + Crop + AI Background Remove */}
           <div className="border border-slate-200 rounded-xl p-3.5 bg-slate-50 space-y-3">
-            <label className="font-bold text-xs text-slate-800 block">१. फोटो अपलोड करा</label>
-            <label className="flex flex-col items-center justify-center p-3.5 border-2 border-dashed border-amber-300 hover:border-amber-500 rounded-lg cursor-pointer bg-white text-center">
-              <Upload className="w-6 h-6 text-amber-600 mb-1" />
+            <div className="flex items-center justify-between gap-2">
+              <label className="font-bold text-xs text-slate-800 block">
+                १. फोटो अपलोड, क्रॉप व बॅकग्राउंड काढा
+              </label>
+              <label className="flex items-center gap-1 text-[10px] text-slate-600 font-semibold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={autoCropOnUpload}
+                  onChange={(e) => setAutoCropOnUpload(e.target.checked)}
+                  className="rounded accent-amber-600"
+                />
+                ऑटो क्रॉप
+              </label>
+            </div>
+            <label
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setIsDragging(true);
+              }}
+              onDragLeave={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setIsDragging(false);
+              }}
+              onDrop={handleDropFile}
+              className={`flex flex-col items-center justify-center p-3.5 border-2 border-dashed rounded-lg cursor-pointer text-center transition-colors ${
+                isDragging
+                  ? 'border-amber-600 bg-amber-50 scale-[1.01]'
+                  : 'border-amber-300 hover:border-amber-500 bg-white'
+              }`}
+            >
+              {isLoadingFile ? (
+                <RefreshCw className="w-6 h-6 text-amber-600 mb-1 animate-spin" />
+              ) : (
+                <Upload className="w-6 h-6 text-amber-600 mb-1" />
+              )}
               <span className="text-xs font-bold text-slate-900">
-                {originalSrc ? 'दुसरा फोटो निवडा' : 'पासपोर्टसाठी फोटो निवडा'}
+                {isLoadingFile
+                  ? 'फाईल लोड होत आहे...'
+                  : originalSrc
+                  ? 'दुसरा फोटो / PDF निवडा'
+                  : 'पासपोर्टसाठी फोटो किंवा PDF निवडा'}
               </span>
-              <span className="text-[10px] text-slate-500">JPG, PNG, WebP (कोणत्याही बॅकग्राउंडसह)</span>
-              <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
+              <span className="text-[10px] text-slate-600 font-semibold mt-0.5">
+                JPG, JPEG, PNG, PDF सपोर्ट (ड्रॅग-अँड-ड्रॉप करा)
+              </span>
+              <span className="text-[9px] text-indigo-700 mt-0.5">
+                PDF अपलोड केल्यास आपोआप उच्च दर्जाच्या फोटोमध्ये रूपांतरित होईल!
+              </span>
+              <input
+                type="file"
+                accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                onChange={handlePhotoUpload}
+                className="hidden"
+              />
             </label>
 
-            {originalSrc && (
-              <div className="space-y-2 pt-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-slate-800 flex items-center gap-1">
-                    <Sparkles className="w-3.5 h-3.5 text-purple-600" />
-                    AI 1-Click बॅकग्राउंड बदला
+            {pdfBytes && pdfPageCount > 0 && (
+              <div className="p-2 bg-indigo-50 border border-indigo-200 rounded-lg space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-indigo-900">
+                  <span className="flex items-center gap-1 truncate">
+                    <FileText className="w-3.5 h-3.5 shrink-0 text-indigo-600" />
+                    <span className="truncate">{pdfFileName}</span>
                   </span>
+                  <span className="shrink-0 font-mono text-[10px] bg-white px-1.5 py-0.5 rounded border border-indigo-200">
+                    पृष्ठ {pdfPageNum}/{pdfPageCount}
+                  </span>
+                </div>
+                {pdfPageCount > 1 && (
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="text-[10px] text-indigo-800 font-semibold mr-1">
+                      पृष्ठ निवडा:
+                    </span>
+                    {Array.from({ length: Math.min(pdfPageCount, 12) }, (_, idx) => idx + 1).map(
+                      (p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          disabled={isLoadingFile}
+                          onClick={() => void renderSelectedPdfPage(pdfBytes, p, pdfFileName)}
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold border transition-colors ${
+                            pdfPageNum === p
+                              ? 'bg-indigo-600 text-white border-indigo-600'
+                              : 'bg-white text-indigo-800 border-indigo-200 hover:bg-indigo-100'
+                          }`}
+                        >
+                          {p}
+                        </button>
+                      )
+                    )}
+                    {pdfPageCount > 12 && (
+                      <div className="flex items-center gap-1 ml-auto">
+                        <button
+                          type="button"
+                          disabled={isLoadingFile || pdfPageNum <= 1}
+                          onClick={() =>
+                            void renderSelectedPdfPage(pdfBytes, pdfPageNum - 1, pdfFileName)
+                          }
+                          className="px-1.5 py-0.5 bg-white border border-indigo-200 rounded text-[10px] font-bold disabled:opacity-40"
+                        >
+                          ◀
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isLoadingFile || pdfPageNum >= pdfPageCount}
+                          onClick={() =>
+                            void renderSelectedPdfPage(pdfBytes, pdfPageNum + 1, pdfFileName)
+                          }
+                          className="px-1.5 py-0.5 bg-white border border-indigo-200 rounded text-[10px] font-bold disabled:opacity-40"
+                        >
+                          ▶
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {originalSrc && (
+              <div className="space-y-3 pt-1">
+                {/* Crop & Remove BG Action Buttons */}
+                <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
-                    onClick={handleAutoEnhance}
-                    className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 hover:bg-amber-200"
+                    onClick={() => setCropModalSrc(originalSrc)}
+                    className="py-2 px-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-black flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
                   >
-                    Auto Lighting
+                    <Crop className="w-3.5 h-3.5" />
+                    <span>फोटो क्रॉप करा</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isRemovingBg}
+                    onClick={() => handleAiBgApply(bgHex && bgHex !== 'transparent' ? bgHex : 'transparent')}
+                    className="py-2 px-2.5 rounded-lg bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white text-[11px] font-black flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                  >
+                    <Eraser className="w-3.5 h-3.5" />
+                    <span>बॅकग्राउंड काढा</span>
                   </button>
                 </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {BG_SWATCHES.map((sw) => (
+
+                {/* Background Color Swatches */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-slate-800 flex items-center gap-1">
+                      <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+                      AI 1-Click बॅकग्राउंड रंग
+                    </span>
                     <button
-                      key={sw.id}
                       type="button"
-                      disabled={isRemovingBg}
-                      onClick={() => handleAiBgApply(sw.hex)}
-                      className={`p-1.5 rounded-lg border text-[10px] font-bold flex items-center gap-1.5 bg-white ${
-                        bgHex === sw.hex ? 'ring-2 ring-purple-500 border-purple-500' : 'border-slate-300'
-                      }`}
+                      onClick={handleAutoEnhance}
+                      className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 hover:bg-amber-200 cursor-pointer"
                     >
-                      <span
-                        className="w-3.5 h-3.5 rounded-full border border-slate-400 shrink-0"
-                        style={{
-                          background: sw.hex || 'linear-gradient(135deg,#cbd5e1,#64748b)',
-                        }}
-                      />
-                      <span className="truncate">{sw.label}</span>
+                      Auto Lighting
                     </button>
-                  ))}
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {BG_SWATCHES.map((sw) => (
+                      <button
+                        key={sw.id}
+                        type="button"
+                        disabled={isRemovingBg}
+                        onClick={() => handleAiBgApply(sw.hex)}
+                        className={`p-1.5 rounded-lg border text-[10px] font-bold flex items-center gap-1.5 bg-white cursor-pointer ${
+                          bgHex === sw.hex ? 'ring-2 ring-purple-500 border-purple-500' : 'border-slate-300'
+                        }`}
+                      >
+                        <span
+                          className="w-3.5 h-3.5 rounded-full border border-slate-400 shrink-0"
+                          style={{
+                            background:
+                              sw.hex === 'transparent'
+                                ? 'repeating-conic-gradient(#cbd5e1 0% 25%, #ffffff 0% 50%) 50% / 8px 8px'
+                                : sw.hex || 'linear-gradient(135deg,#cbd5e1,#64748b)',
+                          }}
+                        />
+                        <span className="truncate">{sw.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                  {isRemovingBg && (
+                    <p className="text-[11px] text-purple-700 font-semibold flex items-center gap-1.5">
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      {bgProgress || 'प्रोसेस होत आहे...'}
+                    </p>
+                  )}
                 </div>
-                {isRemovingBg && (
-                  <p className="text-[11px] text-purple-700 font-semibold flex items-center gap-1.5">
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    {bgProgress || 'प्रोसेस होत आहे...'}
-                  </p>
-                )}
+
+                {/* Unblur / HD Face Clarity Enhancement */}
+                <div className="p-2.5 rounded-xl bg-sky-50 border border-sky-200 space-y-2">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[11px] font-black text-sky-950 flex items-center gap-1">
+                      <Focus className="w-3.5 h-3.5 text-sky-600" />
+                      धूसर फोटो स्पष्ट करा (Unblur HD)
+                    </span>
+                    {(unblurAmount > 0 || denoiseAmount > 0 || clarityAmount > 0) && (
+                      <button
+                        type="button"
+                        onClick={() => setCompareOriginal((v) => !v)}
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded border inline-flex items-center gap-1 cursor-pointer ${
+                          compareOriginal
+                            ? 'bg-slate-900 text-white border-slate-900'
+                            : 'bg-white text-sky-800 border-sky-300'
+                        }`}
+                      >
+                        <Eye className="w-3 h-3" />
+                        {compareOriginal ? 'HD पहा' : 'मूळ पहा'}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {UNBLUR_PRESETS.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => handleSelectUnblurPreset(p.id)}
+                        className={`p-1.5 rounded-lg border text-left transition-all cursor-pointer ${
+                          unblurPreset === p.id
+                            ? 'bg-sky-600 text-white border-sky-600 shadow-2xs'
+                            : 'bg-white text-slate-800 border-sky-200 hover:border-sky-400'
+                        }`}
+                      >
+                        <div className="text-[10.5px] font-black leading-tight">{p.label}</div>
+                        <div className={`text-[9px] ${unblurPreset === p.id ? 'text-sky-100' : 'text-slate-500'}`}>
+                          {p.sub}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="space-y-1 text-[10px] font-semibold text-sky-950 pt-0.5">
+                    <label className="block">
+                      <div className="flex justify-between">
+                        <span>Unblur / धारदारपणा (Sharpen)</span>
+                        <span>{unblurAmount}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={unblurAmount}
+                        onChange={(e) => {
+                          setUnblurPreset('medium');
+                          setUnblurAmount(Number(e.target.value));
+                        }}
+                        className="w-full accent-sky-600"
+                      />
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label>
+                        <div className="flex justify-between"><span>Denoise</span><span>{denoiseAmount}%</span></div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          value={denoiseAmount}
+                          onChange={(e) => setDenoiseAmount(Number(e.target.value))}
+                          className="w-full accent-sky-600"
+                        />
+                      </label>
+                      <label>
+                        <div className="flex justify-between"><span>Clarity</span><span>{clarityAmount}%</span></div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          value={clarityAmount}
+                          onChange={(e) => setClarityAmount(Number(e.target.value))}
+                          className="w-full accent-sky-600"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {isUnblurring && (
+                    <p className="text-[10.5px] text-sky-800 font-bold flex items-center gap-1">
+                      <RefreshCw className="w-3 h-3 animate-spin" />
+                      फोटो HD स्पष्ट केला जात आहे...
+                    </p>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -720,31 +1351,72 @@ export const PassportPhotoMakerTool: React.FC = () => {
               ३. प्रिंट शीट सेटिंग्ज
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setPaperSize('4x6');
-                  if (photoCount > 12) setPhotoCount(8);
-                }}
-                className={`py-2 text-xs font-bold rounded-lg border ${
-                  paperSize === '4x6' ? 'bg-amber-600 text-white border-amber-600' : 'bg-white border-slate-300 text-slate-700'
-                }`}
-              >
-                4×6 Photo Paper
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPaperSize('a4');
-                  if (photoCount < 12) setPhotoCount(16);
-                }}
-                className={`py-2 text-xs font-bold rounded-lg border ${
-                  paperSize === 'a4' ? 'bg-amber-600 text-white border-amber-600' : 'bg-white border-slate-300 text-slate-700'
-                }`}
-              >
-                A4 Sheet
-              </button>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
+                <span>पेपर साईज</span>
+                <span className="font-mono text-[10px] text-slate-500">
+                  {getSheetDimensions(paperSize, orientation).sizeText}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {PAPER_SPECS.map((spec) => (
+                  <button
+                    key={spec.id}
+                    type="button"
+                    onClick={() => {
+                      setPaperSize(spec.id);
+                      if (spec.id === '4x6' && photoCount > 12) setPhotoCount(8);
+                      if (spec.id === 'a4' && photoCount < 12) setPhotoCount(16);
+                    }}
+                    className={`py-2 px-2 text-xs font-bold rounded-lg border transition-colors ${
+                      paperSize === spec.id
+                        ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
+                        : 'bg-white border-slate-300 text-slate-700 hover:bg-amber-50 hover:border-amber-300'
+                    }`}
+                  >
+                    <div>{spec.label}</div>
+                    <div
+                      className={`text-[10px] font-normal ${
+                        paperSize === spec.id ? 'text-amber-100' : 'text-slate-500'
+                      }`}
+                    >
+                      {orientation === 'landscape' ? spec.landscapeSizeText : spec.portraitSizeText}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5 pt-1">
+              <div className="text-[11px] font-bold text-slate-700">
+                पेपर लेआउट (Layout)
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setOrientation('portrait')}
+                  className={`py-2 px-2 text-xs font-bold rounded-lg border flex items-center justify-center gap-1.5 transition-colors ${
+                    orientation === 'portrait'
+                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                      : 'bg-white border-slate-300 text-slate-700 hover:bg-indigo-50 hover:border-indigo-300'
+                  }`}
+                >
+                  <RectangleVertical className="w-4 h-4 shrink-0" />
+                  <span>उभा (Portrait)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOrientation('landscape')}
+                  className={`py-2 px-2 text-xs font-bold rounded-lg border flex items-center justify-center gap-1.5 transition-colors ${
+                    orientation === 'landscape'
+                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                      : 'bg-white border-slate-300 text-slate-700 hover:bg-indigo-50 hover:border-indigo-300'
+                  }`}
+                >
+                  <RectangleHorizontal className="w-4 h-4 shrink-0" />
+                  <span>आडवा (Landscape)</span>
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-3 gap-1.5">
@@ -786,7 +1458,7 @@ export const PassportPhotoMakerTool: React.FC = () => {
             </div>
 
             {activePhotoSrc && (
-              <div className="pt-2 border-t border-slate-200 space-y-1.5">
+              <div className="pt-2 border-t border-slate-200 space-y-2">
                 <div className="flex justify-between text-[11px] font-bold text-emerald-900">
                   <span>सिंगल फोटो (ऑनलाइन फॉर्म)</span>
                   <span className="font-mono">≤ {singleTargetKb} KB</span>
@@ -808,6 +1480,41 @@ export const PassportPhotoMakerTool: React.FC = () => {
                   <Download className="w-3.5 h-3.5" />
                   सिंगल फोटो ≤ {singleTargetKb} KB डाउनलोड
                 </button>
+                <div className="space-y-1 pt-1">
+                  <div className="text-[10px] font-bold text-slate-600">
+                    सिंगल फोटो HD डाउनलोड (सर्व फॉर्मॅट):
+                  </div>
+                  <div className="grid grid-cols-4 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadSingleFormat('jpg')}
+                      className="py-1.5 bg-slate-900 hover:bg-black text-white text-[10px] font-bold rounded-md flex items-center justify-center gap-0.5"
+                    >
+                      <Download className="w-3 h-3" /> JPG
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadSingleFormat('jpeg')}
+                      className="py-1.5 bg-slate-700 hover:bg-slate-800 text-white text-[10px] font-bold rounded-md flex items-center justify-center gap-0.5"
+                    >
+                      <Download className="w-3 h-3" /> JPEG
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadSingleFormat('png')}
+                      className="py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-[10px] font-bold rounded-md flex items-center justify-center gap-0.5"
+                    >
+                      <Download className="w-3 h-3" /> PNG
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadSingleFormat('pdf')}
+                      className="py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold rounded-md flex items-center justify-center gap-0.5"
+                    >
+                      <Download className="w-3 h-3" /> PDF
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
           </div>
@@ -819,7 +1526,7 @@ export const PassportPhotoMakerTool: React.FC = () => {
             {sheetPreviewUrl ? (
               <div className="space-y-2.5 text-center w-full flex flex-col items-center">
                 <span className="text-[11px] font-mono text-slate-300">
-                  300 DPI अचूक प्रिंट प्रीव्ह्यू — {paperSize === '4x6' ? '6×4 inch' : 'A4'} | {photoCount} फोटो ({preset.sub})
+                  300 DPI अचूक प्रिंट प्रीव्ह्यू — {getSheetDimensions(paperSize, orientation).spec.label} ({getSheetDimensions(paperSize, orientation).sizeText}) • {getSheetDimensions(paperSize, orientation).orientationLabel} | {photoCount} फोटो ({preset.sub})
                 </span>
                 <img
                   src={sheetPreviewUrl}
@@ -867,6 +1574,17 @@ export const PassportPhotoMakerTool: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Interactive Passport Photo Cropper Modal */}
+      <ImageCropModal
+        isOpen={cropModalSrc !== null}
+        imageSrc={cropModalSrc || ''}
+        mode="photo"
+        title="पासपोर्ट फोटो क्रॉप करा (3.5 × 4.5 cm)"
+        onConfirm={(croppedUrl) => applyNewCroppedPhoto(croppedUrl)}
+        onSkip={(origUrl) => applyNewCroppedPhoto(origUrl, 'क्रॉपशिवाय मूळ फोटो वापरला आहे.')}
+        onClose={() => setCropModalSrc(null)}
+      />
     </div>
   );
 };

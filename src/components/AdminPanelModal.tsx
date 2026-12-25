@@ -869,39 +869,32 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   {/* Watermark Main Text Input */}
                   <div>
                     <label className="block text-xs font-extrabold text-slate-800 mb-1">
-                      मुख्य वॉटरमार्क मजकूर (Main Watermark Text)
+                      मुख्य वॉटरमार्क मजकूर (Permanent Watermark Text)
                     </label>
                     <input
                       type="text"
-                      value={draft.watermark.text}
-                      onChange={(e) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          watermark: { ...prev.watermark, text: e.target.value }
-                        }))
-                      }
-                      className="w-full text-sm font-bold text-red-700 px-3 py-2 border-2 border-slate-300 rounded-xl focus:border-amber-500"
-                      placeholder="उदा. माऊली डिजिटल सेवा केंद्र पाथवे दिगर"
+                      value="MAULISERVICES.IN"
+                      readOnly
+                      className="w-full text-sm font-bold text-red-700 px-3 py-2 border-2 border-slate-200 bg-slate-50 rounded-xl cursor-not-allowed"
+                      placeholder="MAULISERVICES.IN"
                     />
                   </div>
 
                   {/* Subtitle Under Watermark */}
                   <div>
                     <label className="block text-xs font-extrabold text-slate-800 mb-1">
-                      दुय्यम ओळ (Sub-Text)
+                      दुय्यम ओळ (Permanent Sub-Text)
                     </label>
                     <input
                       type="text"
-                      value={draft.watermark.subText}
-                      onChange={(e) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          watermark: { ...prev.watermark, subText: e.target.value }
-                        }))
-                      }
-                      className="w-full text-xs font-semibold px-3 py-2 border border-slate-300 rounded-xl focus:border-amber-500"
-                      placeholder="उदा. ★ अधिकृत वापरासाठी सबस्क्रिप्शन आवश्यक · विनामूल्य नमुना प्रत ★"
+                      value="डिजिटल फॉर्म्स, PDF, फोटो व सेवा टूल्स पोर्टल"
+                      readOnly
+                      className="w-full text-xs font-semibold px-3 py-2 border border-slate-200 bg-slate-50 rounded-xl cursor-not-allowed"
+                      placeholder="डिजिटल फॉर्म्स, PDF, फोटो व सेवा टूल्स पोर्टल"
                     />
+                    <p className="text-[10.5px] text-slate-500 mt-1">
+                      हा वॉटरमार्क सर्व वापरकर्त्यांसाठी कायमस्वरूपी लागू केलेला आहे.
+                    </p>
                   </div>
 
                   {/* Sliders: Opacity, Font Size, Rotation */}

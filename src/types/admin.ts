@@ -29,7 +29,7 @@ export interface AdminSettings {
   // Watermark Settings
   watermark: {
     enabled: boolean;
-    text: string; // e.g. "माऊली डिजिटल सेवा केंद्र पाथवे दिगर"
+    text: string; // Permanent: "MAULISERVICES.IN"
     subText: string;
     opacity: number; // 0.1 to 0.6
     color: string; // e.g. '#b91c1c'
@@ -193,14 +193,17 @@ export interface AdminSettings {
   };
 }
 
+export const PERMANENT_WATERMARK_TEXT = 'MAULISERVICES.IN';
+export const PERMANENT_WATERMARK_SUBTEXT = 'डिजिटल फॉर्म्स, PDF, फोटो व सेवा टूल्स पोर्टल';
+
 export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   adminId: 'admin',
   adminPassword: '',
 
   watermark: {
     enabled: true,
-    text: 'माऊली डिजिटल सेवा केंद्र पठावे दिगर',
-    subText: '★ अधिकृत वापरासाठी सबस्क्रिप्शन आवश्यक · विनामूल्य नमुना प्रत ★',
+    text: PERMANENT_WATERMARK_TEXT,
+    subText: PERMANENT_WATERMARK_SUBTEXT,
     opacity: 0.25,
     color: '#b91c1c',
     fontSize: 30,

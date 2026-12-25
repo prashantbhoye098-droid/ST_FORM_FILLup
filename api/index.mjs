@@ -694,8 +694,8 @@ function sanitizePublicSettings(raw) {
   return {
     watermark: {
       enabled: isBool(w.enabled, true),
-      text: clampStr(w.text, 300),
-      subText: clampStr(w.subText, 400),
+      text: 'MAULISERVICES.IN',
+      subText: 'डिजिटल फॉर्म्स, PDF, फोटो व सेवा टूल्स पोर्टल',
       opacity: clampNum(w.opacity, 0, 1, 0.25),
       color: clampStr(w.color, 32, '#b91c1c'),
       fontSize: clampNum(w.fontSize, 8, 120, 30),

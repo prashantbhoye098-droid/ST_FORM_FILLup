@@ -121,7 +121,7 @@ export interface STFormData {
   subDivisionalOffice: string; // e.g. "बागलाण"
   subDivisionPlace: string;
 
-  // Watermark Settings (Default: "माऊली डिजिटल सेवा केंद्र पाथवे दिगर")
+  // Watermark Settings (Permanent: "MAULISERVICES.IN")
   watermarkText: string;
   watermarkSubText?: string;
   watermarkColor?: string;
@@ -158,7 +158,18 @@ export interface STFormData {
   fatherTraditionalOccupationOther?: string;
 
   // 3. जात व भाषा (Tribe & Caste)
-  casteCategory: 'अनुसूचित जमाती (ST)' | 'इतर मागासवर्ग (OBC)' | 'अनुसूचित जाती (SC)' | 'विमुक्त जाती (VJ)' | 'भटक्या जमाती (NT)' | 'विशेष मागासप्रवर्ग (SBC)';
+  casteCategory:
+    | 'अनुसूचित जमाती (ST)'
+    | 'इतर मागासवर्ग (OBC)'
+    | 'अनुसूचित जाती (SC)'
+    | 'बौद्ध धर्मांतरीत अनुसूचित जाती'
+    | 'विमुक्त जाती (VJ)'
+    | 'भटक्या जमाती (NT)'
+    | 'विशेष मागासप्रवर्ग (SBC)';
+  strikeUnusedCategories?: boolean;
+  beneficiaryFor?: 'स्वतःसाठी' | 'मुलासाठी' | 'मुलीसाठी';
+  beneficiaryName?: string;
+  stateName?: string;
   tribeName: string;
   subTribe: string;
   motherTongue: string;
@@ -217,7 +228,10 @@ export interface STFormData {
   hasAppliedOtherState: YesNo;
   hasReceivedOtherStateCert: YesNo;
   relativeWithValidityName: string;
+  relativeWithValidityName2?: string;
   relativeWithValidityRelation: string;
+  obcClaimEvidenceSummary?: string;
+  obcAnthropologicalNotes?: string;
 
   // वंशावळ व नाव बदल / तफावत (अनेक व्यक्ती व सर्व महसूल/शाळा कागदपत्रे)
   nameDiscrepancyPerson: string;

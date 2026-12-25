@@ -7,6 +7,7 @@ interface EducationEvidenceTabProps {
 }
 
 export const EducationEvidenceTab: React.FC<EducationEvidenceTabProps> = ({ data, onChange }) => {
+  const isObcMode = data.activeFormCategory === 'OBC_SC_CASTE';
   const renderYesNoSwitch = (label: string, field: keyof STFormData, val: YesNo) => {
     return (
       <div className="flex items-center justify-between p-2.5 bg-white border border-slate-200 rounded-md">
@@ -78,7 +79,9 @@ export const EducationEvidenceTab: React.FC<EducationEvidenceTabProps> = ({ data
         {data.livingInOtherVillage && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
             <div>
-              <label className="font-semibold text-slate-700 block mb-1">४(ब) इतर गावाचे नाव</label>
+              <label className="font-semibold text-slate-700 block mb-1">
+                {isObcMode ? '४(ग) इतर गावाचे नाव' : '४(ब) इतर गावाचे नाव'}
+              </label>
               <input
                 type="text"
                 value={data.otherVillageName}
@@ -89,7 +92,9 @@ export const EducationEvidenceTab: React.FC<EducationEvidenceTabProps> = ({ data
             </div>
 
             <div>
-              <label className="font-semibold text-slate-700 block mb-1">४(क) मूळ गाव सोडल्याचे वर्ष</label>
+              <label className="font-semibold text-slate-700 block mb-1">
+                {isObcMode ? '४(घ) मूळ गाव / शहर सोडल्याचे वर्ष' : '४(क) मूळ गाव सोडल्याचे वर्ष'}
+              </label>
               <input
                 type="text"
                 value={data.yearLeftOriginalVillage}
@@ -104,38 +109,48 @@ export const EducationEvidenceTab: React.FC<EducationEvidenceTabProps> = ({ data
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div>
             <label className="font-semibold text-slate-700 block mb-1">
-              ४(ड) मूळ गाव सोडल्याचे कारण
+              ४(ड) मूळ गाव / शहर सोडल्याचे कारण
             </label>
-            <select
+            <input
+              list="reason-left-list"
               value={data.reasonLeftOriginalVillage}
               onChange={(e) => onChange({ reasonLeftOriginalVillage: e.target.value })}
+              placeholder="उदा. शिक्षण / नोकरी / व्यवसाय"
               className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500 text-slate-900"
-            >
-              <option value="शिक्षण">शिक्षण</option>
-              <option value="नोकरी">नोकरी</option>
-              <option value="इतर">इतर</option>
-            </select>
+            />
+            <datalist id="reason-left-list">
+              <option value="शिक्षण" />
+              <option value="नोकरी" />
+              <option value="व्यवसाय" />
+              <option value="कायमस्वरूपी वास्तव्य" />
+              <option value="इतर" />
+            </datalist>
           </div>
 
           <div>
             <label className="font-semibold text-slate-700 block mb-1">
-              ४(ई) सध्याच्या गावात राहण्याचे कारण
+              {isObcMode ? '४(च) सध्याच्या गावात / शहरात राहण्याची कारणे' : '४(ई) सध्याच्या गावात राहण्याचे कारण'}
             </label>
-            <select
+            <input
+              list="reason-living-list"
               value={data.reasonLivingCurrentVillage}
               onChange={(e) => onChange({ reasonLivingCurrentVillage: e.target.value })}
+              placeholder="उदा. कायमस्वरूपी वास्तव्य / शिक्षण"
               className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500 text-slate-900"
-            >
-              <option value="शिक्षण">शिक्षण</option>
-              <option value="नोकरी">नोकरी</option>
-              <option value="इतर">इतर</option>
-            </select>
+            />
+            <datalist id="reason-living-list">
+              <option value="शिक्षण" />
+              <option value="नोकरी" />
+              <option value="व्यवसाय" />
+              <option value="कायमस्वरूपी वास्तव्य / शिक्षण" />
+              <option value="इतर" />
+            </datalist>
           </div>
         </div>
 
         <div>
           <label className="font-bold text-slate-800 block mb-1">
-            ४(फ) जन्म ठिकाण (Birth Place) *
+            {isObcMode ? '४(छ) जन्मठिकाण (Birth Place) *' : '४(फ) जन्म ठिकाण (Birth Place) *'}
           </label>
           <input
             type="text"
@@ -155,7 +170,7 @@ export const EducationEvidenceTab: React.FC<EducationEvidenceTabProps> = ({ data
 
         <div>
           <label className="font-bold text-slate-800 block mb-1">
-            ४(ग) प्राथमिक शाळेचे नाव *
+            {isObcMode ? '४(ज) प्राथमिक शाळेचे नाव *' : '४(ग) प्राथमिक शाळेचे नाव *'}
           </label>
           <input
             type="text"
@@ -181,7 +196,7 @@ export const EducationEvidenceTab: React.FC<EducationEvidenceTabProps> = ({ data
 
         <div className="pt-1">
           <label className="font-bold text-slate-800 block mb-1">
-            ४(ह) माध्यमिक शाळा / महाविद्यालयाचे नाव *
+            {isObcMode ? '४(झ) माध्यमिक शाळा / महाविद्यालयाचे नाव *' : '४(ह) माध्यमिक शाळा / महाविद्यालयाचे नाव *'}
           </label>
           <input
             type="text"
@@ -210,19 +225,98 @@ export const EducationEvidenceTab: React.FC<EducationEvidenceTabProps> = ({ data
       <div className="border border-slate-200 rounded-lg p-3 bg-slate-50 space-y-2.5">
         <div className="flex items-center justify-between border-b pb-1 border-slate-200">
           <span className="font-bold text-sm text-slate-800">
-            ५. पुष्ट्यर्थ पुरावा (Evidence List - पृष्ठ २)
+            {isObcMode
+              ? '५ व ६(१). पुष्ट्यर्थ पुरावा (पृष्ठ ३ व ४)'
+              : '५. पुष्ट्यर्थ पुरावा (Evidence List - पृष्ठ २)'}
           </span>
           <span className="text-[11px] text-slate-500">होय / नाही पर्याय</span>
         </div>
 
-        {renderYesNoSwitch('५(अ)(१) जन्म नोंदवहीतील उतारा', 'proofBirthRegister', data.proofBirthRegister)}
-        {renderYesNoSwitch('५(अ)(२) प्राथमिक शाळा प्रवेश नोंदवहीतील उतारा', 'proofSchoolAdmissionRegister', data.proofSchoolAdmissionRegister)}
-        {renderYesNoSwitch('५(अ)(३) शाळा सोडल्याचा दाखला (LC)', 'proofSchoolLeavingCert', data.proofSchoolLeavingCert)}
-        {renderYesNoSwitch('५(ब) १९५० पूर्वीचा रहिवासी पुरावा', 'proof1950Residence', data.proof1950Residence)}
-        {renderYesNoSwitch('५(क) शासकीय सेवेतील सेवा पुस्तक उतारा', 'proofServiceBookRecord', data.proofServiceBookRecord)}
-        {renderYesNoSwitch('५(ड) जात छाननी समितीचे वैधता प्रमाणपत्र', 'proofScrutinyValidityCert', data.proofScrutinyValidityCert)}
-        {renderYesNoSwitch('५(ई) महसुली किंवा ग्रामपंचायत अभिलेख', 'proofRevenueGramPanchayatRecord', data.proofRevenueGramPanchayatRecord)}
-        {renderYesNoSwitch('५(फ) इतर संबंधित पुरावा', 'proofOtherWrittenEvidence', data.proofOtherWrittenEvidence)}
+        {isObcMode && (
+          <div>
+            <label className="font-semibold text-slate-700 block mb-1">
+              ५. जातीच्या दाव्याच्या पुष्ट्यर्थ पुरावा (संक्षिप्त नोंद)
+            </label>
+            <input
+              type="text"
+              value={data.obcClaimEvidenceSummary || ''}
+              onChange={(e) => onChange({ obcClaimEvidenceSummary: e.target.value })}
+              placeholder="उदा. वडिलांचा शाळा सोडल्याचा दाखला, ७/१२ उतारा इ."
+              className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md bg-white text-slate-900"
+            />
+          </div>
+        )}
+
+        {renderYesNoSwitch(
+          isObcMode
+            ? '६(१)(क)(एक) अर्जदार, वडील किंवा नातेवाईक यांचा जन्म नोंदवहीतील उतारा'
+            : '५(अ)(१) जन्म नोंदवहीतील उतारा',
+          'proofBirthRegister',
+          data.proofBirthRegister
+        )}
+        {renderYesNoSwitch(
+          isObcMode
+            ? '६(१)(क)(दोन) प्राथमिक शाळा प्रवेश नोंदवहीतील उतारा'
+            : '५(अ)(२) प्राथमिक शाळा प्रवेश नोंदवहीतील उतारा',
+          'proofSchoolAdmissionRegister',
+          data.proofSchoolAdmissionRegister
+        )}
+        {renderYesNoSwitch(
+          isObcMode
+            ? '६(१)(क)(तीन) प्राथमिक शाळा सोडल्याचा दाखला (LC)'
+            : '५(अ)(३) शाळा सोडल्याचा दाखला (LC)',
+          'proofSchoolLeavingCert',
+          data.proofSchoolLeavingCert
+        )}
+        {renderYesNoSwitch(
+          isObcMode
+            ? '६(१)(ख) अधिसूचनेच्या दिनांकापूर्वीच्या सर्वसाधारण निवासाचा लेखी पुरावा'
+            : '५(ब) १९५० पूर्वीचा रहिवासी पुरावा',
+          'proof1950Residence',
+          data.proof1950Residence
+        )}
+        {isObcMode && data.proof1950Residence === 'होय' && (
+          <div>
+            <label className="font-semibold text-slate-700 block mb-1">
+              ६(१)(ख) अधिसूचना दिनांकापूर्वीच्या सर्वसाधारण निवासाचे ठिकाण
+            </label>
+            <input
+              type="text"
+              value={data.residence1950Place}
+              onChange={(e) => onChange({ residence1950Place: e.target.value })}
+              placeholder="उदा. गाव, ता. ..., जि. ..."
+              className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md bg-white text-slate-900"
+            />
+          </div>
+        )}
+        {renderYesNoSwitch(
+          isObcMode
+            ? '६(१)(ग) शासकीय सेवेतील सेवापुस्तकातील उतारा'
+            : '५(क) शासकीय सेवेतील सेवा पुस्तक उतारा',
+          'proofServiceBookRecord',
+          data.proofServiceBookRecord
+        )}
+        {renderYesNoSwitch(
+          isObcMode
+            ? '६(१)(घ) पडताळणी समितीने दिलेले वैधता प्रमाणपत्र (सत्यप्रत)'
+            : '५(ड) जात छाननी समितीचे वैधता प्रमाणपत्र',
+          'proofScrutinyValidityCert',
+          data.proofScrutinyValidityCert
+        )}
+        {renderYesNoSwitch(
+          isObcMode
+            ? '६(१)(ड) महसुली किंवा ग्रामपंचायत अभिलेख (असल्यास प्रत)'
+            : '५(ई) महसुली किंवा ग्रामपंचायत अभिलेख',
+          'proofRevenueGramPanchayatRecord',
+          data.proofRevenueGramPanchayatRecord
+        )}
+        {renderYesNoSwitch(
+          isObcMode
+            ? '६(१)(च) इतर संबंधित लेखी पुरावा असल्यास'
+            : '५(फ) इतर संबंधित पुरावा',
+          'proofOtherWrittenEvidence',
+          data.proofOtherWrittenEvidence
+        )}
       </div>
     </div>
   );

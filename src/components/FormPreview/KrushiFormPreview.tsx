@@ -1,5 +1,9 @@
 import React from 'react';
-import { KrushiFormData } from '../../types/extraForms';
+import {
+  KrushiFormData,
+  getCoOwnerPagination,
+  getPikVimaPagination,
+} from '../../types/extraForms';
 import { getTodayFormatted } from '../../constants/initialData';
 import { WatermarkOverlay } from '../WatermarkOverlay';
 
@@ -549,14 +553,81 @@ export const KrushiFormPreview: React.FC<KrushiFormPreviewProps> = ({
     );
   }
 
-  /* 5. सामाईक ७/१२ सहकब्जेदार संमतीपत्र (२ पाने) */
+  /* 5. सामाईक ७/१२ सहकब्जेदार संमतीपत्र (अमर्यादित सहखातेदार — पूर्ण A4 टेबल + ऑटो पाने) */
   if (data.formType === 'coowner_consent') {
-    const rows = data.coOwners.length > 0 ? data.coOwners : [{ id: '1', name: '', age: '', address: '' }];
+    const allRows =
+      data.coOwners.length > 0 ? data.coOwners : [{ id: '1', name: '', age: '', address: '' }];
+    const pg = getCoOwnerPagination(allRows.length);
+    const totalP = pg.totalPages;
+
+    const legalParagraphs = (
+      <div className="space-y-3 text-[13px] leading-[1.78] text-justify">
+        <p className="indent-8">
+          आम्ही संमतीपत्र लिहून देणार आज दिनांक <F v={dateStr} w="min-w-[95px]" /> रोजी खालीलप्रमाणे
+          संमतीपत्र लिहून देतो की, आमची मौजे <F v={village} w="min-w-[110px]" /> ता.{' '}
+          <F v={taluka} w="min-w-[95px]" /> जि. <F v={district} w="min-w-[95px]" /> या गावातील
+          गट नंबर / सर्व्हे नंबर <F v={data.gatNumber || data.surveyNumber} w="min-w-[80px]" />{' '}
+          खाते क्र. <F v={data.khataNumber} w="min-w-[65px]" /> एकूण क्षेत्र{' '}
+          <F v={data.areaHectare} w="min-w-[70px]" /> ही सामाईक शेतजमीन आहे. सदर शेतजमिनीतील
+          संमतीपत्र लिहून घेणार यांच्या हिश्श्याच्या क्षेत्रावर{' '}
+          <b>{data.consentPurposeScheme || 'कृषी विभागाच्या शासकीय योजनेअंतर्गत लाभ'}</b>{' '}
+          घेण्यासाठी व त्यासंबंधीची आवश्यक कागदपत्रे सादर करण्यासाठी आमची पूर्ण व बिनशर्त संमती
+          आहे.
+        </p>
+        <p className="indent-8">
+          सदर योजनेचे अनुदान संमतीपत्र लिहून घेणार यांच्या नावे मंजूर व अदा झाल्यास आमची व आमच्या
+          वारसांची भविष्यातही कोणत्याही प्रकारची हरकत, वाद अथवा तक्रार राहणार नाही.
+        </p>
+        <p className="indent-8">
+          वरील संमतीपत्रातील संपूर्ण माहिती खरी व बरोबर असून खोटी आढळून आल्यास <b>भा.द.वि. कलम
+          १९९, २०० व १९३(२)</b> मधील तरतुदीनुसार होणाऱ्या कायदेशीर कारवाईस आम्ही पात्र राहू, याची
+          आम्हाला पूर्ण जाणीव आहे.
+        </p>
+      </div>
+    );
+
+    const witnessFooterBlock = (
+      <>
+        <div className="pt-6 border-t border-black grid grid-cols-2 gap-6 text-[13px]">
+          <div className="space-y-2">
+            <div className="font-black">साक्षीदार क्र. १</div>
+            <div>नाव : <F v={data.witness1Name} w="min-w-[160px]" /></div>
+            <div>पत्ता : <F v={data.witness1Address} w="min-w-[160px]" /></div>
+            <div className="pt-4">सही : _______________________</div>
+          </div>
+          <div className="space-y-2">
+            <div className="font-black">साक्षीदार क्र. २</div>
+            <div>नाव : <F v={data.witness2Name} w="min-w-[160px]" /></div>
+            <div>पत्ता : <F v={data.witness2Address} w="min-w-[160px]" /></div>
+            <div className="pt-4">सही : _______________________</div>
+          </div>
+        </div>
+
+        <div className="pt-5 flex justify-between text-[13px]">
+          <div>
+            <b>ठिकाण :</b> <F v={place} w="min-w-[130px]" />
+          </div>
+          <div>
+            <b>दिनांक :</b> <F v={dateStr} w="min-w-[130px]" />
+          </div>
+        </div>
+      </>
+    );
+
+    // Table Page 1: fill Page 1 table fully with co-owners; legal text follows ONLY if <= 14 rows
     if (pageNumber === 1) {
+      const chunk = pg.tableChunks[0];
+      const p1Rows = allRows.slice(chunk.start, chunk.end);
+      const hasMoreTableRows = allRows.length > chunk.end;
+      const dense = p1Rows.length > 16;
+
       return (
-        <PageShell wmProps={wmProps} footer="सामाईक ७/१२ सहकब्जेदार संमतीपत्र (पान १ / २)">
-          <div className="space-y-4 text-[13px] leading-[1.75] text-justify">
-            <h1 className="text-center text-2xl font-black underline underline-offset-8 pb-2">
+        <PageShell
+          wmProps={wmProps}
+          footer={`सामाईक ७/१२ सहकब्जेदार संमतीपत्र (पान १ / ${totalP})`}
+        >
+          <div className={`space-y-3 text-[13px] leading-[1.65]`}>
+            <h1 className="text-center text-2xl font-black underline underline-offset-8 pb-1.5">
               सामाईक क्षेत्र संमतीपत्र
             </h1>
 
@@ -571,9 +642,16 @@ export const KrushiFormPreview: React.FC<KrushiFormPreviewProps> = ({
               </div>
             </div>
 
-            <div className="font-black pt-1">संमतीपत्र लिहून देणार (सहकब्जेदार) :-</div>
+            <div className="font-black pt-0.5 flex items-center justify-between gap-2">
+              <span>संमतीपत्र लिहून देणार (सहकब्जेदार) :-</span>
+              {!pg.legalOnPage1 && (
+                <span className="text-[10.5px] font-bold text-slate-700">
+                  (एकूण {allRows.length} सहखातेदार — अ.क्र. १ ते {p1Rows.length})
+                </span>
+              )}
+            </div>
             <div className="border border-black">
-              <table className="w-full border-collapse text-[11.5px]">
+              <table className={`w-full border-collapse ${dense ? 'text-[10.5px]' : 'text-[11px]'}`}>
                 <thead>
                   <tr className="bg-slate-100">
                     <th className="border border-black px-2 py-1 w-10">अ.क्र.</th>
@@ -583,90 +661,207 @@ export const KrushiFormPreview: React.FC<KrushiFormPreviewProps> = ({
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r, i) => (
+                  {p1Rows.map((r, i) => (
                     <tr key={r.id}>
-                      <td className="border border-black px-2 py-1 text-center font-bold">{i + 1}</td>
-                      <td className="border border-black px-2 py-1 font-semibold">{r.name || '\u00A0'}</td>
-                      <td className="border border-black px-2 py-1 text-center">{r.age || '\u00A0'}</td>
-                      <td className="border border-black px-2 py-1">{r.address || village || '\u00A0'}</td>
+                      <td className={`border border-black px-2 ${dense ? 'py-0.5 leading-snug' : 'py-1'} text-center font-bold`}>
+                        {i + 1}
+                      </td>
+                      <td className={`border border-black px-2 ${dense ? 'py-0.5 leading-snug' : 'py-1'} font-semibold`}>
+                        {r.name || '\u00A0'}
+                      </td>
+                      <td className={`border border-black px-2 ${dense ? 'py-0.5 leading-snug' : 'py-1'} text-center`}>
+                        {r.age || '\u00A0'}
+                      </td>
+                      <td className={`border border-black px-2 ${dense ? 'py-0.5 leading-snug' : 'py-1'}`}>
+                        {r.address || village || '\u00A0'}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
 
-            <p className="indent-8 pt-2">
-              आम्ही संमतीपत्र लिहून देणार आज दिनांक <F v={dateStr} w="min-w-[95px]" /> रोजी खालीलप्रमाणे
-              संमतीपत्र लिहून देतो की, आमची मौजे <F v={village} w="min-w-[110px]" /> ता.{' '}
-              <F v={taluka} w="min-w-[95px]" /> जि. <F v={district} w="min-w-[95px]" /> या गावातील
-              गट नंबर / सर्व्हे नंबर <F v={data.gatNumber || data.surveyNumber} w="min-w-[80px]" />{' '}
-              खाते क्र. <F v={data.khataNumber} w="min-w-[65px]" /> एकूण क्षेत्र{' '}
-              <F v={data.areaHectare} w="min-w-[70px]" /> ही सामाईक शेतजमीन आहे. सदर शेतजमिनीतील
-              संमतीपत्र लिहून घेणार यांच्या हिश्श्याच्या क्षेत्रावर{' '}
-              <b>{data.consentPurposeScheme || 'कृषी विभागाच्या शासकीय योजनेअंतर्गत लाभ'}</b>{' '}
-              घेण्यासाठी व त्यासंबंधीची आवश्यक कागदपत्रे सादर करण्यासाठी आमची पूर्ण व बिनशर्त संमती
-              आहे.
-            </p>
-            <p className="indent-8">
-              सदर योजनेचे अनुदान संमतीपत्र लिहून घेणार यांच्या नावे मंजूर व अदा झाल्यास आमची व आमच्या
-              वारसांची भविष्यातही कोणत्याही प्रकारची हरकत, वाद अथवा तक्रार राहणार नाही.
-            </p>
-            <p className="indent-8">
-              वरील संमतीपत्रातील संपूर्ण माहिती खरी व बरोबर असून खोटी आढळून आल्यास <b>भा.द.वि. कलम
-              १९९, २०० व १९३(२)</b> मधील तरतुदीनुसार होणाऱ्या कायदेशीर कारवाईस आम्ही पात्र राहू, याची
-              आम्हाला पूर्ण जाणीव आहे.
-            </p>
+            {pg.legalOnPage1 ? (
+              <div className="pt-2">{legalParagraphs}</div>
+            ) : (
+              <div className="text-[11px] font-bold text-right italic text-slate-800 pt-1">
+                {hasMoreTableRows
+                  ? `* उर्वरित सहखातेदारांची यादी (अ.क्र. ${chunk.end + 1} ते ${allRows.length}) व संमतीचा मजकूर पुढील A4 पानावर सुरू आहे.`
+                  : `* संमतीचा तपशील व अटी पुढील A4 पानावर (पान ${pg.legalPageNum}) जोडलेल्या आहेत.`}
+              </div>
+            )}
           </div>
         </PageShell>
       );
     }
 
-    return (
-      <PageShell wmProps={wmProps} footer="सामाईक ७/१२ सहकब्जेदार संमतीपत्र — स्वाक्षरी यादी (पान २ / २)">
-        <div className="space-y-6 text-[13px]">
-          <h2 className="text-center text-xl font-black underline underline-offset-8 pb-2">
-            संमतीपत्र लिहून देणार यांच्या स्वाक्षऱ्या
-          </h2>
+    // Continuation Table Pages
+    if (pageNumber <= pg.tablePages) {
+      const chunkIdx = pageNumber - 1;
+      const chunk = pg.tableChunks[chunkIdx];
+      const slice = allRows.slice(chunk.start, chunk.end);
+      const showLegalHere = pg.legalOnLastTablePage && pageNumber === pg.tablePages;
+      const dense = slice.length > 20;
 
-          <div className="grid grid-cols-1 gap-4 pt-2">
-            {rows.map((r, i) => (
-              <div
-                key={r.id}
-                className="flex items-end justify-between border-b border-dotted border-black pb-2"
-              >
-                <div className="font-bold">
-                  {i + 1}) {r.name || '__________________________________________'}
-                </div>
-                <div className="text-xs font-bold w-48 text-right">
-                  सही / अंगठा : _______________
-                </div>
+      return (
+        <PageShell
+          wmProps={wmProps}
+          footer={`सामाईक ७/१२ सहकब्जेदार यादी — परिशिष्ट (पान ${pageNumber} / ${totalP})`}
+        >
+          <div className="space-y-3.5 text-[12.5px]">
+            <div className="text-center border-b-2 border-black pb-1.5">
+              <h2 className="text-lg font-black">
+                सामाईक क्षेत्र संमतीपत्र — सहकब्जेदार यादी (सुरू)
+              </h2>
+              <div className="text-[11px] font-semibold mt-0.5">
+                मौजे {village || '______'} • ता. {taluka || '______'} • जि. {district || '______'} • गट/सर्व्हे क्र.{' '}
+                {data.gatNumber || data.surveyNumber || '____'} • खाते क्र. {data.khataNumber || '____'} (अ.क्र.{' '}
+                {chunk.start + 1} ते {chunk.end} / एकूण {allRows.length})
               </div>
-            ))}
+            </div>
+
+            <div className="border border-black">
+              <table className={`w-full border-collapse ${dense ? 'text-[10.5px]' : 'text-[11px]'}`}>
+                <thead>
+                  <tr className="bg-slate-100">
+                    <th className="border border-black px-2 py-1 w-10">अ.क्र.</th>
+                    <th className="border border-black px-2 py-1 text-left">सहखातेदाराचे पूर्ण नाव</th>
+                    <th className="border border-black px-2 py-1 w-14">वय</th>
+                    <th className="border border-black px-2 py-1 text-left">राहणार / पत्ता</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {slice.map((r, i) => (
+                    <tr key={r.id}>
+                      <td className={`border border-black px-2 ${dense ? 'py-0.5 leading-snug' : 'py-1'} text-center font-bold`}>
+                        {chunk.start + i + 1}
+                      </td>
+                      <td className={`border border-black px-2 ${dense ? 'py-0.5 leading-snug' : 'py-1'} font-semibold`}>
+                        {r.name || '\u00A0'}
+                      </td>
+                      <td className={`border border-black px-2 ${dense ? 'py-0.5 leading-snug' : 'py-1'} text-center`}>
+                        {r.age || '\u00A0'}
+                      </td>
+                      <td className={`border border-black px-2 ${dense ? 'py-0.5 leading-snug' : 'py-1'}`}>
+                        {r.address || village || '\u00A0'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {showLegalHere ? (
+              <div className="pt-2">{legalParagraphs}</div>
+            ) : pageNumber === pg.tablePages && pg.extraLegalPage === 1 ? (
+              <div className="text-[11px] font-bold text-right italic text-slate-800 pt-1">
+                * संमतीचा तपशील व अटी पुढील A4 पानावर (पान {pg.legalPageNum}) जोडलेल्या आहेत.
+              </div>
+            ) : null}
+          </div>
+        </PageShell>
+      );
+    }
+
+    // Separate Legal Consent Text Page (when table filled the previous A4 page completely)
+    if (pg.extraLegalPage === 1 && pageNumber === pg.legalPageNum) {
+      return (
+        <PageShell
+          wmProps={wmProps}
+          footer={`सामाईक ७/१२ संमतीपत्र — संमती मजकूर व अटी (पान ${pageNumber} / ${totalP})`}
+        >
+          <div className="space-y-5 pt-4">
+            <div className="text-center border-b-2 border-black pb-2">
+              <h2 className="text-xl font-black">
+                सामाईक क्षेत्र संमतीपत्र — संमतीचा मजकूर व अटी
+              </h2>
+              <div className="text-xs font-semibold mt-1">
+                संमतीपत्र लिहून घेणार: {data.applicantName || '____________'} • एकूण सहखातेदार: {allRows.length}
+              </div>
+            </div>
+
+            {legalParagraphs}
+
+            <div className="pt-6 text-right text-xs font-bold italic text-slate-700">
+              * सर्व सहखातेदारांच्या स्वाक्षऱ्या पुढील पानापासून (पान {pg.sigStartPage} ते {totalP}) जोडलेल्या आहेत.
+            </div>
+          </div>
+        </PageShell>
+      );
+    }
+
+    // Signature Pages (filled up to 22 rows per A4 page; Witnesses + Place/Date follow only if <= 14 rows)
+    const sigPageIdx = pageNumber - pg.sigStartPage;
+    if (sigPageIdx >= 0 && sigPageIdx < pg.sigPages) {
+      const sChunk = pg.sigChunks[sigPageIdx];
+      const sigSlice = allRows.slice(sChunk.start, sChunk.end);
+      const isLastSigPage = sigPageIdx === pg.sigPages - 1;
+      const showWitnessHere = isLastSigPage && pg.witnessOnLastSigPage;
+      const denseSig = sigSlice.length > 15;
+
+      return (
+        <PageShell
+          wmProps={wmProps}
+          footer={`सामाईक ७/१२ सहकब्जेदार संमतीपत्र — स्वाक्षरी यादी (पान ${pageNumber} / ${totalP})`}
+        >
+          <div className="space-y-3 text-[13px]">
+            <div className="text-center border-b-2 border-black pb-1.5">
+              <h2 className="text-xl font-black">
+                संमतीपत्र लिहून देणार यांच्या स्वाक्षऱ्या
+              </h2>
+              {pg.sigPages > 1 && (
+                <div className="text-[11px] font-semibold mt-0.5">
+                  स्वाक्षरी पृष्ठ {sigPageIdx + 1} / {pg.sigPages} (अ.क्र. {sChunk.start + 1} ते{' '}
+                  {sChunk.end} / एकूण {allRows.length})
+                </div>
+              )}
+            </div>
+
+            <div className={`grid grid-cols-1 ${denseSig ? 'gap-1.5 text-[11.5px]' : 'gap-3'} pt-1`}>
+              {sigSlice.map((r, i) => (
+                <div
+                  key={r.id}
+                  className={`flex items-end justify-between border-b border-dotted border-black ${
+                    denseSig ? 'pb-1' : 'pb-1.5'
+                  }`}
+                >
+                  <div className="font-bold">
+                    {sChunk.start + i + 1}) {r.name || '__________________________________________'}
+                  </div>
+                  <div className="text-xs font-bold w-48 text-right shrink-0">
+                    सही / अंगठा : _______________
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {showWitnessHere ? (
+              witnessFooterBlock
+            ) : isLastSigPage && pg.extraWitnessPage === 1 ? (
+              <div className="text-[11px] font-bold text-right italic text-slate-800 pt-2">
+                * साक्षीदारांची नावे, स्वाक्षऱ्या, ठिकाण व दिनांक पुढील A4 पानावर (पान {totalP}) जोडलेले आहेत.
+              </div>
+            ) : null}
+          </div>
+        </PageShell>
+      );
+    }
+
+    // Separate Witnesses + Place/Date Page (when last signature page was full)
+    return (
+      <PageShell
+        wmProps={wmProps}
+        footer={`सामाईक ७/१२ संमतीपत्र — साक्षीदार व दिनांक (पान ${pageNumber} / ${totalP})`}
+      >
+        <div className="space-y-6 pt-4 text-[13px]">
+          <div className="text-center border-b-2 border-black pb-2">
+            <h2 className="text-xl font-black">साक्षीदार व प्रमाणन</h2>
+            <div className="text-xs font-semibold mt-1">
+              संमतीपत्र लिहून घेणार: {data.applicantName || '____________'} • एकूण सहखातेदार: {allRows.length}
+            </div>
           </div>
 
-          <div className="pt-8 border-t border-black grid grid-cols-2 gap-6 text-[13px]">
-            <div className="space-y-2">
-              <div className="font-black">साक्षीदार क्र. १</div>
-              <div>नाव : <F v={data.witness1Name} w="min-w-[160px]" /></div>
-              <div>पत्ता : <F v={data.witness1Address} w="min-w-[160px]" /></div>
-              <div className="pt-4">सही : _______________________</div>
-            </div>
-            <div className="space-y-2">
-              <div className="font-black">साक्षीदार क्र. २</div>
-              <div>नाव : <F v={data.witness2Name} w="min-w-[160px]" /></div>
-              <div>पत्ता : <F v={data.witness2Address} w="min-w-[160px]" /></div>
-              <div className="pt-4">सही : _______________________</div>
-            </div>
-          </div>
-
-          <div className="pt-6 flex justify-between text-[13px]">
-            <div>
-              <b>ठिकाण :</b> <F v={place} w="min-w-[130px]" />
-            </div>
-            <div>
-              <b>दिनांक :</b> <F v={dateStr} w="min-w-[130px]" />
-            </div>
-          </div>
+          {witnessFooterBlock}
         </div>
       </PageShell>
     );
@@ -784,62 +979,185 @@ export const KrushiFormPreview: React.FC<KrushiFormPreviewProps> = ({
     );
   }
 
-  /* 7. प्रधानमंत्री पीक विमा — सामाईक संमतीपत्र */
-  return (
-    <PageShell wmProps={wmProps} footer="प्रधानमंत्री पीक विमा योजना — सामाईक संमतीपत्र">
-      <div className="border-2 border-black p-7 space-y-5 text-[13.5px] leading-[1.9] text-justify">
-        <div className="text-center space-y-1 border-b-2 border-black pb-2">
-          <div className="text-xs font-bold">प्रधानमंत्री पीक विमा योजना — हंगाम : {data.pikVimaSeason || '______'}</div>
-          <h1 className="text-2xl font-black">सामाईक संमतीपत्र</h1>
+  /* 7. प्रधानमंत्री पीक विमा — सामाईक संमतीपत्र (अमर्यादित सहखातेदार — पूर्ण A4 टेबल + ऑटो पाने) */
+  const members = data.pikVimaMembers.length > 0 ? data.pikVimaMembers : [''];
+  const pikPg = getPikVimaPagination(members.length);
+  const totalPikP = pikPg.totalPages;
+
+  const pikFooterBlock = (
+    <>
+      <p className="text-[12px] indent-6 pt-2 text-justify">
+        वरील संमतीपत्रातील सर्व माहिती खरी व बरोबर असून खोटी आढळल्यास भारतीय दंड संहिता १८६० मधील
+        कलम १९३(२), १९९ व २०० अंतर्गत होणाऱ्या कारवाईस आम्ही पात्र राहू, याची आम्हाला जाणीव आहे.
+      </p>
+
+      <div className="pt-6 flex justify-between text-[13px]">
+        <div>
+          <b>ठिकाण :</b> <F v={place} w="min-w-[130px]" />
         </div>
+        <div>
+          <b>दिनांक :</b> <F v={dateStr} w="min-w-[130px]" />
+        </div>
+      </div>
+    </>
+  );
 
-        <p className="indent-8">
-          आम्ही खालील स्वाक्षरी करणारे सहखातेदार याद्वारे संमती देतो की, मौजे{' '}
-          <F v={village} w="min-w-[115px]" /> ता. <F v={taluka} w="min-w-[100px]" /> जि.{' '}
-          <F v={district} w="min-w-[100px]" /> येथील सामाईक खाते क्रमांक{' '}
-          <F v={data.khataNumber} w="min-w-[75px]" /> गट क्रमांक{' '}
-          <F v={data.gatNumber || data.surveyNumber} w="min-w-[75px]" /> एकूण क्षेत्र{' '}
-          <F v={data.areaHectare} w="min-w-[70px]" /> हे. या जमिनीवरील{' '}
-          <F v={data.pikVimaCrop} w="min-w-[100px]" /> पिकाचा पीक विमा अर्ज श्री./श्रीमती{' '}
-          <F v={data.applicantName} w="min-w-[200px]" /> यांच्या नावाने भरण्यास व देय विमा भरपाई
-          त्यांच्या बँक खात्यात जमा होण्यास आमची पूर्ण व बिनशर्त संमती आहे.
-        </p>
+  if (pageNumber === 1) {
+    const chunk = pikPg.chunks[0];
+    const p1Members = members.slice(chunk.start, chunk.end);
+    const hasMore = members.length > chunk.end;
+    const dense = p1Members.length > 14;
 
-        <div className="space-y-3 pt-2">
-          <div className="font-black">संमती देणारे सहखातेदार :</div>
-          <table className="w-full border-collapse text-[12.5px]">
+    return (
+      <PageShell
+        wmProps={wmProps}
+        footer={
+          totalPikP > 1
+            ? `प्रधानमंत्री पीक विमा योजना — सामाईक संमतीपत्र (पान १ / ${totalPikP})`
+            : 'प्रधानमंत्री पीक विमा योजना — सामाईक संमतीपत्र'
+        }
+      >
+        <div className="border-2 border-black p-6 space-y-3.5 text-[13px] leading-[1.7] text-justify">
+          <div className="text-center space-y-1 border-b-2 border-black pb-2">
+            <div className="text-xs font-bold">
+              प्रधानमंत्री पीक विमा योजना — हंगाम : {data.pikVimaSeason || '______'}
+            </div>
+            <h1 className="text-2xl font-black">सामाईक संमतीपत्र</h1>
+          </div>
+
+          <p className="indent-8">
+            आम्ही खालील स्वाक्षरी करणारे सहखातेदार याद्वारे संमती देतो की, मौजे{' '}
+            <F v={village} w="min-w-[115px]" /> ता. <F v={taluka} w="min-w-[100px]" /> जि.{' '}
+            <F v={district} w="min-w-[100px]" /> येथील सामाईक खाते क्रमांक{' '}
+            <F v={data.khataNumber} w="min-w-[75px]" /> गट क्रमांक{' '}
+            <F v={data.gatNumber || data.surveyNumber} w="min-w-[75px]" /> एकूण क्षेत्र{' '}
+            <F v={data.areaHectare} w="min-w-[70px]" /> हे. या जमिनीवरील{' '}
+            <F v={data.pikVimaCrop} w="min-w-[100px]" /> पिकाचा पीक विमा अर्ज श्री./श्रीमती{' '}
+            <F v={data.applicantName} w="min-w-[200px]" /> यांच्या नावाने भरण्यास व देय विमा भरपाई
+            त्यांच्या बँक खात्यात जमा होण्यास आमची पूर्ण व बिनशर्त संमती आहे.
+          </p>
+
+          <div className="space-y-2 pt-0.5">
+            <div className="font-black flex items-center justify-between gap-2">
+              <span>संमती देणारे सहखातेदार :</span>
+              {!pikPg.footerOnPage1 && (
+                <span className="text-[10.5px] font-bold text-slate-700">
+                  (एकूण {members.length} — अ.क्र. १ ते {p1Members.length})
+                </span>
+              )}
+            </div>
+            <table className={`w-full border-collapse ${dense ? 'text-[11px]' : 'text-[12px]'}`}>
+              <thead>
+                <tr className="bg-slate-100">
+                  <th className="border border-black px-2 py-1 w-12">क्र.</th>
+                  <th className="border border-black px-2 py-1 text-left">सहखातेदाराचे पूर्ण नाव</th>
+                  <th className="border border-black px-2 py-1 w-36">सही / अंगठा</th>
+                </tr>
+              </thead>
+              <tbody>
+                {p1Members.map((name, idx) => (
+                  <tr key={idx}>
+                    <td className={`border border-black px-2 ${dense ? 'py-1' : 'py-2'} text-center font-bold`}>
+                      {idx + 1}
+                    </td>
+                    <td className={`border border-black px-2 ${dense ? 'py-1' : 'py-2'} font-semibold`}>
+                      {name || '\u00A0'}
+                    </td>
+                    <td className={`border border-black px-2 ${dense ? 'py-1' : 'py-2'}`}>&nbsp;</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {pikPg.footerOnPage1 ? (
+            pikFooterBlock
+          ) : (
+            <p className="text-[11px] font-bold text-right italic pt-1">
+              {hasMore
+                ? `* उर्वरित सहखातेदारांची नावे व स्वाक्षऱ्या (अ.क्र. ${chunk.end + 1} ते ${members.length}) पुढील A4 पानांवर जोडलेल्या आहेत.`
+                : `* प्रमाणन, ठिकाण व दिनांक पुढील A4 पानावर (पान ${totalPikP}) जोडलेले आहेत.`}
+            </p>
+          )}
+        </div>
+      </PageShell>
+    );
+  }
+
+  // Pik Vima Continuation Table Pages (filled up to 26 rows per A4 page)
+  if (pageNumber <= pikPg.tablePages) {
+    const chunk = pikPg.chunks[pageNumber - 1];
+    const slice = members.slice(chunk.start, chunk.end);
+    const showFooterHere = pikPg.footerOnLastTablePage && pageNumber === pikPg.tablePages;
+    const dense = slice.length > 20;
+
+    return (
+      <PageShell
+        wmProps={wmProps}
+        footer={`प्रधानमंत्री पीक विमा योजना — सहखातेदार यादी (पान ${pageNumber} / ${totalPikP})`}
+      >
+        <div className="border-2 border-black p-6 space-y-3 text-[12.5px]">
+          <div className="text-center border-b-2 border-black pb-1.5">
+            <h2 className="text-lg font-black">
+              सामाईक संमतीपत्र — सहखातेदार यादी (सुरू)
+            </h2>
+            <div className="text-[11px] font-semibold mt-0.5">
+              हंगाम: {data.pikVimaSeason || '____'} • मौजे {village || '____'} • गट क्र.{' '}
+              {data.gatNumber || data.surveyNumber || '____'} • खाते क्र. {data.khataNumber || '____'} (अ.क्र.{' '}
+              {chunk.start + 1} ते {chunk.end} / एकूण {members.length})
+            </div>
+          </div>
+
+          <table className={`w-full border-collapse ${dense ? 'text-[10.5px]' : 'text-[11.5px]'}`}>
             <thead>
               <tr className="bg-slate-100">
-                <th className="border border-black px-2 py-1.5 w-12">क्र.</th>
-                <th className="border border-black px-2 py-1.5 text-left">सहखातेदाराचे पूर्ण नाव</th>
-                <th className="border border-black px-2 py-1.5 w-36">सही / अंगठा</th>
+                <th className="border border-black px-2 py-1 w-12">क्र.</th>
+                <th className="border border-black px-2 py-1 text-left">सहखातेदाराचे पूर्ण नाव</th>
+                <th className="border border-black px-2 py-1 w-40">सही / अंगठा</th>
               </tr>
             </thead>
             <tbody>
-              {data.pikVimaMembers.map((name, idx) => (
-                <tr key={idx}>
-                  <td className="border border-black px-2 py-2.5 text-center font-bold">{idx + 1}</td>
-                  <td className="border border-black px-2 py-2.5 font-semibold">{name || '\u00A0'}</td>
-                  <td className="border border-black px-2 py-2.5">&nbsp;</td>
+              {slice.map((name, idx) => (
+                <tr key={chunk.start + idx}>
+                  <td className={`border border-black px-2 ${dense ? 'py-1' : 'py-1.5'} text-center font-bold`}>
+                    {chunk.start + idx + 1}
+                  </td>
+                  <td className={`border border-black px-2 ${dense ? 'py-1' : 'py-1.5'} font-semibold`}>
+                    {name || '\u00A0'}
+                  </td>
+                  <td className={`border border-black px-2 ${dense ? 'py-1' : 'py-1.5'}`}>&nbsp;</td>
                 </tr>
               ))}
             </tbody>
           </table>
+
+          {showFooterHere ? (
+            pikFooterBlock
+          ) : pageNumber === pikPg.tablePages && pikPg.extraFooterPage === 1 ? (
+            <p className="text-[11px] font-bold text-right italic pt-1">
+              * प्रमाणन, ठिकाण व दिनांक पुढील A4 पानावर (पान {totalPikP}) जोडलेले आहेत.
+            </p>
+          ) : null}
+        </div>
+      </PageShell>
+    );
+  }
+
+  // Separate Pik Vima Legal Declaration + Place/Date Page (when last table page was full)
+  return (
+    <PageShell
+      wmProps={wmProps}
+      footer={`प्रधानमंत्री पीक विमा योजना — प्रमाणन व दिनांक (पान ${pageNumber} / ${totalPikP})`}
+    >
+      <div className="border-2 border-black p-7 space-y-6 text-[13px]">
+        <div className="text-center border-b-2 border-black pb-2">
+          <h2 className="text-xl font-black">सामाईक संमतीपत्र — प्रमाणन व दिनांक</h2>
+          <div className="text-xs font-semibold mt-1">
+            हंगाम: {data.pikVimaSeason || '____'} • एकूण सहखातेदार: {members.length}
+          </div>
         </div>
 
-        <p className="text-[12px] indent-6 pt-2">
-          वरील संमतीपत्रातील सर्व माहिती खरी व बरोबर असून खोटी आढळल्यास भारतीय दंड संहिता १८६० मधील
-          कलम १९३(२), १९९ व २०० अंतर्गत होणाऱ्या कारवाईस आम्ही पात्र राहू, याची आम्हाला जाणीव आहे.
-        </p>
-
-        <div className="pt-8 flex justify-between text-[13px]">
-          <div>
-            <b>ठिकाण :</b> <F v={place} w="min-w-[130px]" />
-          </div>
-          <div>
-            <b>दिनांक :</b> <F v={dateStr} w="min-w-[130px]" />
-          </div>
-        </div>
+        {pikFooterBlock}
       </div>
     </PageShell>
   );
