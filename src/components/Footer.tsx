@@ -7,7 +7,8 @@ import {
   BookOpen,
   Scale,
   Phone,
-  Heart
+  Heart,
+  MessageSquarePlus
 } from 'lucide-react';
 
 interface FooterProps {
@@ -17,6 +18,7 @@ interface FooterProps {
   onOpenDisclaimer: () => void;
   onOpenAbout: () => void;
   onOpenGuides: () => void;
+  onOpenFormRequest?: () => void;
 }
 
 export const Footer: React.FC<FooterProps> = ({
@@ -25,7 +27,8 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenTerms,
   onOpenDisclaimer,
   onOpenAbout,
-  onOpenGuides
+  onOpenGuides,
+  onOpenFormRequest
 }) => {
   const centerName = adminSettings.branding.centerName || 'माऊली डिजिटल सेवा केंद्र';
   const centerAddress = adminSettings.branding.centerAddress || 'मु.पो. पठावे दिगर, ता. बागलाण, जि. नाशिक - ४२३३०१';
@@ -78,6 +81,20 @@ export const Footer: React.FC<FooterProps> = ({
 
         {/* Right: Compliance & Legal Links for Google AdSense Approval */}
         <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3.5 text-[11px] font-medium">
+          {onOpenFormRequest && (
+            <>
+              <button
+                type="button"
+                onClick={onOpenFormRequest}
+                className="text-emerald-400 hover:text-emerald-300 font-bold transition-colors cursor-pointer flex items-center gap-1 hover:underline"
+              >
+                <MessageSquarePlus className="w-3.5 h-3.5" />
+                <span>नवीन फॉर्म सुचवा</span>
+              </button>
+              <span className="text-slate-700 hidden sm:inline">|</span>
+            </>
+          )}
+
           <button
             type="button"
             onClick={onOpenGuides}

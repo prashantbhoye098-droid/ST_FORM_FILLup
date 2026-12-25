@@ -18,7 +18,8 @@ import {
   Menu,
   X,
   Wrench,
-  FileText
+  FileText,
+  Crown
 } from 'lucide-react';
 import { AccentTheme, ACCENT_THEMES, ThemeMode } from '../utils/theme';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -36,6 +37,8 @@ interface HeaderProps {
   onOpenAuth: () => void;
   onOpenPayment: () => void;
   onOpenGuides?: () => void;
+  onOpenCustomerPortal?: () => void;
+  isProSubscriber?: boolean;
   currentCategory: FormCategory;
   onSelectCategory: (cat: FormCategory) => void;
   currentPage: number;
@@ -62,6 +65,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenAuth,
   onOpenPayment,
   onOpenGuides,
+  onOpenCustomerPortal,
+  isProSubscriber = false,
   currentCategory,
   onSelectCategory,
   currentPage,
@@ -375,6 +380,24 @@ export const Header: React.FC<HeaderProps> = ({
             </>
           )}
 
+          {/* Customer Login / Subscription Plan Button (visible on all views) */}
+          {onOpenCustomerPortal && (
+            <button
+              type="button"
+              onClick={onOpenCustomerPortal}
+              title={isProSubscriber ? 'माझे प्रो सबस्क्रिप्शन खाते' : 'लॉगिन करा किंवा सबस्क्रिप्शन प्लॅन घ्या'}
+              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                isProSubscriber
+                  ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs'
+                  : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-xs'
+              }`}
+            >
+              <Crown className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{isProSubscriber ? 'प्रो सक्रिय' : 'लॉगिन / प्लॅन घ्या'}</span>
+              <span className="sm:hidden">{isProSubscriber ? 'प्रो' : 'प्लॅन'}</span>
+            </button>
+          )}
+
           {/* Admin Panel Button */}
           <button
             type="button"
@@ -454,6 +477,18 @@ export const Header: React.FC<HeaderProps> = ({
               >
                 <BookOpen className="w-4 h-4 text-amber-300" />
                 <span>दाखले माहिती व मार्गदर्शक</span>
+              </button>
+            )}
+            {onOpenCustomerPortal && (
+              <button
+                type="button"
+                onClick={() => handleMobileAction(onOpenCustomerPortal)}
+                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-extrabold text-white text-left cursor-pointer ${
+                  isProSubscriber ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-indigo-600 hover:bg-indigo-500'
+                }`}
+              >
+                <Crown className="w-4 h-4 text-amber-300" />
+                <span>{isProSubscriber ? 'माझे प्रो खाते (सक्रिय)' : 'ग्राहक लॉगिन / प्लॅन घ्या'}</span>
               </button>
             )}
             <PWAInstallButton variant="drawer" onAction={() => setMobileMenuOpen(false)} />

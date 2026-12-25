@@ -46,178 +46,6 @@ service cloud.firestore {
       return val is string && val.size() <= maxLen;
     }
 
-    function isValidFee(val) {
-      return val is number && val >= 0 && val <= 50000;
-    }
-
-    function isValidWatermark(w) {
-      return w is map &&
-        w.keys().hasAll(['enabled', 'text', 'subText', 'opacity', 'color', 'fontSize', 'rotation', 'antiScreenshotEnabled']) &&
-        w.keys().hasOnly(['enabled', 'text', 'subText', 'opacity', 'color', 'fontSize', 'rotation', 'antiScreenshotEnabled']) &&
-        w.enabled is bool &&
-        isBoundedString(w.text, 300) &&
-        isBoundedString(w.subText, 400) &&
-        w.opacity is number && w.opacity >= 0 && w.opacity <= 1 &&
-        isBoundedString(w.color, 32) &&
-        w.fontSize is number && w.fontSize >= 8 && w.fontSize <= 120 &&
-        w.rotation is number && w.rotation >= -180 && w.rotation <= 180 &&
-        w.antiScreenshotEnabled is bool;
-    }
-
-    function isValidDocFees(f) {
-      return f is map &&
-        f.keys().hasAll(['stCasteFee', 'obcScFee', 'incomeFee', 'selfDeclFee', 'panCardFee']) &&
-        f.keys().hasOnly([
-          'stCasteFee', 'obcScFee', 'incomeFee', 'selfDeclFee', 'panCardFee',
-          'krushiFee', 'gharkulFee', 'shoksandeshFee'
-        ]) &&
-        isValidFee(f.stCasteFee) &&
-        isValidFee(f.obcScFee) &&
-        isValidFee(f.incomeFee) &&
-        isValidFee(f.selfDeclFee) &&
-        isValidFee(f.panCardFee);
-    }
-
-    function isValidToolFees(tf) {
-      return tf is map &&
-        tf.size() <= 16 &&
-        tf.keys().hasOnly([
-          'pvcCropFee', 'passportFee', 'bgRemoverFee', 'photoResizerFee',
-          'pdfCompressFee', 'pdfIncreaseFee', 'pdfToJpgFee', 'jpgToPdfFee',
-          'pdfMergeSplitFee', 'docScannerFee', 'photoSigJoinerFee',
-          'pdfProFee', 'imageProFee', 'utilitiesFee', 'photoPrintFee', 'creativeStudioFee'
-        ]);
-    }
-
-    function isValidMixpayToggle(m) {
-      return m is map &&
-        m.keys().hasAll(['enabled']) &&
-        m.keys().hasOnly(['enabled']) &&
-        m.enabled is bool;
-    }
-
-    function isValidPayment(p) {
-      return p is map &&
-        p.keys().hasAll([
-          'isPaymentSystemActive', 'enforcePaidLogin', 'autoApproveNewRegistrations',
-          'isPayPerPageActive', 'perPageFee', 'isWalletActive', 'isSubscriptionActive',
-          'monthlyPlanPrice', 'quarterlyPlanPrice', 'yearlyPlanPrice', 'lifetimePlanPrice',
-          'upiId', 'payeeName', 'customQrCodeUrl', 'allowFreeWatermarkedPrint',
-          'docFees', 'enableShopQrPayment', 'requireStrictUtrVerification', 'mixpay'
-        ]) &&
-        p.keys().hasOnly([
-          'isPaymentSystemActive', 'enforcePaidLogin', 'autoApproveNewRegistrations',
-          'isPayPerPageActive', 'perPageFee', 'isWalletActive', 'isSubscriptionActive',
-          'monthlyPlanPrice', 'quarterlyPlanPrice', 'yearlyPlanPrice', 'lifetimePlanPrice',
-          'upiId', 'payeeName', 'customQrCodeUrl', 'allowFreeWatermarkedPrint',
-          'docFees', 'enableShopQrPayment', 'requireStrictUtrVerification', 'mixpay',
-          'toolFeesEnabled', 'toolFees'
-        ]) &&
-        p.isPaymentSystemActive is bool &&
-        isValidFee(p.perPageFee) &&
-        isBoundedString(p.upiId, 120) &&
-        isBoundedString(p.payeeName, 200) &&
-        isBoundedString(p.customQrCodeUrl, 400000) &&
-        isValidDocFees(p.docFees) &&
-        isValidMixpayToggle(p.mixpay) &&
-        (!('toolFeesEnabled' in p) || p.toolFeesEnabled is bool) &&
-        (!('toolFees' in p) || isValidToolFees(p.toolFees));
-    }
-
-    function isValidAntiCopy(a) {
-      return a is map &&
-        a.keys().hasAll(['disableRightClick', 'disableInspectShortcuts', 'disableTextSelection']) &&
-        a.keys().hasOnly(['disableRightClick', 'disableInspectShortcuts', 'disableTextSelection']) &&
-        a.disableRightClick is bool &&
-        a.disableInspectShortcuts is bool &&
-        a.disableTextSelection is bool;
-    }
-
-    function isValidBranding(b) {
-      return b is map &&
-        b.keys().hasAll([
-          'portalTitle', 'portalTagline', 'headerBadgeText', 'headerLogoText',
-          'centerName', 'centerAddress', 'centerContact', 'supportWhatsapp',
-          'centerLogoUrl', 'asskLogoOption', 'customAsskLogoUrl'
-        ]) &&
-        b.keys().hasOnly([
-          'portalTitle', 'portalTagline', 'headerBadgeText', 'headerLogoText',
-          'centerName', 'centerAddress', 'centerContact', 'supportWhatsapp',
-          'centerLogoUrl', 'asskLogoOption', 'customAsskLogoUrl'
-        ]) &&
-        isBoundedString(b.portalTitle, 200) &&
-        isBoundedString(b.portalTagline, 300) &&
-        isBoundedString(b.centerName, 250) &&
-        isBoundedString(b.centerAddress, 400) &&
-        isBoundedString(b.centerLogoUrl, 250000) &&
-        b.asskLogoOption in ['official_assk', 'custom_uploaded', 'csc_logo', 'none'] &&
-        isBoundedString(b.customAsskLogoUrl, 250000);
-    }
-
-    function isValidHeaderButtons(h) {
-      return h is map &&
-        h.keys().hasAll([
-          'showDemoButton', 'showResetButton', 'showProfilesButton',
-          'showWalletButton', 'showAuthButton', 'showPageNavigation', 'showFormSelector'
-        ]) &&
-        h.keys().hasOnly([
-          'showDemoButton', 'showResetButton', 'showProfilesButton',
-          'showWalletButton', 'showAuthButton', 'showPageNavigation', 'showFormSelector'
-        ]);
-    }
-
-    function isValidAnnouncement(an) {
-      return an is map &&
-        an.keys().hasAll(['enabled', 'message', 'type']) &&
-        an.keys().hasOnly(['enabled', 'message', 'type']) &&
-        an.enabled is bool &&
-        isBoundedString(an.message, 600) &&
-        an.type in ['info', 'warning', 'success'];
-    }
-
-    function isValidTabs(t) {
-      return t is map &&
-        t.keys().hasAll([
-          'stFormEnabled', 'stFormLabel', 'obcFormEnabled', 'obcFormLabel',
-          'incomeFormEnabled', 'incomeFormLabel', 'selfDeclFormEnabled', 'selfDeclFormLabel',
-          'panFormEnabled', 'panFormLabel', 'digitalToolsEnabled', 'digitalToolsLabel',
-          'tabCenter', 'tabApplicant', 'tabFamily', 'tabEducation', 'tabOther',
-          'tabVanshaval', 'tabSignatures', 'tabIncome', 'tabSelfDecl', 'tabPanCard'
-        ]) &&
-        t.keys().hasOnly([
-          'stFormEnabled', 'stFormLabel', 'obcFormEnabled', 'obcFormLabel',
-          'incomeFormEnabled', 'incomeFormLabel', 'selfDeclFormEnabled', 'selfDeclFormLabel',
-          'panFormEnabled', 'panFormLabel', 'digitalToolsEnabled', 'digitalToolsLabel',
-          'krushiFormEnabled', 'krushiFormLabel', 'gharkulFormEnabled', 'gharkulFormLabel',
-          'shoksandeshEnabled', 'shoksandeshLabel',
-          'tabCenter', 'tabApplicant', 'tabFamily', 'tabEducation', 'tabOther',
-          'tabVanshaval', 'tabSignatures', 'tabIncome', 'tabSelfDecl', 'tabPanCard'
-        ]) &&
-        t.stFormEnabled is bool &&
-        t.obcFormEnabled is bool &&
-        t.incomeFormEnabled is bool &&
-        t.selfDeclFormEnabled is bool &&
-        t.panFormEnabled is bool &&
-        t.digitalToolsEnabled is bool;
-    }
-
-    function isValidAdsense(ad) {
-      return ad is map &&
-        ad.keys().hasAll(['enabled', 'publisherId', 'showTopBanner', 'showSidebarBanner', 'showBottomBanner']) &&
-        ad.keys().hasOnly(['enabled', 'publisherId', 'showTopBanner', 'showSidebarBanner', 'showBottomBanner']) &&
-        ad.enabled is bool &&
-        isBoundedString(ad.publisherId, 80);
-    }
-
-    function isValidTextOverrides(to) {
-      return to is map &&
-        to.keys().hasAll(['governmentTitle', 'affidavitTitle', 'vanshavalTitle', 'submitButtonText', 'printButtonText']) &&
-        to.keys().hasOnly(['governmentTitle', 'affidavitTitle', 'vanshavalTitle', 'submitButtonText', 'printButtonText']) &&
-        isBoundedString(to.governmentTitle, 160) &&
-        isBoundedString(to.affidavitTitle, 160) &&
-        isBoundedString(to.vanshavalTitle, 160);
-    }
-
     function isValidPortalPublicConfig(data) {
       return data.keys().hasAll([
           'watermark', 'payment', 'antiCopy', 'branding', 'headerButtons',
@@ -227,15 +55,36 @@ service cloud.firestore {
           'watermark', 'payment', 'antiCopy', 'branding', 'headerButtons',
           'announcement', 'tabs', 'adsense', 'textOverrides', 'updatedBy', 'updatedAt'
         ]) &&
-        isValidWatermark(data.watermark) &&
-        isValidPayment(data.payment) &&
-        isValidAntiCopy(data.antiCopy) &&
-        isValidBranding(data.branding) &&
-        isValidHeaderButtons(data.headerButtons) &&
-        isValidAnnouncement(data.announcement) &&
-        isValidTabs(data.tabs) &&
-        isValidAdsense(data.adsense) &&
-        isValidTextOverrides(data.textOverrides) &&
+        data.watermark is map &&
+        isBoundedString(data.watermark.text, 300) &&
+        isBoundedString(data.watermark.subText, 400) &&
+        data.payment is map &&
+        data.payment.keys().hasOnly([
+          'isPaymentSystemActive', 'enforcePaidLogin', 'autoApproveNewRegistrations',
+          'isPayPerPageActive', 'perPageFee', 'isWalletActive', 'isSubscriptionActive',
+          'monthlyPlanPrice', 'quarterlyPlanPrice', 'yearlyPlanPrice', 'lifetimePlanPrice',
+          'upiId', 'payeeName', 'customQrCodeUrl', 'allowFreeWatermarkedPrint',
+          'docFees', 'enableShopQrPayment', 'requireStrictUtrVerification', 'mixpay',
+          'toolFeesEnabled', 'toolFees'
+        ]) &&
+        isBoundedString(data.payment.upiId, 120) &&
+        isBoundedString(data.payment.payeeName, 200) &&
+        isBoundedString(data.payment.customQrCodeUrl, 400000) &&
+        data.payment.mixpay is map &&
+        data.payment.mixpay.keys().hasOnly(['enabled']) &&
+        data.antiCopy is map &&
+        data.branding is map &&
+        isBoundedString(data.branding.portalTitle, 200) &&
+        isBoundedString(data.branding.portalTagline, 300) &&
+        isBoundedString(data.branding.centerLogoUrl, 250000) &&
+        isBoundedString(data.branding.customAsskLogoUrl, 250000) &&
+        data.headerButtons is map &&
+        data.announcement is map &&
+        isBoundedString(data.announcement.message, 600) &&
+        data.tabs is map &&
+        data.adsense is map &&
+        isBoundedString(data.adsense.publisherId, 80) &&
+        data.textOverrides is map &&
         data.updatedBy is string &&
         data.updatedBy == request.auth.uid &&
         data.updatedAt == request.time;
@@ -329,6 +178,117 @@ service cloud.firestore {
       allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
       allow list: if false;
       allow create, update, delete: if false;
+    }
+
+    // ---- 4. Customer Form / Tool Request Inbox ----
+    function isValidFormRequestCreate(data, requestId) {
+      return data.keys().hasAll([
+          'id', 'title', 'category', 'details',
+          'requesterName', 'requesterMobile', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'category', 'details',
+          'requesterName', 'requesterMobile', 'status', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == requestId &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 160 &&
+        data.category in ['gov_form', 'digital_tool', 'correction', 'other'] &&
+        isBoundedString(data.details, 800) &&
+        isBoundedString(data.requesterName, 120) &&
+        isBoundedString(data.requesterMobile, 20) &&
+        data.status == 'new' &&
+        data.createdAt == request.time;
+    }
+
+    match /formRequests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && isAdmin();
+      allow list: if isSignedIn() && isAdmin();
+
+      allow create: if isValidId(requestId) &&
+        isValidFormRequestCreate(incoming(), requestId);
+
+      allow update: if isSignedIn() &&
+        isValidId(requestId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        incoming().status in ['new', 'in_progress', 'done'] &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow delete: if isSignedIn() && isValidId(requestId) && isAdmin();
+    }
+
+    // ---- 5. Customer Registration & MixPay Subscription Accounts ----
+    function isValidCustomerAccount(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'email', 'ownerName', 'centerName', 'mobile', 'village',
+          'plan', 'status', 'expiresAt', 'amountPaid', 'paymentReference',
+          'transactionId', 'grantedByAdmin', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'ownerName', 'centerName', 'mobile', 'village',
+          'plan', 'status', 'expiresAt', 'amountPaid', 'paymentReference',
+          'transactionId', 'grantedByAdmin', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == uid &&
+        isBoundedString(data.email, 200) &&
+        isBoundedString(data.ownerName, 150) &&
+        isBoundedString(data.centerName, 200) &&
+        isBoundedString(data.mobile, 20) &&
+        isBoundedString(data.village, 120) &&
+        data.plan in ['free', 'monthly', 'quarterly', 'yearly', 'lifetime'] &&
+        data.status in ['free', 'active', 'suspended'] &&
+        isBoundedString(data.expiresAt, 64) &&
+        data.amountPaid is number && data.amountPaid >= 0 && data.amountPaid <= 500000 &&
+        isBoundedString(data.paymentReference, 80) &&
+        isBoundedString(data.transactionId, 64) &&
+        data.grantedByAdmin is bool &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidOwnerPlanState(data) {
+      return data.grantedByAdmin == false && (
+        (data.status == 'free' && data.plan == 'free') ||
+        (data.status == 'active' &&
+          data.plan in ['monthly', 'quarterly', 'yearly', 'lifetime'] &&
+          data.amountPaid >= 1 &&
+          data.paymentReference.matches('^ms-[a-zA-Z0-9_\\-]{4,80}$'))
+      );
+    }
+
+    match /customerAccounts/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isSignedIn() && isAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidId(uid) &&
+        isValidCustomerAccount(incoming(), uid) &&
+        incoming().createdAt == request.time &&
+        (isAdmin() || (request.auth.uid == uid && isValidOwnerPlanState(incoming())));
+
+      allow update: if isSignedIn() &&
+        isValidId(uid) &&
+        isValidCustomerAccount(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        (isAdmin() || (
+          request.auth.uid == uid &&
+          existing().status != 'suspended' &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'email', 'ownerName', 'centerName', 'mobile', 'village',
+            'plan', 'status', 'expiresAt', 'amountPaid',
+            'paymentReference', 'transactionId', 'updatedAt'
+          ]) &&
+          (
+            (incoming().plan == existing().plan &&
+              incoming().status == existing().status &&
+              incoming().expiresAt == existing().expiresAt &&
+              incoming().paymentReference == existing().paymentReference) ||
+            isValidOwnerPlanState(incoming())
+          )
+        ));
+
+      allow delete: if isSignedIn() && isValidId(uid) && isAdmin();
     }
   }
 }

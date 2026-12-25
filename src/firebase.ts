@@ -3,6 +3,10 @@ import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  sendPasswordResetEmail,
+  updateProfile,
   signOut,
   type User
 } from 'firebase/auth';
@@ -12,6 +16,7 @@ import {
   getDoc,
   getDocs,
   setDoc,
+  updateDoc,
   deleteDoc,
   collection,
   query,
@@ -351,46 +356,7 @@ export async function savePublicPortalConfig(settings: AdminSettings): Promise<v
         await setDoc(doc(db, 'portalConfig', 'public'), buildPublicPortalConfigPayload(settings, user.uid));
         return;
       } catch (retryError) {
-        let diag: Record<string, unknown> = {};
-        try {
-          const tokenRes = await user.getIdTokenResult();
-          let centersListOk = false;
-          let centersListErr = '';
-          try {
-            await getDocs(query(collection(db, 'subscribedCenters'), limit(1)));
-            centersListOk = true;
-          } catch (listErr) {
-            centersListErr = (listErr as { code?: string })?.code || String(listErr);
-          }
-          const rawJson = JSON.stringify({ ...payload, updatedAt: 'x' });
-          diag = {
-            tokenEmailMatch:
-              typeof tokenRes.claims.email === 'string' &&
-              tokenRes.claims.email.toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase(),
-            tokenEmailVerified: tokenRes.claims.email_verified === true,
-            centersListOk,
-            centersListErr,
-            uidMatch: payload.updatedBy === user.uid,
-            dbId: firebaseConfig.firestoreDatabaseId,
-            docBytes: utf8Encoder ? utf8Encoder.encode(rawJson).length : rawJson.length,
-            qrLen: payload.payment.customQrCodeUrl.length,
-            logoLen: payload.branding.centerLogoUrl.length,
-            asskLogoLen: payload.branding.customAsskLogoUrl.length,
-            opacity: payload.watermark.opacity,
-            fontSize: payload.watermark.fontSize,
-            rotation: payload.watermark.rotation,
-            perPageFee: payload.payment.perPageFee,
-            docFees: payload.payment.docFees,
-            asskOpt: payload.branding.asskLogoOption,
-            annType: payload.announcement.type,
-          };
-        } catch {
-          // ignore diagnostic errors
-        }
-        console.error('Firestore Write Diag:', JSON.stringify(diag));
-        const errInfo = retryError instanceof Error ? retryError.message : String(retryError);
-        const enriched = new Error(`${errInfo} | DIAG: ${JSON.stringify(diag)}`);
-        handleFirestoreError(enriched, OperationType.WRITE, path);
+        handleFirestoreError(retryError, OperationType.WRITE, path);
       }
     }
     handleFirestoreError(error, OperationType.WRITE, path);
@@ -488,5 +454,466 @@ export async function syncSubscribedCentersToCloud(
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, docPath);
     }
+  }
+}
+
+// ---- Customer Form / Tool Request Inbox ----
+export type FormRequestCategory = 'gov_form' | 'digital_tool' | 'correction' | 'other';
+export type FormRequestStatus = 'new' | 'in_progress' | 'done';
+
+export interface FormRequestItem {
+  id: string;
+  title: string;
+  category: FormRequestCategory;
+  details: string;
+  requesterName: string;
+  requesterMobile: string;
+  status: FormRequestStatus;
+  createdAtMs: number;
+}
+
+export async function submitFormRequestToCloud(input: {
+  title: string;
+  category: FormRequestCategory;
+  details: string;
+  requesterName: string;
+  requesterMobile: string;
+}): Promise<string> {
+  const title = clampStr(input.title.trim(), 160);
+  if (title.length < 3) {
+    throw new Error('कृपया फॉर्म किंवा टूलचे नाव किमान ३ अक्षरे लिहा.');
+  }
+  const category: FormRequestCategory = ['gov_form', 'digital_tool', 'correction', 'other'].includes(
+    input.category
+  )
+    ? input.category
+    : 'gov_form';
+  const details = clampStr(input.details.trim(), 800);
+  const requesterName = clampStr(input.requesterName.trim(), 120);
+  const cleanMobile = input.requesterMobile.replace(/[^\d+\-\s]/g, '').trim();
+  const requesterMobile = clampStr(cleanMobile, 20);
+
+  const rand = Math.random().toString(36).slice(2, 8);
+  const id = `REQ-${Date.now()}-${rand}`;
+  const path = `formRequests/${id}`;
+  try {
+    await setDoc(doc(db, 'formRequests', id), {
+      id,
+      title,
+      category,
+      details,
+      requesterName,
+      requesterMobile,
+      status: 'new',
+      createdAt: serverTimestamp(),
+    });
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function fetchFormRequestsFromCloud(): Promise<FormRequestItem[]> {
+  const user = auth.currentUser;
+  if (!user || !isVerifiedAdminUser(user)) return [];
+  const path = 'formRequests';
+  try {
+    const q = query(collection(db, path), limit(200));
+    const snap = await getDocs(q);
+    const items = snap.docs.map((d) => {
+      const data = d.data() as Record<string, any>;
+      const rawTs = data.createdAt;
+      const createdAtMs =
+        rawTs && typeof rawTs.toMillis === 'function'
+          ? rawTs.toMillis()
+          : typeof rawTs === 'number'
+          ? rawTs
+          : 0;
+      const cat: FormRequestCategory = ['gov_form', 'digital_tool', 'correction', 'other'].includes(
+        data.category
+      )
+        ? data.category
+        : 'other';
+      const status: FormRequestStatus = ['new', 'in_progress', 'done'].includes(data.status)
+        ? data.status
+        : 'new';
+      return {
+        id: String(data.id || d.id),
+        title: String(data.title || ''),
+        category: cat,
+        details: String(data.details || ''),
+        requesterName: String(data.requesterName || ''),
+        requesterMobile: String(data.requesterMobile || ''),
+        status,
+        createdAtMs,
+      };
+    });
+    return items.sort((a, b) => b.createdAtMs - a.createdAtMs);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function updateFormRequestStatusInCloud(
+  id: string,
+  status: FormRequestStatus
+): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !isVerifiedAdminUser(user)) {
+    throw new Error('कृपया प्रथम अधिकृत Admin Google खात्याने लॉगिन करा.');
+  }
+  if (!ID_PATTERN.test(id)) return;
+  const path = `formRequests/${id}`;
+  try {
+    await updateDoc(doc(db, 'formRequests', id), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteFormRequestFromCloud(id: string): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !isVerifiedAdminUser(user)) {
+    throw new Error('कृपया प्रथम अधिकृत Admin Google खात्याने लॉगिन करा.');
+  }
+  if (!ID_PATTERN.test(id)) return;
+  const path = `formRequests/${id}`;
+  try {
+    await deleteDoc(doc(db, 'formRequests', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// ---- Customer Registration, Login & MixPay Auto-Subscription ----
+
+export type SubscriptionPlanId = 'monthly' | 'quarterly' | 'yearly' | 'lifetime';
+
+export interface CustomerAccountRecord {
+  uid: string;
+  email: string;
+  ownerName: string;
+  centerName: string;
+  mobile: string;
+  village: string;
+  plan: 'free' | SubscriptionPlanId;
+  status: 'free' | 'active' | 'suspended';
+  expiresAt: string;
+  amountPaid: number;
+  paymentReference: string;
+  transactionId: string;
+  grantedByAdmin: boolean;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export function isActiveSubscriptionRecord(account: CustomerAccountRecord | null | undefined): boolean {
+  if (!account || account.status !== 'active' || account.plan === 'free') return false;
+  if (account.plan === 'lifetime') return true;
+  if (!account.expiresAt) return false;
+  const expMs = new Date(account.expiresAt).getTime();
+  return Number.isFinite(expMs) && expMs > Date.now();
+}
+
+export function computePlanExpiryIso(
+  plan: SubscriptionPlanId,
+  existingExpiresAt?: string
+): string {
+  const now = new Date();
+  let base = now;
+  if (existingExpiresAt) {
+    const prev = new Date(existingExpiresAt);
+    if (!Number.isNaN(prev.getTime()) && prev.getTime() > now.getTime()) {
+      base = prev;
+    }
+  }
+  const expiry = new Date(base.getTime());
+  if (plan === 'monthly') {
+    expiry.setDate(expiry.getDate() + 30);
+  } else if (plan === 'quarterly') {
+    expiry.setDate(expiry.getDate() + 90);
+  } else if (plan === 'yearly') {
+    expiry.setDate(expiry.getDate() + 365);
+  } else {
+    expiry.setFullYear(now.getFullYear() + 25);
+  }
+  return expiry.toISOString();
+}
+
+function mapCustomerAccountDoc(id: string, data: Record<string, any>): CustomerAccountRecord {
+  const toMs = (raw: any) =>
+    raw && typeof raw.toMillis === 'function'
+      ? raw.toMillis()
+      : typeof raw === 'number'
+      ? raw
+      : 0;
+  const plan = ['free', 'monthly', 'quarterly', 'yearly', 'lifetime'].includes(data.plan)
+    ? data.plan
+    : 'free';
+  const status = ['free', 'active', 'suspended'].includes(data.status)
+    ? data.status
+    : 'free';
+  return {
+    uid: String(data.uid || id),
+    email: String(data.email || ''),
+    ownerName: String(data.ownerName || ''),
+    centerName: String(data.centerName || ''),
+    mobile: String(data.mobile || ''),
+    village: String(data.village || ''),
+    plan,
+    status,
+    expiresAt: String(data.expiresAt || ''),
+    amountPaid: Number(data.amountPaid || 0),
+    paymentReference: String(data.paymentReference || ''),
+    transactionId: String(data.transactionId || ''),
+    grantedByAdmin: Boolean(data.grantedByAdmin),
+    createdAtMs: toMs(data.createdAt),
+    updatedAtMs: toMs(data.updatedAt),
+  };
+}
+
+export async function signInCustomerWithGoogle(): Promise<User> {
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  const cred = await signInWithPopup(auth, provider);
+  return cred.user;
+}
+
+export async function registerCustomerWithEmail(
+  email: string,
+  password: string,
+  displayName: string
+): Promise<User> {
+  const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+  if (displayName.trim()) {
+    try {
+      await updateProfile(cred.user, { displayName: displayName.trim().slice(0, 100) });
+    } catch {
+      // non-fatal
+    }
+  }
+  return cred.user;
+}
+
+export async function signInCustomerWithEmail(email: string, password: string): Promise<User> {
+  const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+  return cred.user;
+}
+
+export async function resetCustomerPassword(email: string): Promise<void> {
+  await sendPasswordResetEmail(auth, email.trim());
+}
+
+export async function signOutCustomer(): Promise<void> {
+  await signOut(auth);
+}
+
+export async function fetchCustomerAccount(uid: string): Promise<CustomerAccountRecord | null> {
+  if (!ID_PATTERN.test(uid)) return null;
+  const path = `customerAccounts/${uid}`;
+  try {
+    const snap = await getDoc(doc(db, 'customerAccounts', uid));
+    if (!snap.exists()) return null;
+    return mapCustomerAccountDoc(snap.id, snap.data() as Record<string, any>);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function saveCustomerProfile(
+  user: User,
+  profile: {
+    ownerName: string;
+    centerName: string;
+    mobile: string;
+    village: string;
+  }
+): Promise<CustomerAccountRecord> {
+  const uid = user.uid;
+  const path = `customerAccounts/${uid}`;
+  const cleanEmail = clampStr((user.email || '').trim(), 200);
+  const cleanOwner = clampStr(profile.ownerName.trim() || user.displayName || '', 150);
+  const cleanCenter = clampStr(profile.centerName.trim(), 200);
+  const cleanMobile = clampStr(profile.mobile.replace(/[^\d+\-\s]/g, '').trim(), 20);
+  const cleanVillage = clampStr(profile.village.trim(), 120);
+
+  try {
+    const existingSnap = await getDoc(doc(db, 'customerAccounts', uid));
+    if (!existingSnap.exists()) {
+      const payload = {
+        uid,
+        email: cleanEmail,
+        ownerName: cleanOwner,
+        centerName: cleanCenter,
+        mobile: cleanMobile,
+        village: cleanVillage,
+        plan: 'free' as const,
+        status: 'free' as const,
+        expiresAt: '',
+        amountPaid: 0,
+        paymentReference: '',
+        transactionId: '',
+        grantedByAdmin: false,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      await setDoc(doc(db, 'customerAccounts', uid), payload);
+      return mapCustomerAccountDoc(uid, { ...payload, createdAt: Date.now(), updatedAt: Date.now() });
+    }
+    const prev = mapCustomerAccountDoc(existingSnap.id, existingSnap.data() as Record<string, any>);
+    const updatePayload = {
+      email: cleanEmail || prev.email,
+      ownerName: cleanOwner,
+      centerName: cleanCenter,
+      mobile: cleanMobile,
+      village: cleanVillage,
+      updatedAt: serverTimestamp(),
+    };
+    await updateDoc(doc(db, 'customerAccounts', uid), updatePayload);
+    return {
+      ...prev,
+      email: cleanEmail || prev.email,
+      ownerName: cleanOwner,
+      centerName: cleanCenter,
+      mobile: cleanMobile,
+      village: cleanVillage,
+      updatedAtMs: Date.now(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function activateCustomerSubscription(
+  user: User,
+  activation: {
+    plan: SubscriptionPlanId;
+    amountPaid: number;
+    paymentReference: string;
+    transactionId: string;
+    ownerName?: string;
+    centerName?: string;
+    mobile?: string;
+    village?: string;
+  }
+): Promise<CustomerAccountRecord> {
+  const uid = user.uid;
+  const path = `customerAccounts/${uid}`;
+  if (!/^ms-[a-zA-Z0-9_-]{4,80}$/.test(activation.paymentReference)) {
+    throw new Error('अवैध पेमेंट रेफरन्स आढळला.');
+  }
+  try {
+    const existingSnap = await getDoc(doc(db, 'customerAccounts', uid));
+    const prev = existingSnap.exists()
+      ? mapCustomerAccountDoc(existingSnap.id, existingSnap.data() as Record<string, any>)
+      : null;
+
+    const expiresAt = computePlanExpiryIso(
+      activation.plan,
+      prev?.status === 'active' ? prev.expiresAt : undefined
+    );
+    const cleanEmail = clampStr((user.email || prev?.email || '').trim(), 200);
+    const cleanOwner = clampStr((activation.ownerName || prev?.ownerName || user.displayName || '').trim(), 150);
+    const cleanCenter = clampStr((activation.centerName || prev?.centerName || '').trim(), 200);
+    const cleanMobile = clampStr((activation.mobile || prev?.mobile || '').replace(/[^\d+\-\s]/g, '').trim(), 20);
+    const cleanVillage = clampStr((activation.village || prev?.village || '').trim(), 120);
+    const cleanAmount = Math.max(1, Math.min(500000, Math.round(Number(activation.amountPaid || 0) * 100) / 100));
+    const cleanTxId = clampStr((activation.transactionId || '').trim(), 64);
+
+    if (!prev) {
+      const payload = {
+        uid,
+        email: cleanEmail,
+        ownerName: cleanOwner,
+        centerName: cleanCenter,
+        mobile: cleanMobile,
+        village: cleanVillage,
+        plan: activation.plan,
+        status: 'active' as const,
+        expiresAt,
+        amountPaid: cleanAmount,
+        paymentReference: activation.paymentReference,
+        transactionId: cleanTxId,
+        grantedByAdmin: false,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      await setDoc(doc(db, 'customerAccounts', uid), payload);
+      return mapCustomerAccountDoc(uid, { ...payload, createdAt: Date.now(), updatedAt: Date.now() });
+    }
+
+    const updatePayload = {
+      email: cleanEmail,
+      ownerName: cleanOwner,
+      centerName: cleanCenter,
+      mobile: cleanMobile,
+      village: cleanVillage,
+      plan: activation.plan,
+      status: 'active' as const,
+      expiresAt,
+      amountPaid: cleanAmount,
+      paymentReference: activation.paymentReference,
+      transactionId: cleanTxId,
+      updatedAt: serverTimestamp(),
+    };
+    await updateDoc(doc(db, 'customerAccounts', uid), updatePayload);
+    return {
+      ...prev,
+      ...updatePayload,
+      updatedAtMs: Date.now(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function fetchAllCustomerAccountsForAdmin(): Promise<CustomerAccountRecord[]> {
+  const user = auth.currentUser;
+  if (!user || !isVerifiedAdminUser(user)) return [];
+  const path = 'customerAccounts';
+  try {
+    const q = query(collection(db, path), limit(200));
+    const snap = await getDocs(q);
+    const list = snap.docs.map((d) => mapCustomerAccountDoc(d.id, d.data() as Record<string, any>));
+    return list.sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function adminUpdateCustomerAccount(
+  uid: string,
+  patch: Partial<Pick<CustomerAccountRecord, 'plan' | 'status' | 'expiresAt' | 'grantedByAdmin'>>
+): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !isVerifiedAdminUser(user)) {
+    throw new Error('कृपया प्रथम अधिकृत Admin Google खात्याने लॉगिन करा.');
+  }
+  if (!ID_PATTERN.test(uid)) return;
+  const path = `customerAccounts/${uid}`;
+  try {
+    await updateDoc(doc(db, 'customerAccounts', uid), {
+      ...patch,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function adminDeleteCustomerAccount(uid: string): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !isVerifiedAdminUser(user)) {
+    throw new Error('कृपया प्रथम अधिकृत Admin Google खात्याने लॉगिन करा.');
+  }
+  if (!ID_PATTERN.test(uid)) return;
+  const path = `customerAccounts/${uid}`;
+  try {
+    await deleteDoc(doc(db, 'customerAccounts', uid));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }

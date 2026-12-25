@@ -181,6 +181,101 @@
         }
       },
       "required": ["email", "role"]
+    },
+    "FormRequest": {
+      "title": "FormRequest",
+      "description": "User-submitted request for a new Marathi form, digital tool, or correction. Public can create with status 'new'; only admins can read, update status, or delete.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "enum": ["gov_form", "digital_tool", "correction", "other"]
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "requesterName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "requesterMobile": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "in_progress", "done"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "category",
+        "details",
+        "requesterName",
+        "requesterMobile",
+        "status",
+        "createdAt"
+      ]
+    },
+    "CustomerAccount": {
+      "title": "CustomerAccount",
+      "description": "Self-registered customer account backed by Firebase Auth UID with MixPay auto-activated subscription details. Owner can read/update own profile and MixPay-verified plan; admins can list, extend, suspend, activate, and delete.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "ownerName": { "type": "string", "maxLength": 150 },
+        "centerName": { "type": "string", "maxLength": 200 },
+        "mobile": { "type": "string", "maxLength": 20 },
+        "village": { "type": "string", "maxLength": 120 },
+        "plan": { "type": "string", "enum": ["free", "monthly", "quarterly", "yearly", "lifetime"] },
+        "status": { "type": "string", "enum": ["free", "active", "suspended"] },
+        "expiresAt": { "type": "string", "maxLength": 64 },
+        "amountPaid": { "type": "number" },
+        "paymentReference": { "type": "string", "maxLength": 80 },
+        "transactionId": { "type": "string", "maxLength": 64 },
+        "grantedByAdmin": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "email",
+        "ownerName",
+        "centerName",
+        "mobile",
+        "village",
+        "plan",
+        "status",
+        "expiresAt",
+        "amountPaid",
+        "paymentReference",
+        "transactionId",
+        "grantedByAdmin",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -195,6 +290,14 @@
     "/admins/{adminUid}": {
       "schema": { "$ref": "#/entities/AdminUser" },
       "description": "Trusted admin UID registry (read-only for self/admin, writes blocked from client SDK)."
+    },
+    "/formRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/FormRequest" },
+      "description": "Customer form/tool request inbox (create-only public with strict validation, read/update/delete strictly restricted to verified admins)."
+    },
+    "/customerAccounts/{uid}": {
+      "schema": { "$ref": "#/entities/CustomerAccount" },
+      "description": "Customer registration & MixPay auto-activated subscription accounts keyed by Firebase Auth UID."
     }
   }
 }

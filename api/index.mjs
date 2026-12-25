@@ -1209,12 +1209,17 @@ export default async function handler(req, res) {
           typeof tx?.amountPaise === 'number' ? tx.amountPaise : Math.round(rawAmount * 100);
         const now = Date.now();
 
+        const subPlan = ['monthly', 'quarterly', 'yearly', 'lifetime'].includes(String(body?.subscriptionPlan || ''))
+          ? String(body.subscriptionPlan)
+          : undefined;
+
         warmOrders.set(reference, {
           reference,
           upstreamId,
           amount: typeof tx?.amount === 'string' ? tx.amount : amount,
           amountPaise,
           description,
+          subscriptionPlan: subPlan,
           status: normalizeRemoteStatus(tx?.status) || 'pending',
           final: Boolean(tx?.final),
           mode: typeof tx?.mode === 'string' ? tx.mode : undefined,
@@ -1366,11 +1371,98 @@ export default async function handler(req, res) {
         transactionId: order.upstreamId || safeQueryTxId,
         amount: order.amount,
         amountPaise: order.amountPaise,
+        subscriptionPlan: order.subscriptionPlan || null,
         status: order.status,
         final: isFinalStatus(order.status),
         mode: order.mode,
         verifiedBy: order.verifiedBy || null,
         updatedAt: order.updatedAt,
+      });
+    }
+
+    // 4b. POST /api/subscription/verify (re-verifies paid MixPay reference against gateway on login/reload)
+    if (pathname === '/api/subscription/verify') {
+      if (method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      const ip = getClientIp(req);
+      const rl = checkRateLimit(`sub_verify:${ip}`, 30, 60 * 1000);
+      if (!rl.allowed) {
+        res.setHeader('Retry-After', String(rl.retryAfterSec));
+        return sendJson(res, 429, { error: 'Too many verification requests. Please wait a moment.' });
+      }
+
+      let body = {};
+      try {
+        body = await readJsonBody(req, 32 * 1024);
+      } catch {
+        return sendJson(res, 400, { error: 'Invalid JSON body' });
+      }
+
+      const reference = String(body?.paymentReference || '').trim();
+      if (!REFERENCE_RE.test(reference) || !reference.startsWith('ms-')) {
+        return sendJson(res, 200, { verified: false, reason: 'invalid_reference' });
+      }
+      const rawTxId = String(body?.transactionId || '').trim();
+      const safeTxId = TX_ID_RE.test(rawTxId) ? rawTxId : undefined;
+      const expectedMinAmount = Number(body?.expectedMinAmount);
+      const minPaise =
+        Number.isFinite(expectedMinAmount) && expectedMinAmount > 0
+          ? Math.round(expectedMinAmount * 100)
+          : 0;
+
+      let order = warmOrders.get(reference);
+      if (!order || !isFinalStatus(order.status)) {
+        const remote = await checkMixpayRemoteStatus(
+          reference,
+          order?.upstreamId || safeTxId,
+          { forceCheck: true, lastLiveCheckAt: order?.lastLiveCheckAt || 0 }
+        );
+        if (remote) {
+          const now = Date.now();
+          order = {
+            reference,
+            upstreamId: order?.upstreamId || remote.upstreamId || safeTxId,
+            amount: order?.amount || remote.amount || '',
+            amountPaise: order?.amountPaise ?? remote.amountPaise,
+            subscriptionPlan: order?.subscriptionPlan,
+            status: remote.status,
+            final: remote.final,
+            mode: order?.mode || remote.mode,
+            verifiedBy: remote.verifiedBy,
+            lastRemoteCheckAt: now,
+            lastLiveCheckAt: remote.didLiveCheck ? now : 0,
+            createdAt: order?.createdAt || now,
+            updatedAt: now,
+          };
+          warmOrders.set(reference, order);
+          pruneWarmMaps();
+        }
+      }
+
+      if (!order || order.status !== 'paid') {
+        return sendJson(res, 200, {
+          verified: false,
+          status: order?.status || 'unknown',
+          reason: 'not_paid',
+        });
+      }
+
+      const paidPaise = Number(order.amountPaise || 0);
+      if (minPaise > 0 && paidPaise > 0 && paidPaise < minPaise) {
+        return sendJson(res, 200, {
+          verified: false,
+          status: 'paid',
+          reason: 'amount_mismatch',
+        });
+      }
+
+      return sendJson(res, 200, {
+        verified: true,
+        status: 'paid',
+        reference: order.reference,
+        transactionId: order.upstreamId || safeTxId || '',
+        amountPaise: paidPaise,
+        amountPaid: paidPaise > 0 ? paidPaise / 100 : 0,
+        verifiedBy: order.verifiedBy || 'api',
       });
     }
 

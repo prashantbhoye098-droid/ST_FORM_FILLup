@@ -56,6 +56,8 @@ import { PrivacyPolicyModal } from './components/LegalModals/PrivacyPolicyModal'
 import { TermsAndAboutModal } from './components/LegalModals/TermsAndAboutModal';
 import { SchemeGuidesModal } from './components/LegalModals/SchemeGuidesModal';
 import { FormPdfDownloadModal } from './components/FormPdfDownloadModal';
+import { FormRequestModal } from './components/FormRequestModal';
+import { CustomerPortalModal } from './components/CustomerPortalModal';
 import { AdSenseBanner } from './components/AdSenseBanner';
 import { Footer } from './components/Footer';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -68,7 +70,11 @@ import {
   fetchPublicPortalConfig,
   savePublicPortalConfig,
   fetchSubscribedCentersFromCloud,
-  syncSubscribedCentersToCloud
+  syncSubscribedCentersToCloud,
+  fetchCustomerAccount,
+  isActiveSubscriptionRecord,
+  type CustomerAccountRecord,
+  type SubscriptionPlanId
 } from './firebase';
 import {
   AccentTheme,
@@ -344,6 +350,16 @@ export default function App() {
   const [isTermsModalOpen, setIsTermsModalOpen] = useState(false);
   const [termsDefaultTab, setTermsDefaultTab] = useState<'terms' | 'disclaimer' | 'about'>('terms');
   const [isSchemeGuidesModalOpen, setIsSchemeGuidesModalOpen] = useState(false);
+  const [isFormRequestModalOpen, setIsFormRequestModalOpen] = useState(false);
+  const [isCustomerPortalOpen, setIsCustomerPortalOpen] = useState(false);
+  const [customerAccount, setCustomerAccount] = useState<CustomerAccountRecord | null>(null);
+  const [isCustomerSubVerified, setIsCustomerSubVerified] = useState(false);
+  const [pendingSubOrder, setPendingSubOrder] = useState<{
+    reference: string;
+    transactionId?: string;
+    plan: SubscriptionPlanId;
+    amount: number;
+  } | null>(null);
   const [selectedGuideId, setSelectedGuideId] = useState<string | undefined>(undefined);
   const [pendingMixpayRef, setPendingMixpayRef] = useState<string | null>(null);
   const [paymentConfirmedNotice, setPaymentConfirmedNotice] = useState(false);
@@ -472,16 +488,59 @@ export default function App() {
     };
   };
 
-  // Track verified Google Admin session for Cloud Firestore
+  // Track verified Firebase Auth session (Admin cloud sync + Customer subscription account)
   useEffect(() => {
+    let active = true;
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setCloudAdminUser(user);
       if (!user) {
         setCloudSyncStatus('idle');
         setCloudSyncError('');
+        setCustomerAccount(null);
+        setIsCustomerSubVerified(false);
+        return;
       }
+
+      fetchCustomerAccount(user.uid)
+        .then(async (acct) => {
+          if (!active) return;
+          setCustomerAccount(acct);
+          if (acct && isActiveSubscriptionRecord(acct)) {
+            if (acct.grantedByAdmin) {
+              setIsCustomerSubVerified(true);
+              return;
+            }
+            if (acct.paymentReference) {
+              try {
+                const res = await fetch('/api/subscription/verify', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    paymentReference: acct.paymentReference,
+                    transactionId: acct.transactionId || undefined
+                  })
+                });
+                const v = res.ok ? await res.json() : null;
+                if (active) setIsCustomerSubVerified(Boolean(v?.verified));
+              } catch {
+                if (active) setIsCustomerSubVerified(false);
+              }
+              return;
+            }
+          }
+          setIsCustomerSubVerified(false);
+        })
+        .catch(() => {
+          if (active) {
+            setCustomerAccount(null);
+            setIsCustomerSubVerified(false);
+          }
+        });
     });
-    return () => unsubscribe();
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   // Load shared public portal settings from Cloud Firestore first (scales to 100k+ reads via CDN/cache), then fallback to server API
@@ -749,6 +808,48 @@ export default function App() {
     const refToCheck = (urlRef || readSavedRef()).trim();
     if (!refToCheck || !/^[a-zA-Z0-9_-]{4,80}$/.test(refToCheck)) return;
 
+    const readSavedSubPlan = (): SubscriptionPlanId | null => {
+      try {
+        const raw =
+          sessionStorage.getItem('last_mixpay_sub_plan') ||
+          localStorage.getItem('last_mixpay_sub_plan') ||
+          '';
+        return ['monthly', 'quarterly', 'yearly', 'lifetime'].includes(raw)
+          ? (raw as SubscriptionPlanId)
+          : null;
+      } catch {
+        return null;
+      }
+    };
+
+    const readSavedSubAmount = (): number => {
+      try {
+        const raw =
+          sessionStorage.getItem('last_mixpay_sub_amount') ||
+          localStorage.getItem('last_mixpay_sub_amount') ||
+          '0';
+        return Number(raw) || 0;
+      } catch {
+        return 0;
+      }
+    };
+
+    const savedSubPlan = readSavedSubPlan();
+    if (savedSubPlan) {
+      setPendingSubOrder({
+        reference: refToCheck,
+        transactionId: readSavedTxId() || undefined,
+        plan: savedSubPlan,
+        amount: readSavedSubAmount()
+      });
+      setIsCustomerPortalOpen(true);
+      if (urlRef) {
+        const cleanUrl = `${window.location.pathname}${window.location.hash}`;
+        window.history.replaceState({}, '', cleanUrl);
+      }
+      return;
+    }
+
     let cancelled = false;
     const verifyReturnStatus = () => {
       const savedTxId = readSavedTxId();
@@ -874,11 +975,16 @@ export default function App() {
   const [zoomLevel, setZoomLevel] = useState<number>(90);
   const [printTarget, setPrintTarget] = useState<'all' | 'single'>('all');
 
-  // Watermark is strictly removed only if payment has been made for current document
+  // Active customer subscription unlocks unlimited watermark-free print/PDF & all tools
+  const hasActiveSubscription =
+    isActiveSubscriptionRecord(customerAccount) && isCustomerSubVerified;
+
+  // Watermark is removed if payment system is off, watermark is off, doc is paid, or customer has active subscription
   const isWatermarkRemoved =
     !adminSettings.payment.isPaymentSystemActive ||
     !adminSettings.watermark.enabled ||
-    hasPaidCurrentDoc;
+    hasPaidCurrentDoc ||
+    hasActiveSubscription;
 
   // Sync Form Data with Admin Settings & Watermark dynamically
   useEffect(() => {
@@ -1293,6 +1399,8 @@ export default function App() {
           onOpenAuth={() => setIsAuthModalOpen(true)}
           onOpenPayment={() => setIsPaymentModalOpen(true)}
           onOpenGuides={() => setIsSchemeGuidesModalOpen(true)}
+          onOpenCustomerPortal={() => setIsCustomerPortalOpen(true)}
+          isProSubscriber={hasActiveSubscription}
           currentCategory={formData.activeFormCategory}
           onSelectCategory={handleCategoryChange}
           currentPage={activePagePreview}
@@ -1380,6 +1488,7 @@ export default function App() {
               initialSection={toolsInitialSection}
               adminSettings={adminSettings}
               unlockedTools={unlockedTools}
+              allToolsUnlocked={hasActiveSubscription}
               onRequestToolPayment={(toolId, toolName, amount) => {
                 setActiveToolToOpen(toolId);
                 setToolsOpenDirectly(true);
@@ -1530,7 +1639,7 @@ export default function App() {
                   onChange={updateFormData}
                   onRequestPrint={() => handlePrintRequest(true)}
                   isPaymentActive={adminSettings.payment.isPaymentSystemActive}
-                  isPaid={hasPaidCurrentDoc || !adminSettings.payment.isPaymentSystemActive}
+                  isPaid={hasPaidCurrentDoc || hasActiveSubscription || !adminSettings.payment.isPaymentSystemActive}
                   onRequirePayment={() => setIsPaymentModalOpen(true)}
                 />
               )}
@@ -1936,6 +2045,7 @@ export default function App() {
             setIsTermsModalOpen(true);
           }}
           onOpenGuides={() => setIsSchemeGuidesModalOpen(true)}
+          onOpenFormRequest={() => setIsFormRequestModalOpen(true)}
         />
       </div>
 
@@ -2185,6 +2295,28 @@ export default function App() {
           handleCategoryChange(cat as any);
           setIsSchemeGuidesModalOpen(false);
         }}
+      />
+
+      <FormRequestModal
+        isOpen={isFormRequestModalOpen}
+        onClose={() => setIsFormRequestModalOpen(false)}
+      />
+
+      <CustomerPortalModal
+        isOpen={isCustomerPortalOpen}
+        onClose={() => setIsCustomerPortalOpen(false)}
+        adminSettings={adminSettings}
+        authUser={cloudAdminUser}
+        account={customerAccount}
+        isSubscriptionVerified={isCustomerSubVerified}
+        onAccountUpdated={(updated, verifiedActive) => {
+          setCustomerAccount(updated);
+          if (typeof verifiedActive === 'boolean') {
+            setIsCustomerSubVerified(verifiedActive);
+          }
+        }}
+        initialPendingOrder={pendingSubOrder}
+        onClearPendingOrder={() => setPendingSubOrder(null)}
       />
 
       <OfflineIndicator />

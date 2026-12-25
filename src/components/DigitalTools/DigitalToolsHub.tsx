@@ -104,6 +104,7 @@ interface DigitalToolsHubProps {
   onBackToHome?: () => void;
   adminSettings?: AdminSettings;
   unlockedTools?: Record<string, boolean>;
+  allToolsUnlocked?: boolean;
   onRequestToolPayment?: (toolId: DigitalToolType, toolName: string, amount: number) => void;
 }
 
@@ -258,6 +259,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
   onBackToHome,
   adminSettings,
   unlockedTools = {},
+  allToolsUnlocked = false,
   onRequestToolPayment
 }) => {
   const [activeTool, setActiveTool] = useState<DigitalToolType>(initialTool);
@@ -317,7 +319,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
 
   const currentToolMeta = TOOLS_CATALOG.find((t) => t.id === activeTool) || TOOLS_CATALOG[0];
   const currentToolFee = getToolFee(currentToolMeta);
-  const isCurrentToolLocked = currentToolFee > 0 && !unlockedTools[activeTool];
+  const isCurrentToolLocked = !allToolsUnlocked && currentToolFee > 0 && !unlockedTools[activeTool];
 
   const renderActiveTool = () => {
     switch (activeTool) {
@@ -501,7 +503,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5">
                   {items.map((tool) => {
                     const fee = getToolFee(tool);
-                    const isUnlocked = Boolean(unlockedTools[tool.id]);
+                    const isUnlocked = allToolsUnlocked || Boolean(unlockedTools[tool.id]);
                     return (
                       <button
                         key={tool.id}
@@ -565,10 +567,15 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
             defaultOpen={true}
           />
 
-          {currentToolFee > 0 && unlockedTools[activeTool] && (
+          {currentToolFee > 0 && (allToolsUnlocked || unlockedTools[activeTool]) && (
             <div className="bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 rounded-xl px-4 py-2.5 flex items-center gap-2 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>{currentToolMeta.name} — पेमेंट पूर्ण झाले आहे. टूल वापरण्यासाठी खुले आहे.</span>
+              <span>
+                {currentToolMeta.name} —{' '}
+                {allToolsUnlocked
+                  ? 'तुमच्या सक्रिय सबस्क्रिप्शन प्लॅनमुळे हे टूल मोफत खुले आहे.'
+                  : 'पेमेंट पूर्ण झाले आहे. टूल वापरण्यासाठी खुले आहे.'}
+              </span>
             </div>
           )}
 

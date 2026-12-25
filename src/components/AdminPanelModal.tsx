@@ -4,7 +4,18 @@ import { compressImageToDataUrl } from '../lib/imageUtils';
 import {
   PRIMARY_ADMIN_EMAIL,
   signInAdminWithGoogle,
-  signOutAdminGoogle
+  signOutAdminGoogle,
+  FormRequestItem,
+  FormRequestStatus,
+  fetchFormRequestsFromCloud,
+  updateFormRequestStatusInCloud,
+  deleteFormRequestFromCloud,
+  CustomerAccountRecord,
+  fetchAllCustomerAccountsForAdmin,
+  adminUpdateCustomerAccount,
+  adminDeleteCustomerAccount,
+  computePlanExpiryIso,
+  isActiveSubscriptionRecord
 } from '../firebase';
 import {
   X,
@@ -42,7 +53,10 @@ import {
   Globe,
   Download,
   Cloud,
-  RefreshCw
+  RefreshCw,
+  MessageSquarePlus,
+  Clock,
+  Send
 } from 'lucide-react';
 
 interface AdminPanelModalProps {
@@ -105,7 +119,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     configuredViaEnv: false,
     storageMode
   });
-  const [activeTab, setActiveTab] = useState<'centers' | 'payment' | 'watermark' | 'branding' | 'tabs' | 'banner' | 'text' | 'security'>('centers');
+  const [activeTab, setActiveTab] = useState<'centers' | 'payment' | 'watermark' | 'branding' | 'tabs' | 'banner' | 'text' | 'security' | 'requests'>('centers');
 
   // Local draft of settings being edited in modal
   const [draft, setDraft] = useState<AdminSettings>(settings);
@@ -221,6 +235,59 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   const [newPlan, setNewPlan] = useState<'monthly' | 'quarterly' | 'yearly' | 'lifetime'>('yearly');
   const [revealedPasswords, setRevealedPasswords] = useState<Record<string, boolean>>({});
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  // Center expiry filter state
+  const [centerFilter, setCenterFilter] = useState<'all' | 'expiring' | 'expired' | 'active'>('all');
+
+  // Form requests inbox state (Cloud Firestore)
+  const [formRequests, setFormRequests] = useState<FormRequestItem[]>([]);
+  const [requestsLoading, setRequestsLoading] = useState(false);
+  const [requestsError, setRequestsError] = useState('');
+  const [requestFilter, setRequestFilter] = useState<'all' | FormRequestStatus>('all');
+  const [confirmDeleteRequestId, setConfirmDeleteRequestId] = useState<string | null>(null);
+  const [updatingRequestId, setUpdatingRequestId] = useState<string | null>(null);
+
+  const loadFormRequests = async () => {
+    if (!isCloudAdminVerified) return;
+    setRequestsLoading(true);
+    setRequestsError('');
+    try {
+      const items = await fetchFormRequestsFromCloud();
+      setFormRequests(items);
+    } catch (err: any) {
+      setRequestsError(err?.message || 'फॉर्म मागण्या लोड करता आल्या नाहीत.');
+    } finally {
+      setRequestsLoading(false);
+    }
+  };
+
+  const [customerAccounts, setCustomerAccounts] = useState<CustomerAccountRecord[]>([]);
+  const [customersLoading, setCustomersLoading] = useState(false);
+  const [customersError, setCustomersError] = useState('');
+  const [busyCustomerUid, setBusyCustomerUid] = useState<string | null>(null);
+  const [confirmDeleteCustomerUid, setConfirmDeleteCustomerUid] = useState<string | null>(null);
+
+  const loadCustomerAccounts = async () => {
+    if (!isCloudAdminVerified) return;
+    setCustomersLoading(true);
+    setCustomersError('');
+    try {
+      const items = await fetchAllCustomerAccountsForAdmin();
+      setCustomerAccounts(items);
+    } catch (err: any) {
+      setCustomersError(err?.message || 'ऑनलाइन ग्राहक यादी लोड करता आली नाही.');
+    } finally {
+      setCustomersLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen && isAuthenticated && isCloudAdminVerified) {
+      void loadFormRequests();
+      void loadCustomerAccounts();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, isAuthenticated, isCloudAdminVerified]);
 
   if (!isOpen) return null;
 
@@ -504,10 +571,219 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
       `🔑 *आपला केंद्र आयडी (ID):* ${center.id}\n` +
       `🔒 *आपला पासवर्ड (Password):* ${center.password}\n` +
       `📅 *सबस्क्रिप्शन वैधता:* ${expiryStr}\n\n` +
-      `🌐 *पोर्टल लिंक:* https://maulidigitalsevakendrapathavedigar.blogspot.com\n` +
+      `🌐 *पोर्टल लिंक:* https://mauliservices.in\n` +
       `----------------------------------------\n` +
       `⚠️ हा आयडी व पासवर्ड सुरक्षित ठेवा.`;
     window.open(`https://wa.me/${fullMobile}?text=${encodeURIComponent(text)}`, '_blank');
+  };
+
+  const getDaysUntilExpiry = (center: SubscribedCenter): number | null => {
+    if (center.plan === 'lifetime') return null;
+    const exp = new Date(center.expiresAt);
+    if (Number.isNaN(exp.getTime())) return null;
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const expStart = new Date(exp.getFullYear(), exp.getMonth(), exp.getDate()).getTime();
+    return Math.round((expStart - todayStart) / (1000 * 60 * 60 * 24));
+  };
+
+  const getPlanPriceForCenter = (plan: SubscribedCenter['plan']): number => {
+    if (plan === 'monthly') return draft.payment.monthlyPlanPrice;
+    if (plan === 'quarterly') return draft.payment.quarterlyPlanPrice || 499;
+    if (plan === 'yearly') return draft.payment.yearlyPlanPrice;
+    return draft.payment.lifetimePlanPrice || 2999;
+  };
+
+  const getPlanLabelMr = (plan: SubscribedCenter['plan']): string => {
+    if (plan === 'monthly') return 'मासिक';
+    if (plan === 'quarterly') return 'त्रैमासिक';
+    if (plan === 'yearly') return 'वार्षिक';
+    return 'लाइफटाईम';
+  };
+
+  const buildWaNumber = (rawMobile: string): string | null => {
+    const clean = (rawMobile || '').replace(/\D/g, '');
+    if (clean.length < 10) return null;
+    if (clean.length === 10) return `91${clean}`;
+    if (clean.length === 12 && clean.startsWith('91')) return clean;
+    return clean.slice(-10).length === 10 ? `91${clean.slice(-10)}` : clean;
+  };
+
+  const buildRenewalWaUrl = (center: SubscribedCenter): string | null => {
+    const waNum = buildWaNumber(center.mobile);
+    if (!waNum) return null;
+    const daysLeft = getDaysUntilExpiry(center);
+    if (daysLeft === null) return null;
+    const expiryStr = new Date(center.expiresAt).toLocaleDateString('mr-IN');
+    const planLabel = getPlanLabelMr(center.plan);
+    const planPrice = getPlanPriceForCenter(center.plan);
+    const statusLine =
+      daysLeft < 0
+        ? `आपल्या केंद्राचे *${planLabel}* सबस्क्रिप्शन *${Math.abs(daysLeft)} दिवसांपूर्वी (${expiryStr})* संपले आहे.`
+        : daysLeft === 0
+        ? `आपल्या केंद्राचे *${planLabel}* सबस्क्रिप्शन *आज (${expiryStr})* संपत आहे.`
+        : `आपल्या केंद्राचे *${planLabel}* सबस्क्रिप्शन येत्या *${daysLeft} दिवसांत (${expiryStr})* संपणार आहे.`;
+    const text =
+      `*माऊली डिजिटल सेवा केंद्र - सबस्क्रिप्शन नूतनीकरण स्मरणपत्र*\n` +
+      `----------------------------------------\n` +
+      `नमस्कार ${center.ownerName || center.centerName},\n\n` +
+      `${statusLine}\n` +
+      `🏢 *केंद्र:* ${center.centerName}\n` +
+      `🔑 *केंद्र आयडी:* ${center.id}\n` +
+      `💰 *नूतनीकरण शुल्क (${planLabel}):* ₹${planPrice}\n\n` +
+      `सेवा अखंड सुरू ठेवण्यासाठी कृपया आजच नूतनीकरण करा.\n` +
+      `🌐 *पोर्टल:* https://mauliservices.in\n` +
+      `----------------------------------------\n` +
+      `पेमेंट केल्यावर स्क्रीनशॉट या नंबरवर पाठवा. धन्यवाद!`;
+    return `https://wa.me/${waNum}?text=${encodeURIComponent(text)}`;
+  };
+
+  const buildRequestReplyWaUrl = (req: FormRequestItem): string | null => {
+    const waNum = buildWaNumber(req.requesterMobile);
+    if (!waNum) return null;
+    const statusText =
+      req.status === 'done'
+        ? 'आता पूर्ण झाली असून पोर्टलवर उपलब्ध आहे'
+        : req.status === 'in_progress'
+        ? 'त्यावर सध्या काम सुरू आहे'
+        : 'आम्हाला मिळाली असून आम्ही लवकरच त्यावर काम करू';
+    const text =
+      `*माऊली डिजिटल सेवा केंद्र (mauliservices.in)*\n` +
+      `नमस्कार ${req.requesterName || 'मित्र'},\n\n` +
+      `तुम्ही सुचवलेली मागणी:\n` +
+      `📌 *${req.title}*\n` +
+      `स्थिती: ${statusText}.\n\n` +
+      `🌐 https://mauliservices.in\n` +
+      `तुमच्या सूचनेबद्दल मनापासून धन्यवाद!`;
+    return `https://wa.me/${waNum}?text=${encodeURIComponent(text)}`;
+  };
+
+  const handleUpdateRequestStatus = async (id: string, nextStatus: FormRequestStatus) => {
+    setUpdatingRequestId(id);
+    setRequestsError('');
+    try {
+      await updateFormRequestStatusInCloud(id, nextStatus);
+      setFormRequests((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, status: nextStatus } : item))
+      );
+    } catch (err: any) {
+      setRequestsError(err?.message || 'स्थिती अपडेट करता आली नाही.');
+    } finally {
+      setUpdatingRequestId(null);
+    }
+  };
+
+  const handleDeleteFormRequest = async (id: string) => {
+    setUpdatingRequestId(id);
+    setRequestsError('');
+    try {
+      await deleteFormRequestFromCloud(id);
+      setFormRequests((prev) => prev.filter((item) => item.id !== id));
+      setConfirmDeleteRequestId(null);
+    } catch (err: any) {
+      setRequestsError(err?.message || 'मागणी हटवता आली नाही.');
+    } finally {
+      setUpdatingRequestId(null);
+    }
+  };
+
+  const newRequestsCount = formRequests.filter((r) => r.status === 'new').length;
+  const expiringSoonCenters = subscribedCenters.filter((c) => {
+    const d = getDaysUntilExpiry(c);
+    return d !== null && d >= 0 && d <= 7;
+  });
+  const expiredCenters = subscribedCenters.filter((c) => {
+    const d = getDaysUntilExpiry(c);
+    return d !== null && d < 0;
+  });
+  const activeValidCenters = subscribedCenters.filter((c) => {
+    const d = getDaysUntilExpiry(c);
+    return c.status === 'active' && (d === null || d >= 0);
+  });
+  const filteredCenters = subscribedCenters.filter((c) => {
+    const d = getDaysUntilExpiry(c);
+    if (centerFilter === 'expiring') return d !== null && d >= 0 && d <= 7;
+    if (centerFilter === 'expired') return d !== null && d < 0;
+    if (centerFilter === 'active') return c.status === 'active' && (d === null || d >= 0);
+    return true;
+  });
+  const filteredRequests = formRequests.filter((r) =>
+    requestFilter === 'all' ? true : r.status === requestFilter
+  );
+
+  const handleExtendCustomer = async (acct: CustomerAccountRecord, unit: 'monthly' | 'yearly') => {
+    setBusyCustomerUid(acct.uid);
+    setCustomersError('');
+    try {
+      const nextExpiresAt = computePlanExpiryIso(unit, acct.expiresAt);
+      const nextPlan = unit === 'yearly' ? 'yearly' : acct.plan === 'free' ? 'monthly' : acct.plan;
+      await adminUpdateCustomerAccount(acct.uid, {
+        status: 'active',
+        plan: nextPlan,
+        expiresAt: nextExpiresAt,
+        grantedByAdmin: true
+      });
+      setCustomerAccounts((prev) =>
+        prev.map((c) =>
+          c.uid === acct.uid
+            ? { ...c, status: 'active', plan: nextPlan, expiresAt: nextExpiresAt, grantedByAdmin: true }
+            : c
+        )
+      );
+    } catch (err: any) {
+      setCustomersError(err?.message || 'मुदत वाढवता आली नाही.');
+    } finally {
+      setBusyCustomerUid(null);
+    }
+  };
+
+  const handleToggleCustomerStatus = async (acct: CustomerAccountRecord) => {
+    setBusyCustomerUid(acct.uid);
+    setCustomersError('');
+    try {
+      const nextStatus: 'active' | 'suspended' = acct.status === 'suspended' ? 'active' : 'suspended';
+      await adminUpdateCustomerAccount(acct.uid, { status: nextStatus });
+      setCustomerAccounts((prev) =>
+        prev.map((c) => (c.uid === acct.uid ? { ...c, status: nextStatus } : c))
+      );
+    } catch (err: any) {
+      setCustomersError(err?.message || 'खात्याची स्थिती बदलता आली नाही.');
+    } finally {
+      setBusyCustomerUid(null);
+    }
+  };
+
+  const handleDeleteCustomer = async (uid: string) => {
+    setBusyCustomerUid(uid);
+    setCustomersError('');
+    try {
+      await adminDeleteCustomerAccount(uid);
+      setCustomerAccounts((prev) => prev.filter((c) => c.uid !== uid));
+      setConfirmDeleteCustomerUid(null);
+    } catch (err: any) {
+      setCustomersError(err?.message || 'ग्राहक खाते हटवता आले नाही.');
+    } finally {
+      setBusyCustomerUid(null);
+    }
+  };
+
+  const buildCustomerWaReminderUrl = (acct: CustomerAccountRecord): string | null => {
+    const waNum = buildWaNumber(acct.mobile);
+    if (!waNum) return null;
+    const expStr =
+      acct.plan === 'lifetime'
+        ? 'लाइफटाईम'
+        : acct.expiresAt
+        ? new Date(acct.expiresAt).toLocaleDateString('mr-IN')
+        : '—';
+    const text =
+      `*माऊली डिजिटल सेवा केंद्र (mauliservices.in)*\n` +
+      `नमस्कार ${acct.ownerName || acct.centerName || 'मित्र'},\n\n` +
+      `तुमच्या ऑनलाइन खात्याचा सबस्क्रिप्शन प्लॅन: *${acct.plan}*\n` +
+      `वैधता: *${expStr}*\n\n` +
+      `सेवा अखंड सुरू ठेवण्यासाठी लॉगिन करून प्लॅन रिन्यू करा:\n` +
+      `🌐 https://mauliservices.in`;
+    return `https://wa.me/${waNum}?text=${encodeURIComponent(text)}`;
   };
 
   return (
@@ -833,6 +1109,27 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               >
                 <KeyRound className="w-4 h-4 text-red-600" />
                 <span>८. ॲडमीन ID-पासवर्ड व सुरक्षा</span>
+              </button>
+
+              {/* Tab 9: Customer Form Requests */}
+              <button
+                type="button"
+                onClick={() => setActiveTab('requests')}
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
+                  activeTab === 'requests'
+                    ? 'bg-amber-500 text-slate-950 shadow-xs font-black'
+                    : 'text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <MessageSquarePlus className="w-4 h-4 text-emerald-600" />
+                  <span>९. फॉर्म मागण्या</span>
+                </div>
+                {newRequestsCount > 0 && (
+                  <span className="text-[10px] bg-emerald-600 text-white px-1.5 py-0.2 rounded-full font-mono font-bold">
+                    {newRequestsCount}
+                  </span>
+                )}
               </button>
 
               {/* Quick Logout from Admin */}
@@ -2274,24 +2571,67 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                     </div>
                   )}
 
-                  {/* Summary Badges */}
-                  <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                    <div className="bg-slate-100 p-2.5 rounded-xl border border-slate-200 text-center">
-                      <div className="text-[11px] text-slate-500 font-bold">एकूण नोंदणीकृत केंद्रे</div>
-                      <div className="text-lg font-black text-slate-900 font-mono">{subscribedCenters.length}</div>
-                    </div>
-                    <div className="bg-emerald-50 p-2.5 rounded-xl border border-emerald-200 text-center">
-                      <div className="text-[11px] text-emerald-700 font-bold">सक्रिय सबस्क्रिप्शन</div>
-                      <div className="text-lg font-black text-emerald-700 font-mono">
-                        {subscribedCenters.filter((c) => c.status === 'active').length}
+                  {/* Summary Badges (Clickable Filters) */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setCenterFilter('all')}
+                      className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
+                        centerFilter === 'all'
+                          ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                          : 'bg-slate-100 text-slate-900 border-slate-200 hover:bg-slate-200/70'
+                      }`}
+                    >
+                      <div className={`text-[11px] font-bold ${centerFilter === 'all' ? 'text-slate-300' : 'text-slate-500'}`}>
+                        एकूण केंद्रे
                       </div>
-                    </div>
-                    <div className="bg-amber-50 p-2.5 rounded-xl border border-amber-200 text-center">
-                      <div className="text-[11px] text-amber-800 font-bold">१००% पेड गेटवे स्थिती</div>
-                      <div className="text-xs font-black text-amber-900 mt-1">
-                        {draft.payment.enforcePaidLogin ? '🔒 सक्रिय (सुरक्षित)' : '🔓 मोफत मोड'}
+                      <div className="text-lg font-black font-mono">{subscribedCenters.length}</div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setCenterFilter('expiring')}
+                      className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
+                        centerFilter === 'expiring'
+                          ? 'bg-amber-500 text-slate-950 border-amber-600 shadow-xs'
+                          : 'bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100'
+                      }`}
+                    >
+                      <div className={`text-[11px] font-bold ${centerFilter === 'expiring' ? 'text-amber-950' : 'text-amber-800'}`}>
+                        लवकरच संपणारे (७ दिवस)
                       </div>
-                    </div>
+                      <div className="text-lg font-black font-mono">{expiringSoonCenters.length}</div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setCenterFilter('expired')}
+                      className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
+                        centerFilter === 'expired'
+                          ? 'bg-rose-600 text-white border-rose-700 shadow-xs'
+                          : 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100'
+                      }`}
+                    >
+                      <div className={`text-[11px] font-bold ${centerFilter === 'expired' ? 'text-rose-100' : 'text-rose-700'}`}>
+                        मुदत संपलेले
+                      </div>
+                      <div className="text-lg font-black font-mono">{expiredCenters.length}</div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setCenterFilter('active')}
+                      className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
+                        centerFilter === 'active'
+                          ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs'
+                          : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                      }`}
+                    >
+                      <div className={`text-[11px] font-bold ${centerFilter === 'active' ? 'text-emerald-100' : 'text-emerald-700'}`}>
+                        सक्रिय प्लॅन
+                      </div>
+                      <div className="text-lg font-black font-mono">{activeValidCenters.length}</div>
+                    </button>
                   </div>
 
                   {/* Add Center Manually Form */}
@@ -2384,19 +2724,53 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
 
                   {/* Centers List */}
                   <div className="space-y-3">
-                    <h5 className="font-extrabold text-xs text-slate-700 uppercase tracking-wider">
-                      नोंदणीकृत केंद्रांची यादी ({subscribedCenters.length})
-                    </h5>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h5 className="font-extrabold text-xs text-slate-700 uppercase tracking-wider">
+                        नोंदणीकृत केंद्रांची यादी ({filteredCenters.length})
+                      </h5>
+                      {subscribedCenters.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                          {(
+                            [
+                              { id: 'all', label: `सर्व (${subscribedCenters.length})` },
+                              { id: 'expiring', label: `लवकरच संपणारे (${expiringSoonCenters.length})` },
+                              { id: 'expired', label: `मुदत संपलेले (${expiredCenters.length})` },
+                              { id: 'active', label: `सक्रिय (${activeValidCenters.length})` }
+                            ] as const
+                          ).map((chip) => (
+                            <button
+                              key={chip.id}
+                              type="button"
+                              onClick={() => setCenterFilter(chip.id)}
+                              className={`px-2.5 py-1 rounded-full font-bold border transition-colors cursor-pointer ${
+                                centerFilter === chip.id
+                                  ? 'bg-slate-900 text-white border-slate-900'
+                                  : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                              }`}
+                            >
+                              {chip.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
 
                     {subscribedCenters.length === 0 ? (
                       <div className="p-8 text-center bg-slate-50 rounded-2xl border border-slate-200 text-slate-500 text-xs">
                         अद्याप कोणतेही केंद्र नोंदणीकृत नाही. वरून "+ नवीन केंद्र स्वतः जोडा" बटण वापरून नवीन आयडी-पासवर्ड तयार करा.
                       </div>
+                    ) : filteredCenters.length === 0 ? (
+                      <div className="p-6 text-center bg-slate-50 rounded-2xl border border-slate-200 text-slate-500 text-xs">
+                        या फिल्टरमध्ये सध्या कोणतेही केंद्र नाही.
+                      </div>
                     ) : (
                       <div className="space-y-2.5">
-                        {subscribedCenters.map((center) => {
-                          const isExpired = new Date(center.expiresAt) < new Date() && center.plan !== 'lifetime';
+                        {filteredCenters.map((center) => {
+                          const daysLeft = getDaysUntilExpiry(center);
+                          const isExpired = daysLeft !== null && daysLeft < 0;
+                          const isExpiringSoon = daysLeft !== null && daysLeft >= 0 && daysLeft <= 7;
                           const isRevealed = revealedPasswords[center.id];
+                          const renewalWaUrl = buildRenewalWaUrl(center);
 
                           return (
                             <div
@@ -2490,11 +2864,58 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
 
                               {/* Action Buttons for Center */}
                               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
-                                <div className="text-[11px] text-slate-500">
-                                  वैधता: <b className="text-slate-700">{new Date(center.expiresAt).toLocaleDateString('mr-IN')}</b>
+                                <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                                  <span>
+                                    वैधता:{' '}
+                                    <b className="text-slate-700">
+                                      {center.plan === 'lifetime'
+                                        ? 'कायमस्वरूपी'
+                                        : new Date(center.expiresAt).toLocaleDateString('mr-IN')}
+                                    </b>
+                                  </span>
+                                  {center.plan === 'lifetime' ? (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                      <Crown className="w-3 h-3" />
+                                      लाइफटाईम
+                                    </span>
+                                  ) : isExpired && daysLeft !== null ? (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold bg-rose-100 text-rose-700 border border-rose-300">
+                                      <Clock className="w-3 h-3" />
+                                      {Math.abs(daysLeft)} दिवसांपूर्वी संपले
+                                    </span>
+                                  ) : isExpiringSoon && daysLeft !== null ? (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                                      <Clock className="w-3 h-3" />
+                                      {daysLeft === 0 ? 'आज संपणार!' : `${daysLeft} दिवस बाकी`}
+                                    </span>
+                                  ) : daysLeft !== null ? (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                      {daysLeft} दिवस बाकी
+                                    </span>
+                                  ) : null}
                                 </div>
 
                                 <div className="flex items-center gap-1.5 flex-wrap">
+                                  {/* WhatsApp Renewal Reminder Link */}
+                                  {renewalWaUrl && (
+                                    <a
+                                      href={renewalWaUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-[11px] shadow-2xs transition-colors ${
+                                        isExpired
+                                          ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                                          : isExpiringSoon
+                                          ? 'bg-amber-500 hover:bg-amber-600 text-slate-950'
+                                          : 'bg-teal-600 hover:bg-teal-700 text-white'
+                                      }`}
+                                      title="नूतनीकरणासाठी व्हॉट्सॲपवर स्मरणपत्र पाठवा"
+                                    >
+                                      <Send className="w-3 h-3" />
+                                      <span>WhatsApp रिमाइंडर</span>
+                                    </a>
+                                  )}
+
                                   {/* WhatsApp Credentials Button */}
                                   <button
                                     type="button"
@@ -2553,6 +2974,202 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                           );
                         })}
                       </div>
+                    )}
+                  </div>
+
+                  {/* Online Self-Registered Customers (Firebase Auth + MixPay Auto-Activation) */}
+                  <div className="pt-4 border-t border-slate-200 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h5 className="font-extrabold text-xs text-indigo-900 uppercase tracking-wider flex items-center gap-1.5">
+                          <Crown className="w-4 h-4 text-amber-500" />
+                          <span>ऑनलाइन ग्राहक खाती / MixPay सबस्क्राइबर ({customerAccounts.length})</span>
+                        </h5>
+                        <p className="text-[11px] text-slate-500">
+                          वेबसाईटवर स्वतः नोंदणी व MixPay पेमेंट करून सुरू झालेली ग्राहक खाती येथे दिसतात.
+                        </p>
+                      </div>
+                      {isCloudAdminVerified && (
+                        <button
+                          type="button"
+                          onClick={() => void loadCustomerAccounts()}
+                          disabled={customersLoading}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-[11px] font-bold cursor-pointer disabled:opacity-60"
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 ${customersLoading ? 'animate-spin' : ''}`} />
+                          <span>रिफ्रेश</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {!isCloudAdminVerified ? (
+                      <div className="p-4 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-xs">
+                        ऑनलाइन ग्राहक खाती पाहण्यासाठी कृपया वरून अधिकृत Google खात्याने लॉगिन करा.
+                      </div>
+                    ) : (
+                      <>
+                        {customersError && (
+                          <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+                            {customersError}
+                          </div>
+                        )}
+                        {customersLoading && customerAccounts.length === 0 ? (
+                          <div className="p-6 text-center bg-slate-50 rounded-xl border border-slate-200 text-slate-500 text-xs">
+                            ग्राहक खाती लोड होत आहेत...
+                          </div>
+                        ) : customerAccounts.length === 0 ? (
+                          <div className="p-6 text-center bg-slate-50 rounded-xl border border-slate-200 text-slate-500 text-xs">
+                            अद्याप कोणत्याही ग्राहकाने ऑनलाइन नोंदणी केलेली नाही.
+                          </div>
+                        ) : (
+                          <div className="space-y-2.5">
+                            {customerAccounts.map((acct) => {
+                              const activeNow = isActiveSubscriptionRecord(acct);
+                              const busy = busyCustomerUid === acct.uid;
+                              const waUrl = buildCustomerWaReminderUrl(acct);
+                              return (
+                                <div
+                                  key={acct.uid}
+                                  className={`p-3.5 rounded-2xl border space-y-2 ${
+                                    acct.status === 'suspended'
+                                      ? 'bg-rose-50/60 border-rose-200'
+                                      : activeNow
+                                      ? 'bg-emerald-50/40 border-emerald-200'
+                                      : 'bg-white border-slate-200'
+                                  }`}
+                                >
+                                  <div className="flex flex-wrap items-start justify-between gap-2">
+                                    <div className="space-y-0.5 text-xs">
+                                      <div className="font-extrabold text-slate-900">
+                                        {acct.centerName || acct.ownerName || acct.email}
+                                      </div>
+                                      <div className="text-slate-600 text-[11px] flex flex-wrap gap-x-3 gap-y-0.5">
+                                        {acct.ownerName && <span>{acct.ownerName}</span>}
+                                        {acct.email && <span>{acct.email}</span>}
+                                        {acct.mobile && <span className="font-mono">{acct.mobile}</span>}
+                                        {acct.village && <span>{acct.village}</span>}
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                      <span
+                                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                                          acct.status === 'suspended'
+                                            ? 'bg-rose-100 text-rose-700 border-rose-300'
+                                            : activeNow
+                                            ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                                            : 'bg-slate-100 text-slate-600 border-slate-300'
+                                        }`}
+                                      >
+                                        {acct.status === 'suspended'
+                                          ? 'स्थगित'
+                                          : activeNow
+                                          ? 'सक्रिय'
+                                          : acct.plan === 'free'
+                                          ? 'मोफत'
+                                          : 'मुदत संपली'}
+                                      </span>
+                                      <span className="text-[10px] bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold px-2 py-0.5 rounded-full uppercase">
+                                        {acct.plan}
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px]">
+                                    <div className="text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
+                                      <span>
+                                        वैधता:{' '}
+                                        <b className="text-slate-800">
+                                          {acct.plan === 'lifetime'
+                                            ? 'लाइफटाईम'
+                                            : acct.expiresAt
+                                            ? new Date(acct.expiresAt).toLocaleDateString('mr-IN')
+                                            : '—'}
+                                        </b>
+                                      </span>
+                                      {acct.amountPaid > 0 && (
+                                        <span className="font-mono">भरले: ₹{acct.amountPaid}</span>
+                                      )}
+                                      {acct.paymentReference && (
+                                        <span className="font-mono text-slate-400">{acct.paymentReference}</span>
+                                      )}
+                                    </div>
+
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      {waUrl && (
+                                        <a
+                                          href={waUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-teal-600 hover:bg-teal-700 text-white rounded-lg font-bold"
+                                        >
+                                          <Send className="w-3 h-3" />
+                                          <span>WhatsApp</span>
+                                        </a>
+                                      )}
+                                      <button
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() => void handleExtendCustomer(acct, 'monthly')}
+                                        className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 rounded-lg font-bold cursor-pointer disabled:opacity-60"
+                                      >
+                                        +१ महिना
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() => void handleExtendCustomer(acct, 'yearly')}
+                                        className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 rounded-lg font-bold cursor-pointer disabled:opacity-60"
+                                      >
+                                        +१ वर्ष
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() => void handleToggleCustomerStatus(acct)}
+                                        className={`px-2 py-1 rounded-lg font-bold border cursor-pointer disabled:opacity-60 ${
+                                          acct.status === 'suspended'
+                                            ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                                            : 'bg-amber-100 text-amber-900 border-amber-300'
+                                        }`}
+                                      >
+                                        {acct.status === 'suspended' ? 'सक्रिय करा' : 'स्थगित करा'}
+                                      </button>
+                                      {confirmDeleteCustomerUid === acct.uid ? (
+                                        <span className="inline-flex items-center gap-1">
+                                          <button
+                                            type="button"
+                                            disabled={busy}
+                                            onClick={() => void handleDeleteCustomer(acct.uid)}
+                                            className="px-2 py-1 bg-rose-600 text-white rounded-lg font-bold cursor-pointer"
+                                          >
+                                            होय
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => setConfirmDeleteCustomerUid(null)}
+                                            className="px-2 py-1 bg-slate-200 text-slate-800 rounded-lg font-bold cursor-pointer"
+                                          >
+                                            नाही
+                                          </button>
+                                        </span>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          onClick={() => setConfirmDeleteCustomerUid(acct.uid)}
+                                          className="p-1 text-slate-400 hover:text-rose-600 rounded-lg cursor-pointer"
+                                          title="खाते हटवा"
+                                        >
+                                          <Trash2 className="w-3.5 h-3.5" />
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
@@ -3436,6 +4053,224 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                       <span>ॲडमीन पॅनेलमधून लॉगआउट करा</span>
                     </button>
                   </div>
+                </div>
+              )}
+
+              {/* TAB 9: CUSTOMER FORM REQUESTS INBOX */}
+              {activeTab === 'requests' && (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2 border-b pb-2.5">
+                    <div>
+                      <h4 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
+                        <MessageSquarePlus className="w-5 h-5 text-emerald-600" />
+                        <span>ग्राहक फॉर्म मागण्या (Request Inbox)</span>
+                      </h4>
+                      <p className="text-xs text-slate-500">
+                        वापरकर्त्यांनी सुचवलेले नवीन फॉर्म्स, डिजिटल टूल्स आणि दुरुस्ती सूचना येथे दिसतात.
+                      </p>
+                    </div>
+                    {isCloudAdminVerified && (
+                      <button
+                        type="button"
+                        onClick={() => void loadFormRequests()}
+                        disabled={requestsLoading}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-bold cursor-pointer disabled:opacity-60"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${requestsLoading ? 'animate-spin' : ''}`} />
+                        <span>रिफ्रेश करा</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {!isCloudAdminVerified ? (
+                    <div className="p-5 rounded-2xl bg-sky-50 border border-sky-200 text-sky-950 text-xs space-y-1.5">
+                      <p className="font-extrabold">क्लाउड ॲडमीन लॉगिन आवश्यक आहे</p>
+                      <p className="text-sky-800">
+                        ग्राहकांच्या फॉर्म मागण्या पाहण्यासाठी कृपया वरील हिरव्या/निळ्या क्लाउड सिंक बॉक्समधून अधिकृत Google खात्याने लॉगिन करा.
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      {requestsError && (
+                        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold break-all whitespace-pre-wrap">
+                          {requestsError}
+                        </div>
+                      )}
+
+                      {/* Status Filter Chips */}
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                        {(
+                          [
+                            { id: 'all', label: `सर्व (${formRequests.length})` },
+                            { id: 'new', label: `नवीन (${formRequests.filter((r) => r.status === 'new').length})` },
+                            { id: 'in_progress', label: `काम चालू (${formRequests.filter((r) => r.status === 'in_progress').length})` },
+                            { id: 'done', label: `पूर्ण (${formRequests.filter((r) => r.status === 'done').length})` }
+                          ] as const
+                        ).map((chip) => (
+                          <button
+                            key={chip.id}
+                            type="button"
+                            onClick={() => setRequestFilter(chip.id)}
+                            className={`px-3 py-1.5 rounded-full font-bold border transition-colors cursor-pointer ${
+                              requestFilter === chip.id
+                                ? 'bg-slate-900 text-white border-slate-900'
+                                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                            }`}
+                          >
+                            {chip.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {requestsLoading && formRequests.length === 0 ? (
+                        <div className="p-8 text-center bg-slate-50 rounded-2xl border border-slate-200 text-slate-500 text-xs">
+                          मागण्या लोड होत आहेत...
+                        </div>
+                      ) : filteredRequests.length === 0 ? (
+                        <div className="p-8 text-center bg-slate-50 rounded-2xl border border-slate-200 text-slate-500 text-xs">
+                          सध्या या विभागात कोणतीही फॉर्म मागणी नाही.
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          {filteredRequests.map((req) => {
+                            const replyUrl = buildRequestReplyWaUrl(req);
+                            const catLabel =
+                              req.category === 'gov_form'
+                                ? 'नवीन शासकीय फॉर्म'
+                                : req.category === 'digital_tool'
+                                ? 'नवीन डिजिटल टूल'
+                                : req.category === 'correction'
+                                ? 'फॉर्म दुरुस्ती'
+                                : 'इतर सूचना';
+                            const dateStr = req.createdAtMs
+                              ? new Date(req.createdAtMs).toLocaleDateString('mr-IN', {
+                                  day: '2-digit',
+                                  month: 'short',
+                                  year: 'numeric'
+                                })
+                              : '—';
+                            const isBusy = updatingRequestId === req.id;
+
+                            return (
+                              <div
+                                key={req.id}
+                                className="p-3.5 rounded-2xl border border-slate-200 bg-white shadow-2xs space-y-2.5"
+                              >
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                  <div className="space-y-1">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                        {catLabel}
+                                      </span>
+                                      <span
+                                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                                          req.status === 'done'
+                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                            : req.status === 'in_progress'
+                                            ? 'bg-amber-50 text-amber-800 border-amber-300'
+                                            : 'bg-sky-50 text-sky-700 border-sky-200'
+                                        }`}
+                                      >
+                                        {req.status === 'done'
+                                          ? 'पूर्ण'
+                                          : req.status === 'in_progress'
+                                          ? 'काम चालू'
+                                          : 'नवीन'}
+                                      </span>
+                                      <span className="text-[10px] text-slate-400 font-mono">{dateStr}</span>
+                                    </div>
+                                    <h5 className="font-extrabold text-sm text-slate-900">{req.title}</h5>
+                                  </div>
+
+                                  <select
+                                    value={req.status}
+                                    disabled={isBusy}
+                                    onChange={(e) =>
+                                      void handleUpdateRequestStatus(
+                                        req.id,
+                                        e.target.value as FormRequestStatus
+                                      )
+                                    }
+                                    className="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-800 cursor-pointer disabled:opacity-60"
+                                  >
+                                    <option value="new">नवीन</option>
+                                    <option value="in_progress">काम चालू</option>
+                                    <option value="done">पूर्ण</option>
+                                  </select>
+                                </div>
+
+                                {req.details && (
+                                  <p className="text-xs text-slate-700 bg-slate-50 border border-slate-100 rounded-xl p-2.5 whitespace-pre-wrap">
+                                    {req.details}
+                                  </p>
+                                )}
+
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 text-[11px]">
+                                  <div className="flex flex-wrap items-center gap-3 text-slate-600">
+                                    {req.requesterName && (
+                                      <span>
+                                        नाव: <b className="text-slate-800">{req.requesterName}</b>
+                                      </span>
+                                    )}
+                                    {req.requesterMobile && (
+                                      <span className="font-mono">
+                                        मो.: <b className="text-slate-800">{req.requesterMobile}</b>
+                                      </span>
+                                    )}
+                                    <span className="font-mono text-slate-400">{req.id}</span>
+                                  </div>
+
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    {replyUrl && (
+                                      <a
+                                        href={replyUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[11px] transition-colors"
+                                      >
+                                        <Send className="w-3 h-3" />
+                                        <span>WhatsApp उत्तर</span>
+                                      </a>
+                                    )}
+
+                                    {confirmDeleteRequestId === req.id ? (
+                                      <div className="inline-flex items-center gap-1">
+                                        <button
+                                          type="button"
+                                          disabled={isBusy}
+                                          onClick={() => void handleDeleteFormRequest(req.id)}
+                                          className="px-2 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-bold text-[11px] cursor-pointer disabled:opacity-60"
+                                        >
+                                          होय, हटवा
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setConfirmDeleteRequestId(null)}
+                                          className="px-2 py-1 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-lg font-bold text-[11px] cursor-pointer"
+                                        >
+                                          नाही
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmDeleteRequestId(req.id)}
+                                        className="inline-flex items-center gap-1 px-2 py-1 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg font-bold text-[11px] cursor-pointer"
+                                        title="मागणी हटवा"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                        <span>हटवा</span>
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
+                  )}
                 </div>
               )}
 
