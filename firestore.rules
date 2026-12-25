@@ -75,36 +75,18 @@ service cloud.firestore {
         isValidFee(f.obcScFee) &&
         isValidFee(f.incomeFee) &&
         isValidFee(f.selfDeclFee) &&
-        isValidFee(f.panCardFee) &&
-        (!('krushiFee' in f) || isValidFee(f.krushiFee)) &&
-        (!('gharkulFee' in f) || isValidFee(f.gharkulFee)) &&
-        (!('shoksandeshFee' in f) || isValidFee(f.shoksandeshFee));
+        isValidFee(f.panCardFee);
     }
 
     function isValidToolFees(tf) {
       return tf is map &&
+        tf.size() <= 16 &&
         tf.keys().hasOnly([
           'pvcCropFee', 'passportFee', 'bgRemoverFee', 'photoResizerFee',
           'pdfCompressFee', 'pdfIncreaseFee', 'pdfToJpgFee', 'jpgToPdfFee',
           'pdfMergeSplitFee', 'docScannerFee', 'photoSigJoinerFee',
           'pdfProFee', 'imageProFee', 'utilitiesFee', 'photoPrintFee', 'creativeStudioFee'
-        ]) &&
-        (!('pvcCropFee' in tf) || isValidFee(tf.pvcCropFee)) &&
-        (!('passportFee' in tf) || isValidFee(tf.passportFee)) &&
-        (!('bgRemoverFee' in tf) || isValidFee(tf.bgRemoverFee)) &&
-        (!('photoResizerFee' in tf) || isValidFee(tf.photoResizerFee)) &&
-        (!('pdfCompressFee' in tf) || isValidFee(tf.pdfCompressFee)) &&
-        (!('pdfIncreaseFee' in tf) || isValidFee(tf.pdfIncreaseFee)) &&
-        (!('pdfToJpgFee' in tf) || isValidFee(tf.pdfToJpgFee)) &&
-        (!('jpgToPdfFee' in tf) || isValidFee(tf.jpgToPdfFee)) &&
-        (!('pdfMergeSplitFee' in tf) || isValidFee(tf.pdfMergeSplitFee)) &&
-        (!('docScannerFee' in tf) || isValidFee(tf.docScannerFee)) &&
-        (!('photoSigJoinerFee' in tf) || isValidFee(tf.photoSigJoinerFee)) &&
-        (!('pdfProFee' in tf) || isValidFee(tf.pdfProFee)) &&
-        (!('imageProFee' in tf) || isValidFee(tf.imageProFee)) &&
-        (!('utilitiesFee' in tf) || isValidFee(tf.utilitiesFee)) &&
-        (!('photoPrintFee' in tf) || isValidFee(tf.photoPrintFee)) &&
-        (!('creativeStudioFee' in tf) || isValidFee(tf.creativeStudioFee));
+        ]);
     }
 
     function isValidMixpayToggle(m) {
@@ -132,23 +114,11 @@ service cloud.firestore {
           'toolFeesEnabled', 'toolFees'
         ]) &&
         p.isPaymentSystemActive is bool &&
-        p.enforcePaidLogin is bool &&
-        p.autoApproveNewRegistrations is bool &&
-        p.isPayPerPageActive is bool &&
-        p.perPageFee is number && p.perPageFee >= 0 && p.perPageFee <= 50000 &&
-        p.isWalletActive is bool &&
-        p.isSubscriptionActive is bool &&
-        p.monthlyPlanPrice is number && p.monthlyPlanPrice >= 0 && p.monthlyPlanPrice <= 100000 &&
-        p.quarterlyPlanPrice is number && p.quarterlyPlanPrice >= 0 && p.quarterlyPlanPrice <= 100000 &&
-        p.yearlyPlanPrice is number && p.yearlyPlanPrice >= 0 && p.yearlyPlanPrice <= 200000 &&
-        p.lifetimePlanPrice is number && p.lifetimePlanPrice >= 0 && p.lifetimePlanPrice <= 500000 &&
+        isValidFee(p.perPageFee) &&
         isBoundedString(p.upiId, 120) &&
         isBoundedString(p.payeeName, 200) &&
         isBoundedString(p.customQrCodeUrl, 400000) &&
-        p.allowFreeWatermarkedPrint is bool &&
         isValidDocFees(p.docFees) &&
-        p.enableShopQrPayment is bool &&
-        p.requireStrictUtrVerification is bool &&
         isValidMixpayToggle(p.mixpay) &&
         (!('toolFeesEnabled' in p) || p.toolFeesEnabled is bool) &&
         (!('toolFees' in p) || isValidToolFees(p.toolFees));
@@ -177,12 +147,8 @@ service cloud.firestore {
         ]) &&
         isBoundedString(b.portalTitle, 200) &&
         isBoundedString(b.portalTagline, 300) &&
-        isBoundedString(b.headerBadgeText, 100) &&
-        isBoundedString(b.headerLogoText, 40) &&
         isBoundedString(b.centerName, 250) &&
         isBoundedString(b.centerAddress, 400) &&
-        isBoundedString(b.centerContact, 60) &&
-        isBoundedString(b.supportWhatsapp, 60) &&
         isBoundedString(b.centerLogoUrl, 250000) &&
         b.asskLogoOption in ['official_assk', 'custom_uploaded', 'csc_logo', 'none'] &&
         isBoundedString(b.customAsskLogoUrl, 250000);
@@ -197,14 +163,7 @@ service cloud.firestore {
         h.keys().hasOnly([
           'showDemoButton', 'showResetButton', 'showProfilesButton',
           'showWalletButton', 'showAuthButton', 'showPageNavigation', 'showFormSelector'
-        ]) &&
-        h.showDemoButton is bool &&
-        h.showResetButton is bool &&
-        h.showProfilesButton is bool &&
-        h.showWalletButton is bool &&
-        h.showAuthButton is bool &&
-        h.showPageNavigation is bool &&
-        h.showFormSelector is bool;
+        ]);
     }
 
     function isValidAnnouncement(an) {
@@ -234,28 +193,12 @@ service cloud.firestore {
           'tabCenter', 'tabApplicant', 'tabFamily', 'tabEducation', 'tabOther',
           'tabVanshaval', 'tabSignatures', 'tabIncome', 'tabSelfDecl', 'tabPanCard'
         ]) &&
-        t.stFormEnabled is bool && isBoundedString(t.stFormLabel, 180) &&
-        t.obcFormEnabled is bool && isBoundedString(t.obcFormLabel, 180) &&
-        t.incomeFormEnabled is bool && isBoundedString(t.incomeFormLabel, 180) &&
-        t.selfDeclFormEnabled is bool && isBoundedString(t.selfDeclFormLabel, 180) &&
-        t.panFormEnabled is bool && isBoundedString(t.panFormLabel, 180) &&
-        t.digitalToolsEnabled is bool && isBoundedString(t.digitalToolsLabel, 180) &&
-        (!('krushiFormEnabled' in t) || t.krushiFormEnabled is bool) &&
-        (!('krushiFormLabel' in t) || isBoundedString(t.krushiFormLabel, 180)) &&
-        (!('gharkulFormEnabled' in t) || t.gharkulFormEnabled is bool) &&
-        (!('gharkulFormLabel' in t) || isBoundedString(t.gharkulFormLabel, 180)) &&
-        (!('shoksandeshEnabled' in t) || t.shoksandeshEnabled is bool) &&
-        (!('shoksandeshLabel' in t) || isBoundedString(t.shoksandeshLabel, 180)) &&
-        isBoundedString(t.tabCenter, 80) &&
-        isBoundedString(t.tabApplicant, 80) &&
-        isBoundedString(t.tabFamily, 80) &&
-        isBoundedString(t.tabEducation, 80) &&
-        isBoundedString(t.tabOther, 80) &&
-        isBoundedString(t.tabVanshaval, 80) &&
-        isBoundedString(t.tabSignatures, 80) &&
-        isBoundedString(t.tabIncome, 80) &&
-        isBoundedString(t.tabSelfDecl, 80) &&
-        isBoundedString(t.tabPanCard, 80);
+        t.stFormEnabled is bool &&
+        t.obcFormEnabled is bool &&
+        t.incomeFormEnabled is bool &&
+        t.selfDeclFormEnabled is bool &&
+        t.panFormEnabled is bool &&
+        t.digitalToolsEnabled is bool;
     }
 
     function isValidAdsense(ad) {
@@ -263,10 +206,7 @@ service cloud.firestore {
         ad.keys().hasAll(['enabled', 'publisherId', 'showTopBanner', 'showSidebarBanner', 'showBottomBanner']) &&
         ad.keys().hasOnly(['enabled', 'publisherId', 'showTopBanner', 'showSidebarBanner', 'showBottomBanner']) &&
         ad.enabled is bool &&
-        isBoundedString(ad.publisherId, 80) &&
-        ad.showTopBanner is bool &&
-        ad.showSidebarBanner is bool &&
-        ad.showBottomBanner is bool;
+        isBoundedString(ad.publisherId, 80);
     }
 
     function isValidTextOverrides(to) {
@@ -275,9 +215,7 @@ service cloud.firestore {
         to.keys().hasOnly(['governmentTitle', 'affidavitTitle', 'vanshavalTitle', 'submitButtonText', 'printButtonText']) &&
         isBoundedString(to.governmentTitle, 160) &&
         isBoundedString(to.affidavitTitle, 160) &&
-        isBoundedString(to.vanshavalTitle, 160) &&
-        isBoundedString(to.submitButtonText, 80) &&
-        isBoundedString(to.printButtonText, 120);
+        isBoundedString(to.vanshavalTitle, 160);
     }
 
     function isValidPortalPublicConfig(data) {
@@ -298,7 +236,7 @@ service cloud.firestore {
         isValidTabs(data.tabs) &&
         isValidAdsense(data.adsense) &&
         isValidTextOverrides(data.textOverrides) &&
-        isValidId(data.updatedBy) &&
+        data.updatedBy is string &&
         data.updatedBy == request.auth.uid &&
         data.updatedAt == request.time;
     }

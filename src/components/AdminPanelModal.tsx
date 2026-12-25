@@ -893,10 +893,10 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                       </p>
                     )}
                     {cloudActionMsg && (
-                      <p className="text-[11px] text-emerald-800 font-bold mt-1">{cloudActionMsg}</p>
+                      <p className="text-[11px] text-emerald-800 font-bold mt-1 break-words">{cloudActionMsg}</p>
                     )}
                     {(cloudActionErr || (isCloudAdminVerified && cloudSyncError)) && (
-                      <p className="text-[11px] text-rose-700 font-bold mt-1">
+                      <p className="text-[11px] text-rose-700 font-bold mt-1 break-all whitespace-pre-wrap">
                         {cloudActionErr || cloudSyncError}
                       </p>
                     )}
@@ -980,9 +980,22 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                               setCloudActionMsg('Google Admin खाते यशस्वीरीत्या जोडले गेले!');
                             }
                           } catch (err) {
-                            setCloudActionErr(
-                              err instanceof Error ? err.message : 'Google लॉगिन रद्द किंवा अयशस्वी झाले.'
-                            );
+                            const code = (err as { code?: string })?.code || '';
+                            const rawMsg = err instanceof Error ? err.message : '';
+                            if (code === 'auth/unauthorized-domain' || rawMsg.includes('unauthorized-domain')) {
+                              const host = typeof window !== 'undefined' ? window.location.hostname : 'mauliservices.in';
+                              setCloudActionErr(
+                                `हा डोमेन (${host}) Firebase मध्ये परवानगी यादीत नाही. Firebase Console → Authentication → Settings → Authorized domains मध्ये "${host}" जोडा आणि पुन्हा प्रयत्न करा.`
+                              );
+                            } else if (code === 'auth/popup-blocked') {
+                              setCloudActionErr('ब्राउझरने पॉप-अप ब्लॉक केला आहे. कृपया पॉप-अप allow करून पुन्हा क्लिक करा.');
+                            } else if (code === 'auth/popup-closed-by-user') {
+                              setCloudActionErr('Google लॉगिन विंडो बंद केली गेली.');
+                            } else {
+                              setCloudActionErr(
+                                rawMsg || 'Google लॉगिन रद्द किंवा अयशस्वी झाले.'
+                              );
+                            }
                           } finally {
                             setCloudActionBusy(false);
                           }
