@@ -31,7 +31,8 @@ service cloud.firestore {
     function isBootstrappedAdmin() {
       return isVerified() &&
         request.auth.token.email is string &&
-        request.auth.token.email.lower() == 'prashantbhoye098@gmail.com';
+        (request.auth.token.email == 'prashantbhoye098@gmail.com' ||
+          request.auth.token.email.lower() == 'prashantbhoye098@gmail.com');
     }
 
     function isAdmin() {
@@ -43,6 +44,10 @@ service cloud.firestore {
 
     function isBoundedString(val, maxLen) {
       return val is string && val.size() <= maxLen;
+    }
+
+    function isValidFee(val) {
+      return val is number && val >= 0 && val <= 50000;
     }
 
     function isValidWatermark(w) {
@@ -62,12 +67,44 @@ service cloud.firestore {
     function isValidDocFees(f) {
       return f is map &&
         f.keys().hasAll(['stCasteFee', 'obcScFee', 'incomeFee', 'selfDeclFee', 'panCardFee']) &&
-        f.keys().hasOnly(['stCasteFee', 'obcScFee', 'incomeFee', 'selfDeclFee', 'panCardFee']) &&
-        f.stCasteFee is number && f.stCasteFee >= 0 && f.stCasteFee <= 50000 &&
-        f.obcScFee is number && f.obcScFee >= 0 && f.obcScFee <= 50000 &&
-        f.incomeFee is number && f.incomeFee >= 0 && f.incomeFee <= 50000 &&
-        f.selfDeclFee is number && f.selfDeclFee >= 0 && f.selfDeclFee <= 50000 &&
-        f.panCardFee is number && f.panCardFee >= 0 && f.panCardFee <= 50000;
+        f.keys().hasOnly([
+          'stCasteFee', 'obcScFee', 'incomeFee', 'selfDeclFee', 'panCardFee',
+          'krushiFee', 'gharkulFee', 'shoksandeshFee'
+        ]) &&
+        isValidFee(f.stCasteFee) &&
+        isValidFee(f.obcScFee) &&
+        isValidFee(f.incomeFee) &&
+        isValidFee(f.selfDeclFee) &&
+        isValidFee(f.panCardFee) &&
+        (!('krushiFee' in f) || isValidFee(f.krushiFee)) &&
+        (!('gharkulFee' in f) || isValidFee(f.gharkulFee)) &&
+        (!('shoksandeshFee' in f) || isValidFee(f.shoksandeshFee));
+    }
+
+    function isValidToolFees(tf) {
+      return tf is map &&
+        tf.keys().hasOnly([
+          'pvcCropFee', 'passportFee', 'bgRemoverFee', 'photoResizerFee',
+          'pdfCompressFee', 'pdfIncreaseFee', 'pdfToJpgFee', 'jpgToPdfFee',
+          'pdfMergeSplitFee', 'docScannerFee', 'photoSigJoinerFee',
+          'pdfProFee', 'imageProFee', 'utilitiesFee', 'photoPrintFee', 'creativeStudioFee'
+        ]) &&
+        (!('pvcCropFee' in tf) || isValidFee(tf.pvcCropFee)) &&
+        (!('passportFee' in tf) || isValidFee(tf.passportFee)) &&
+        (!('bgRemoverFee' in tf) || isValidFee(tf.bgRemoverFee)) &&
+        (!('photoResizerFee' in tf) || isValidFee(tf.photoResizerFee)) &&
+        (!('pdfCompressFee' in tf) || isValidFee(tf.pdfCompressFee)) &&
+        (!('pdfIncreaseFee' in tf) || isValidFee(tf.pdfIncreaseFee)) &&
+        (!('pdfToJpgFee' in tf) || isValidFee(tf.pdfToJpgFee)) &&
+        (!('jpgToPdfFee' in tf) || isValidFee(tf.jpgToPdfFee)) &&
+        (!('pdfMergeSplitFee' in tf) || isValidFee(tf.pdfMergeSplitFee)) &&
+        (!('docScannerFee' in tf) || isValidFee(tf.docScannerFee)) &&
+        (!('photoSigJoinerFee' in tf) || isValidFee(tf.photoSigJoinerFee)) &&
+        (!('pdfProFee' in tf) || isValidFee(tf.pdfProFee)) &&
+        (!('imageProFee' in tf) || isValidFee(tf.imageProFee)) &&
+        (!('utilitiesFee' in tf) || isValidFee(tf.utilitiesFee)) &&
+        (!('photoPrintFee' in tf) || isValidFee(tf.photoPrintFee)) &&
+        (!('creativeStudioFee' in tf) || isValidFee(tf.creativeStudioFee));
     }
 
     function isValidMixpayToggle(m) {
@@ -91,7 +128,8 @@ service cloud.firestore {
           'isPayPerPageActive', 'perPageFee', 'isWalletActive', 'isSubscriptionActive',
           'monthlyPlanPrice', 'quarterlyPlanPrice', 'yearlyPlanPrice', 'lifetimePlanPrice',
           'upiId', 'payeeName', 'customQrCodeUrl', 'allowFreeWatermarkedPrint',
-          'docFees', 'enableShopQrPayment', 'requireStrictUtrVerification', 'mixpay'
+          'docFees', 'enableShopQrPayment', 'requireStrictUtrVerification', 'mixpay',
+          'toolFeesEnabled', 'toolFees'
         ]) &&
         p.isPaymentSystemActive is bool &&
         p.enforcePaidLogin is bool &&
@@ -111,7 +149,9 @@ service cloud.firestore {
         isValidDocFees(p.docFees) &&
         p.enableShopQrPayment is bool &&
         p.requireStrictUtrVerification is bool &&
-        isValidMixpayToggle(p.mixpay);
+        isValidMixpayToggle(p.mixpay) &&
+        (!('toolFeesEnabled' in p) || p.toolFeesEnabled is bool) &&
+        (!('toolFees' in p) || isValidToolFees(p.toolFees));
     }
 
     function isValidAntiCopy(a) {
@@ -189,6 +229,8 @@ service cloud.firestore {
           'stFormEnabled', 'stFormLabel', 'obcFormEnabled', 'obcFormLabel',
           'incomeFormEnabled', 'incomeFormLabel', 'selfDeclFormEnabled', 'selfDeclFormLabel',
           'panFormEnabled', 'panFormLabel', 'digitalToolsEnabled', 'digitalToolsLabel',
+          'krushiFormEnabled', 'krushiFormLabel', 'gharkulFormEnabled', 'gharkulFormLabel',
+          'shoksandeshEnabled', 'shoksandeshLabel',
           'tabCenter', 'tabApplicant', 'tabFamily', 'tabEducation', 'tabOther',
           'tabVanshaval', 'tabSignatures', 'tabIncome', 'tabSelfDecl', 'tabPanCard'
         ]) &&
@@ -198,6 +240,12 @@ service cloud.firestore {
         t.selfDeclFormEnabled is bool && isBoundedString(t.selfDeclFormLabel, 180) &&
         t.panFormEnabled is bool && isBoundedString(t.panFormLabel, 180) &&
         t.digitalToolsEnabled is bool && isBoundedString(t.digitalToolsLabel, 180) &&
+        (!('krushiFormEnabled' in t) || t.krushiFormEnabled is bool) &&
+        (!('krushiFormLabel' in t) || isBoundedString(t.krushiFormLabel, 180)) &&
+        (!('gharkulFormEnabled' in t) || t.gharkulFormEnabled is bool) &&
+        (!('gharkulFormLabel' in t) || isBoundedString(t.gharkulFormLabel, 180)) &&
+        (!('shoksandeshEnabled' in t) || t.shoksandeshEnabled is bool) &&
+        (!('shoksandeshLabel' in t) || isBoundedString(t.shoksandeshLabel, 180)) &&
         isBoundedString(t.tabCenter, 80) &&
         isBoundedString(t.tabApplicant, 80) &&
         isBoundedString(t.tabFamily, 80) &&

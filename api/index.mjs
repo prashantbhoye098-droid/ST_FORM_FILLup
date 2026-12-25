@@ -9,6 +9,69 @@ const ALLOWED_IMAGE_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'im
 let cachedGeminiClient = null;
 let cachedGeminiKey = '';
 
+// Bounded sliding-window rate limiter (protects AI quota & login endpoints under high traffic)
+const RATE_LIMIT_BUCKETS = new Map();
+const RATE_LIMIT_MAX_KEYS = 20000;
+
+function getClientIp(req) {
+  const fwd = req.headers?.['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.trim()) {
+    return fwd.split(',')[0].trim().slice(0, 64);
+  }
+  const realIp = req.headers?.['x-real-ip'];
+  if (typeof realIp === 'string' && realIp.trim()) {
+    return realIp.trim().slice(0, 64);
+  }
+  return String(req.socket?.remoteAddress || 'unknown').slice(0, 64);
+}
+
+function checkRateLimit(bucketKey, maxRequests, windowMs) {
+  const now = Date.now();
+  if (RATE_LIMIT_BUCKETS.size > RATE_LIMIT_MAX_KEYS) {
+    for (const [k, entry] of RATE_LIMIT_BUCKETS) {
+      if (entry.resetAt <= now) RATE_LIMIT_BUCKETS.delete(k);
+    }
+    if (RATE_LIMIT_BUCKETS.size > RATE_LIMIT_MAX_KEYS) {
+      const oldestKey = RATE_LIMIT_BUCKETS.keys().next().value;
+      if (oldestKey) RATE_LIMIT_BUCKETS.delete(oldestKey);
+    }
+  }
+  const existing = RATE_LIMIT_BUCKETS.get(bucketKey);
+  if (!existing || existing.resetAt <= now) {
+    RATE_LIMIT_BUCKETS.set(bucketKey, { count: 1, resetAt: now + windowMs });
+    return { allowed: true, retryAfterSec: 0 };
+  }
+  if (existing.count >= maxRequests) {
+    return {
+      allowed: false,
+      retryAfterSec: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
+    };
+  }
+  existing.count += 1;
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+function enforceAiRateLimit(req, res, endpoint, maxPerMin, maxPerHour) {
+  const ip = getClientIp(req);
+  const minCheck = checkRateLimit(`${endpoint}:m:${ip}`, maxPerMin, 60 * 1000);
+  if (!minCheck.allowed) {
+    res.setHeader('Retry-After', String(minCheck.retryAfterSec));
+    sendJson(res, 429, {
+      error: `खूप जास्त AI विनंत्या आल्या आहेत. कृपया ${minCheck.retryAfterSec} सेकंदांनंतर पुन्हा प्रयत्न करा.`,
+    });
+    return false;
+  }
+  const hrCheck = checkRateLimit(`${endpoint}:h:${ip}`, maxPerHour, 60 * 60 * 1000);
+  if (!hrCheck.allowed) {
+    res.setHeader('Retry-After', String(hrCheck.retryAfterSec));
+    sendJson(res, 429, {
+      error: 'तासाची AI वापर मर्यादा पूर्ण झाली आहे. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा.',
+    });
+    return false;
+  }
+  return true;
+}
+
 function getGeminiClient() {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) return null;
@@ -1349,6 +1412,13 @@ export default async function handler(req, res) {
     // 7. POST /api/admin/auth/login
     if (pathname === '/api/admin/auth/login') {
       if (method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      const loginLimit = checkRateLimit(`admin-login:${getClientIp(req)}`, 12, 15 * 60 * 1000);
+      if (!loginLimit.allowed) {
+        res.setHeader('Retry-After', String(loginLimit.retryAfterSec));
+        return sendJson(res, 429, {
+          error: 'खूप जास्त चुकीचे प्रयत्न झाले आहेत. कृपया १५ मिनिटांनी पुन्हा प्रयत्न करा.',
+        });
+      }
       const status = getAdminAuthStatus();
       if (status.needsSetup) {
         return sendJson(res, 409, { error: 'प्रथम ॲडमीन पासवर्ड सेट करा.', needsSetup: true });
@@ -1489,6 +1559,7 @@ export default async function handler(req, res) {
     // 12. POST /api/ai/ocr (Marathi + English printed & handwritten OCR)
     if (pathname === '/api/ai/ocr') {
       if (method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      if (!enforceAiRateLimit(req, res, 'ocr', 15, 60)) return;
       const ai = getGeminiClient();
       if (!ai) {
         return sendJson(res, 503, {
@@ -1540,6 +1611,7 @@ export default async function handler(req, res) {
     // 13. POST /api/ai/write (Marathi/English formal application, resume, poster, text polish)
     if (pathname === '/api/ai/write') {
       if (method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      if (!enforceAiRateLimit(req, res, 'write', 20, 100)) return;
       const ai = getGeminiClient();
       if (!ai) {
         return sendJson(res, 503, {
@@ -1666,6 +1738,7 @@ export default async function handler(req, res) {
     // 14. POST /api/ai/photo-check (Passport / PAN / Exam photo compliance audit)
     if (pathname === '/api/ai/photo-check') {
       if (method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      if (!enforceAiRateLimit(req, res, 'photo-check', 15, 60)) return;
       const ai = getGeminiClient();
       if (!ai) {
         return sendJson(res, 503, {
@@ -1752,6 +1825,7 @@ export default async function handler(req, res) {
     // 15. POST /api/ai/translate (Marathi ↔ English translation & official govt tone polish)
     if (pathname === '/api/ai/translate') {
       if (method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      if (!enforceAiRateLimit(req, res, 'translate', 25, 120)) return;
       const ai = getGeminiClient();
       if (!ai) {
         return sendJson(res, 503, {

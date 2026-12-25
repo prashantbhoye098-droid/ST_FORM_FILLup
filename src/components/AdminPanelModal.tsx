@@ -2,6 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { AdminSettings, SubscribedCenter } from '../types/admin';
 import { compressImageToDataUrl } from '../lib/imageUtils';
 import {
+  PRIMARY_ADMIN_EMAIL,
+  signInAdminWithGoogle,
+  signOutAdminGoogle
+} from '../firebase';
+import {
   X,
   Lock,
   Unlock,
@@ -35,7 +40,9 @@ import {
   ExternalLink,
   Zap,
   Globe,
-  Download
+  Download,
+  Cloud,
+  RefreshCw
 } from 'lucide-react';
 
 interface AdminPanelModalProps {
@@ -51,6 +58,11 @@ interface AdminPanelModalProps {
   storageMode?: 'file' | 'ephemeral' | null;
   onAdminAuthenticated: (token: string, adminId: string) => void;
   onAdminLogout: () => void;
+  cloudAdminEmail?: string | null;
+  isCloudAdminVerified?: boolean;
+  cloudSyncStatus?: 'idle' | 'syncing' | 'synced' | 'error';
+  cloudSyncError?: string;
+  onSyncNowToCloud?: (draftToPush?: AdminSettings) => Promise<void>;
 }
 
 export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
@@ -65,8 +77,16 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   activeAdminId = 'admin',
   storageMode = null,
   onAdminAuthenticated,
-  onAdminLogout
+  onAdminLogout,
+  cloudAdminEmail = null,
+  isCloudAdminVerified = false,
+  cloudSyncStatus = 'idle',
+  cloudSyncError = '',
+  onSyncNowToCloud
 }) => {
+  const [cloudActionBusy, setCloudActionBusy] = useState(false);
+  const [cloudActionMsg, setCloudActionMsg] = useState('');
+  const [cloudActionErr, setCloudActionErr] = useState('');
   const isAuthenticated = Boolean(adminToken);
   const [adminIdInput, setAdminIdInput] = useState('admin');
   const [passwordInput, setPasswordInput] = useState('');
@@ -831,11 +851,167 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
 
             {/* Right Tab Content Panel */}
             <div className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-6">
-              {(authStatus.storageMode === 'ephemeral' || storageMode === 'ephemeral') && (
-                <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl text-xs text-amber-950 font-semibold">
-                  टीप: Vercel serverless सर्व्हर रीस्टार्ट झाल्यावर तात्पुरत्या फाइल्स रिसेट होऊ शकतात. सर्व कॉम्प्युटरवर कायमस्वरूपी सारखे दिसायला कायमस्वरूपी होस्टवर चालवा किंवा खालील सेटिंग्ज सेव्ह करा.
+              {/* Cloud Firestore Database Sync Bar */}
+              <div
+                className={`p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs ${
+                  isCloudAdminVerified
+                    ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                    : 'bg-sky-50 border-sky-200 text-sky-950'
+                }`}
+              >
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <Cloud
+                    className={`w-4 h-4 mt-0.5 shrink-0 ${
+                      isCloudAdminVerified ? 'text-emerald-600' : 'text-sky-600'
+                    }`}
+                  />
+                  <div className="min-w-0">
+                    <p className="font-extrabold flex items-center gap-1.5 flex-wrap">
+                      <span>क्लाउड डेटाबेस सिंक (Firebase Firestore)</span>
+                      {isCloudAdminVerified && cloudSyncStatus === 'synced' && (
+                        <span className="px-1.5 py-0.5 bg-emerald-200/80 text-emerald-900 rounded text-[10px] font-bold">
+                          सिंक चालू
+                        </span>
+                      )}
+                      {isCloudAdminVerified && cloudSyncStatus === 'syncing' && (
+                        <span className="px-1.5 py-0.5 bg-amber-200/80 text-amber-900 rounded text-[10px] font-bold">
+                          सिंक होत आहे...
+                        </span>
+                      )}
+                    </p>
+                    {isCloudAdminVerified ? (
+                      <p className="text-[11px] opacity-90 truncate">
+                        जोडलेले: <strong>{cloudAdminEmail}</strong> — सर्व सेटिंग्ज व केंद्र यादी कायमस्वरूपी क्लाउडवर सेव्ह होतात.
+                      </p>
+                    ) : cloudAdminEmail ? (
+                      <p className="text-[11px] text-rose-700 font-semibold">
+                        {cloudAdminEmail} हे अधिकृत Admin खाते नाही. कृपया <strong>{PRIMARY_ADMIN_EMAIL}</strong> ने लॉगिन करा.
+                      </p>
+                    ) : (
+                      <p className="text-[11px] opacity-85">
+                        १०k–१००k+ युजर्ससाठी सर्व सेटिंग्ज व केंद्रे कायमस्वरूपी क्लाउडवर सिंक करण्यासाठी Google Admin खात्याने जोडा.
+                      </p>
+                    )}
+                    {cloudActionMsg && (
+                      <p className="text-[11px] text-emerald-800 font-bold mt-1">{cloudActionMsg}</p>
+                    )}
+                    {(cloudActionErr || (isCloudAdminVerified && cloudSyncError)) && (
+                      <p className="text-[11px] text-rose-700 font-bold mt-1">
+                        {cloudActionErr || cloudSyncError}
+                      </p>
+                    )}
+                  </div>
                 </div>
-              )}
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {isCloudAdminVerified ? (
+                    <>
+                      {onSyncNowToCloud && (
+                        <button
+                          type="button"
+                          disabled={cloudActionBusy || cloudSyncStatus === 'syncing'}
+                          onClick={async () => {
+                            setCloudActionBusy(true);
+                            setCloudActionErr('');
+                            setCloudActionMsg('');
+                            try {
+                              await onSyncNowToCloud(draft);
+                              setCloudActionMsg('सर्व सेटिंग्ज आणि केंद्रे Firestore वर यशस्वीरीत्या सिंक झाली.');
+                            } catch (err) {
+                              setCloudActionErr(
+                                err instanceof Error ? err.message : 'सिंक करताना त्रुटी आली.'
+                              );
+                            } finally {
+                              setCloudActionBusy(false);
+                            }
+                          }}
+                          className="flex items-center gap-1 px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg font-bold text-[11px] transition-colors cursor-pointer"
+                        >
+                          <RefreshCw
+                            className={`w-3.5 h-3.5 ${
+                              cloudActionBusy || cloudSyncStatus === 'syncing' ? 'animate-spin' : ''
+                            }`}
+                          />
+                          <span>आत्ता सिंक करा</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={cloudActionBusy}
+                        onClick={async () => {
+                          setCloudActionBusy(true);
+                          setCloudActionErr('');
+                          setCloudActionMsg('');
+                          try {
+                            await signOutAdminGoogle();
+                            setCloudActionMsg('Google Cloud सिंक डिस्कनेक्ट झाले.');
+                          } catch (err) {
+                            setCloudActionErr(
+                              err instanceof Error ? err.message : 'डिस्कनेक्ट करताना त्रुटी आली.'
+                            );
+                          } finally {
+                            setCloudActionBusy(false);
+                          }
+                        }}
+                        className="px-2.5 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg font-bold text-[11px] transition-colors cursor-pointer"
+                      >
+                        डिस्कनेक्ट
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        disabled={cloudActionBusy}
+                        onClick={async () => {
+                          setCloudActionBusy(true);
+                          setCloudActionErr('');
+                          setCloudActionMsg('');
+                          try {
+                            const user = await signInAdminWithGoogle();
+                            if (
+                              user.email?.toLowerCase() !== PRIMARY_ADMIN_EMAIL.toLowerCase() ||
+                              !user.emailVerified
+                            ) {
+                              setCloudActionErr(
+                                `फक्त अधिकृत Admin (${PRIMARY_ADMIN_EMAIL}) खाते सिंक करू शकते.`
+                              );
+                            } else {
+                              setCloudActionMsg('Google Admin खाते यशस्वीरीत्या जोडले गेले!');
+                            }
+                          } catch (err) {
+                            setCloudActionErr(
+                              err instanceof Error ? err.message : 'Google लॉगिन रद्द किंवा अयशस्वी झाले.'
+                            );
+                          } finally {
+                            setCloudActionBusy(false);
+                          }
+                        }}
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white rounded-lg font-bold text-[11px] transition-colors cursor-pointer"
+                      >
+                        <Cloud className="w-3.5 h-3.5" />
+                        <span>{cloudActionBusy ? 'जोडत आहे...' : 'Google ने जोडा (Cloud सिंक)'}</span>
+                      </button>
+                      {cloudAdminEmail && (
+                        <button
+                          type="button"
+                          onClick={() => void signOutAdminGoogle()}
+                          className="px-2.5 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg font-bold text-[11px] cursor-pointer"
+                        >
+                          बाहेर पडा
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {!isCloudAdminVerified &&
+                (authStatus.storageMode === 'ephemeral' || storageMode === 'ephemeral') && (
+                  <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl text-xs text-amber-950 font-semibold">
+                    टीप: वरील <strong>“Google ने जोडा (Cloud सिंक)”</strong> वापरल्यास सर्व सेटिंग्ज व केंद्रे Vercel रीस्टार्ट झाल्यानंतरही कायमस्वरूपी सेव्ह राहतील.
+                  </div>
+                )}
               
               {/* TAB 1: WATERMARK CONTROLS */}
               {activeTab === 'watermark' && (

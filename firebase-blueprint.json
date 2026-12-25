@@ -11,7 +11,7 @@
         },
         "payment": {
           "type": "object",
-          "description": "Public payment toggles, UPI ID, payee name, QR code URL, pricing, and MixPay ON/OFF toggle (no secret keys)"
+          "description": "Public payment toggles, UPI ID, payee name, QR code URL, pricing, docFees (including optional krushiFee, gharkulFee, shoksandeshFee), optional toolFeesEnabled/toolFees map, and MixPay ON/OFF toggle (no secret keys)"
         },
         "antiCopy": {
           "type": "object",
@@ -31,7 +31,7 @@
         },
         "tabs": {
           "type": "object",
-          "description": "Enabled form categories and tab label text"
+          "description": "Enabled form categories (including optional krushiFormEnabled/Label, gharkulFormEnabled/Label, shoksandeshEnabled/Label) and tab label text"
         },
         "adsense": {
           "type": "object",

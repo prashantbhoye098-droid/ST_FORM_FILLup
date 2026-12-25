@@ -61,6 +61,15 @@ import { Footer } from './components/Footer';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { HowToUseDiagram, getFormDiagramConfig } from './components/HowToUseDiagram';
 import { SubscribedCenter } from './types/admin';
+import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
+import {
+  auth,
+  isVerifiedAdminUser,
+  fetchPublicPortalConfig,
+  savePublicPortalConfig,
+  fetchSubscribedCentersFromCloud,
+  syncSubscribedCentersToCloud
+} from './firebase';
 import {
   AccentTheme,
   ThemeMode,
@@ -360,6 +369,9 @@ export default function App() {
   const [adminToken, setAdminToken] = useState<string | null>(null);
   const [adminIdActive, setAdminIdActive] = useState<string>('admin');
   const [serverStorageMode, setServerStorageMode] = useState<'file' | 'ephemeral' | null>(null);
+  const [cloudAdminUser, setCloudAdminUser] = useState<FirebaseUser | null>(null);
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'error'>('idle');
+  const [cloudSyncError, setCloudSyncError] = useState<string>('');
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => readStoredThemeMode());
   const [accentTheme, setAccentTheme] = useState<AccentTheme>(() => readStoredAccentTheme());
 
@@ -460,31 +472,76 @@ export default function App() {
     };
   };
 
-  // Load shared public portal settings from server on every browser/computer
+  // Track verified Google Admin session for Cloud Firestore
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setCloudAdminUser(user);
+      if (!user) {
+        setCloudSyncStatus('idle');
+        setCloudSyncError('');
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // Load shared public portal settings from Cloud Firestore first (scales to 100k+ reads via CDN/cache), then fallback to server API
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/settings')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
+    (async () => {
+      const cloudConfig = await fetchPublicPortalConfig();
+      if (!cancelled && cloudConfig && typeof cloudConfig === 'object') {
+        setAdminSettings((prev) => mergeIncomingSettings(prev, cloudConfig));
+        setCloudSyncStatus('synced');
+      }
+      try {
+        const res = await fetch('/api/settings');
+        if (!res.ok) return;
+        const data = await res.json();
         if (cancelled || !data) return;
         if (data.storageMode === 'file' || data.storageMode === 'ephemeral') {
           setServerStorageMode(data.storageMode);
         }
-        if (data.settings && typeof data.settings === 'object') {
+        // Only apply server file config if Firestore doesn't already have a saved cloud config
+        if (!cloudConfig && data.settings && typeof data.settings === 'object') {
           setAdminSettings((prev) => mergeIncomingSettings(prev, data.settings));
         }
-      })
-      .catch(() => {
-        // Keep local cache fallback quietly if offline
-      });
+      } catch {
+        // Keep Firestore or local cache fallback quietly if offline
+      }
+    })();
     return () => {
       cancelled = true;
     };
   }, []);
 
-  // Load private subscribed centers once admin logs in via server Bearer token
+  // Load private subscribed centers from Cloud Firestore when verified Google admin signs in
+  useEffect(() => {
+    if (!cloudAdminUser || !isVerifiedAdminUser(cloudAdminUser)) return;
+    let cancelled = false;
+    setCloudSyncStatus('syncing');
+    fetchSubscribedCentersFromCloud()
+      .then((cloudCenters) => {
+        if (cancelled) return;
+        if (cloudCenters.length > 0) {
+          setSubscribedCenters(cloudCenters);
+        }
+        setCloudSyncStatus('synced');
+        setCloudSyncError('');
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setCloudSyncStatus('error');
+        setCloudSyncError(err instanceof Error ? err.message : 'Firestore डेटा वाचताना त्रुटी आली.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [cloudAdminUser]);
+
+  // Load private subscribed centers once admin logs in via server Bearer token (legacy/local server fallback)
   useEffect(() => {
     if (!adminToken) return;
+    if (cloudAdminUser && isVerifiedAdminUser(cloudAdminUser)) return;
     let cancelled = false;
     fetch('/api/centers', {
       headers: { Authorization: `Bearer ${adminToken}` }
@@ -502,34 +559,64 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [adminToken]);
+  }, [adminToken, cloudAdminUser]);
 
   const handleSaveAdminSettings = async (newSettings: AdminSettings): Promise<'server' | 'local'> => {
     setAdminSettings(newSettings);
-    if (!adminToken) {
-      return 'local';
+    let savedRemotely = false;
+    let lastErr: Error | null = null;
+
+    if (cloudAdminUser && isVerifiedAdminUser(cloudAdminUser)) {
+      try {
+        setCloudSyncStatus('syncing');
+        await savePublicPortalConfig(newSettings);
+        savedRemotely = true;
+        setCloudSyncStatus('synced');
+        setCloudSyncError('');
+      } catch (err) {
+        setCloudSyncStatus('error');
+        const msg = err instanceof Error ? err.message : 'Firestore सेव्ह करताना त्रुटी आली.';
+        setCloudSyncError(msg);
+        lastErr = err instanceof Error ? err : new Error(msg);
+      }
     }
-    const { adminId: _id, adminPassword: _pw, ...publicSettings } = newSettings;
-    const res = await fetch('/api/settings', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${adminToken}`
-      },
-      body: JSON.stringify({ settings: publicSettings })
-    });
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData?.error || 'सेटिंग्ज सेव्ह करताना त्रुटी आली.');
+
+    if (adminToken) {
+      const { adminId: _id, adminPassword: _pw, ...publicSettings } = newSettings;
+      try {
+        const res = await fetch('/api/settings', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`
+          },
+          body: JSON.stringify({ settings: publicSettings })
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          if (!savedRemotely) {
+            throw new Error(errData?.error || 'सेटिंग्ज सेव्ह करताना त्रुटी आली.');
+          }
+        } else {
+          const data = await res.json().catch(() => null);
+          if (data?.storageMode === 'file' || data?.storageMode === 'ephemeral') {
+            setServerStorageMode(data.storageMode);
+          }
+          if (data?.settings && !savedRemotely) {
+            setAdminSettings((prev) => mergeIncomingSettings(prev, data.settings));
+          }
+          savedRemotely = true;
+        }
+      } catch (err) {
+        if (!savedRemotely) {
+          lastErr = err instanceof Error ? err : new Error('सेटिंग्ज सेव्ह करताना त्रुटी आली.');
+        }
+      }
     }
-    const data = await res.json().catch(() => null);
-    if (data?.storageMode === 'file' || data?.storageMode === 'ephemeral') {
-      setServerStorageMode(data.storageMode);
-    }
-    if (data?.settings) {
-      setAdminSettings((prev) => mergeIncomingSettings(prev, data.settings));
-    }
-    return 'server';
+
+    if (savedRemotely) return 'server';
+    if (lastErr) throw lastErr;
+    return 'local';
   };
 
   const handleResetAdminSettings = async (): Promise<'server' | 'local'> => {
@@ -537,7 +624,20 @@ export default function App() {
   };
 
   const handleUpdateSubscribedCenters = (centers: SubscribedCenter[]) => {
+    const prevCenters = subscribedCentersRef.current;
     setSubscribedCenters(centers);
+    if (cloudAdminUser && isVerifiedAdminUser(cloudAdminUser)) {
+      setCloudSyncStatus('syncing');
+      void syncSubscribedCentersToCloud(prevCenters, centers)
+        .then(() => {
+          setCloudSyncStatus('synced');
+          setCloudSyncError('');
+        })
+        .catch((err) => {
+          setCloudSyncStatus('error');
+          setCloudSyncError(err instanceof Error ? err.message : 'केंद्र डेटा सिंक करताना त्रुटी आली.');
+        });
+    }
     if (adminToken) {
       void fetch('/api/centers', {
         method: 'POST',
@@ -549,6 +649,30 @@ export default function App() {
       }).catch(() => {
         // Ignore transient errors
       });
+    }
+  };
+
+  const handleSyncNowToCloud = async (draftToPush?: AdminSettings): Promise<void> => {
+    if (!cloudAdminUser || !isVerifiedAdminUser(cloudAdminUser)) {
+      throw new Error('कृपया प्रथम अधिकृत Admin Google खात्याने लॉगिन करा.');
+    }
+    setCloudSyncStatus('syncing');
+    setCloudSyncError('');
+    try {
+      await savePublicPortalConfig(draftToPush || adminSettings);
+      const existingCloudCenters = await fetchSubscribedCentersFromCloud();
+      // Preserve immutable registeredAt on already-existing cloud centers
+      const cloudRegById = new Map(existingCloudCenters.map((c) => [c.id, c.registeredAt]));
+      const mergedForPush = subscribedCentersRef.current.map((c) =>
+        cloudRegById.has(c.id) ? { ...c, registeredAt: cloudRegById.get(c.id)! } : c
+      );
+      await syncSubscribedCentersToCloud(existingCloudCenters, mergedForPush);
+      setCloudSyncStatus('synced');
+    } catch (err) {
+      setCloudSyncStatus('error');
+      const msg = err instanceof Error ? err.message : 'Cloud सिंक अयशस्वी झाले.';
+      setCloudSyncError(msg);
+      throw err;
     }
   };
 
@@ -1945,6 +2069,11 @@ export default function App() {
           setAdminIdActive(adminId);
         }}
         onAdminLogout={() => setAdminToken(null)}
+        cloudAdminEmail={cloudAdminUser?.email || null}
+        isCloudAdminVerified={isVerifiedAdminUser(cloudAdminUser)}
+        cloudSyncStatus={cloudSyncStatus}
+        cloudSyncError={cloudSyncError}
+        onSyncNowToCloud={handleSyncNowToCloud}
       />
 
       {/* Google User Profile & Login Modal */}
