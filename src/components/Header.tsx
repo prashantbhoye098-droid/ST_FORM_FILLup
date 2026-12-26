@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { AccentTheme, ACCENT_THEMES, ThemeMode } from '../utils/theme';
 import { PWAInstallButton } from './PWAInstallButton';
+import { LanguageSwitcher, useLanguage } from '../i18n/LanguageContext';
 
 interface HeaderProps {
   isHomeView: boolean;
@@ -80,6 +81,7 @@ export const Header: React.FC<HeaderProps> = ({
   onSelectAccentTheme
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { t } = useLanguage();
 
   const activeLogoUrl =
     adminSettings.branding.customAsskLogoUrl ||
@@ -93,13 +95,17 @@ export const Header: React.FC<HeaderProps> = ({
       ? 'MAULISERVICES.IN'
       : rawTitle;
   const themeLabel =
-    themeMode === 'auto' ? 'Auto' : themeMode === 'dark' ? 'Night' : 'Day';
+    themeMode === 'auto'
+      ? t.header.themeAuto
+      : themeMode === 'dark'
+      ? t.header.themeNight
+      : t.header.themeDay;
   const themeTitle =
     themeMode === 'auto'
-      ? 'थीम: ऑटो (सिस्टमनुसार) — बदलण्यासाठी क्लिक करा'
+      ? t.header.themeAutoTitle
       : themeMode === 'dark'
-      ? 'थीम: नाईट मोड — ऑटो करण्यासाठी क्लिक करा'
-      : 'थीम: डे मोड — नाईट मोड करण्यासाठी क्लिक करा';
+      ? t.header.themeNightTitle
+      : t.header.themeDayTitle;
 
   const isToolsView = !isHomeView && currentCategory === 'DIGITAL_TOOLS';
   const isFormView = !isHomeView && currentCategory !== 'DIGITAL_TOOLS';
@@ -118,7 +124,7 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={() => handleMobileAction(onGoHome)}
             className="flex items-center gap-2.5 text-left cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-lg"
-            title="MAULISERVICES.IN होम पेज"
+            title={t.header.homeTitle}
           >
             <div
               className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg font-black flex items-center justify-center text-xs sm:text-sm font-mono shrink-0 overflow-hidden ${
@@ -159,7 +165,7 @@ export const Header: React.FC<HeaderProps> = ({
                   isHomeView ? 'text-amber-300 border-b-2 border-amber-400' : 'text-slate-300'
                 }`}
               >
-                होम
+                {t.header.home}
               </button>
               {(adminSettings.tabs.digitalToolsEnabled ?? true) && (
                 <button
@@ -169,7 +175,7 @@ export const Header: React.FC<HeaderProps> = ({
                     isToolsView ? 'text-amber-300 border-b-2 border-amber-400' : 'text-slate-300'
                   }`}
                 >
-                  डिजिटल टूल्स
+                  {t.header.tools}
                 </button>
               )}
               <button
@@ -177,7 +183,7 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={onOpenForms}
                 className="py-1 cursor-pointer text-slate-300 transition-colors hover:text-amber-300"
               >
-                दाखले फॉर्म्स
+                {t.header.forms}
               </button>
               {onOpenGuides && (
                 <button
@@ -185,7 +191,7 @@ export const Header: React.FC<HeaderProps> = ({
                   onClick={onOpenGuides}
                   className="py-1 cursor-pointer text-slate-300 transition-colors hover:text-amber-300"
                 >
-                  मार्गदर्शक
+                  {t.header.guides}
                 </button>
               )}
             </nav>
@@ -198,10 +204,10 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 onClick={onGoHome}
                 className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:text-white hover:bg-slate-800 border border-slate-700 cursor-pointer whitespace-nowrap"
-                title="होम पेजवर परत जा"
+                title={t.header.backHomeTitle}
               >
                 <Home className="w-3.5 h-3.5" />
-                <span>होम</span>
+                <span>{t.header.home}</span>
               </button>
 
               {(adminSettings.headerButtons?.showFormSelector ?? true) && (
@@ -262,7 +268,7 @@ export const Header: React.FC<HeaderProps> = ({
                   className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer whitespace-nowrap"
                 >
                   <Wrench className="w-3.5 h-3.5 text-amber-300" />
-                  <span>टूल्स हब</span>
+                  <span>{t.header.toolsHubBtn}</span>
                 </button>
               )}
             </>
@@ -281,7 +287,7 @@ export const Header: React.FC<HeaderProps> = ({
                   : 'text-slate-300 hover:text-white hover:bg-slate-800'
               }`}
             >
-              सर्व ({totalPages})
+              {t.header.allPages} ({totalPages})
             </button>
             {Array.from({ length: totalPages }, (_, i) => i + 1).map((num) => (
               <button
@@ -302,6 +308,7 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Right: Actions */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <LanguageSwitcher variant="header" />
           <PWAInstallButton variant="header" />
           {/* Auto / Day / Night Toggle */}
           <button
@@ -336,11 +343,11 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   type="button"
                   onClick={onOpenProfiles}
-                  title="जतन केलेले गाव निवडा किंवा सेव्ह करा"
+                  title={t.header.villagesTitle}
                   className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <MapPin className="w-3.5 h-3.5 text-indigo-300" />
-                  <span>गावे</span>
+                  <span>{t.header.villages}</span>
                 </button>
               )}
 
@@ -352,7 +359,7 @@ export const Header: React.FC<HeaderProps> = ({
                   className="hidden lg:inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:text-white hover:bg-slate-800 border border-slate-700 cursor-pointer"
                 >
                   <User className="w-3.5 h-3.5" />
-                  <span>लॉगिन</span>
+                  <span>{t.header.login}</span>
                 </button>
               )}
 
@@ -360,7 +367,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   type="button"
                   onClick={onLoadDemo}
-                  title="नमुना माहिती भरा"
+                  title={t.header.demoTitle}
                   className="hidden md:inline-flex p-1.5 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-amber-400" />
@@ -371,7 +378,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   type="button"
                   onClick={onReset}
-                  title="सर्व फॉर्म रिकामा करा"
+                  title={t.header.resetTitle}
                   className="hidden md:inline-flex p-1.5 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
@@ -393,8 +400,8 @@ export const Header: React.FC<HeaderProps> = ({
               }`}
             >
               <Crown className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{isProSubscriber ? 'प्रो सक्रिय' : 'लॉगिन / प्लॅन घ्या'}</span>
-              <span className="sm:hidden">{isProSubscriber ? 'प्रो' : 'प्लॅन'}</span>
+              <span className="hidden sm:inline">{isProSubscriber ? t.header.proActive : t.header.loginPlan}</span>
+              <span className="sm:hidden">{isProSubscriber ? t.header.proShort : t.header.planShort}</span>
             </button>
           )}
 
@@ -402,7 +409,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onOpenAdmin}
-            title="मास्टर ॲडमीन लॉगिन व कंट्रोल पॅनेल"
+            title={t.header.adminTitle}
             className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
               isHomeView || isToolsView
                 ? 'bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700'
@@ -410,7 +417,7 @@ export const Header: React.FC<HeaderProps> = ({
             }`}
           >
             <KeyRound className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">ॲडमीन</span>
+            <span className="hidden sm:inline">{t.header.admin}</span>
           </button>
 
           {/* Print PDF button only in Form Workspace */}
@@ -419,10 +426,10 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={onPrintAll}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-black text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-lg shadow-sm transition-colors whitespace-nowrap cursor-pointer"
-              title="पेमेंट करून वॉटरमार्कशिवाय प्रिंट करा किंवा PDF डाउनलोड करा"
+              title={t.header.printPdfBtn}
             >
               <Printer className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{adminSettings.textOverrides.printButtonText || 'PDF डाउनलोड / प्रिंट'}</span>
+              <span className="hidden sm:inline">{t.header.printPdfBtn}</span>
               <span className="sm:hidden">PDF</span>
             </button>
           )}
@@ -431,7 +438,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
-            aria-label={mobileMenuOpen ? 'मेनू बंद करा' : 'मेनू उघडा'}
+            aria-label={mobileMenuOpen ? t.header.menuClose : t.header.menuOpen}
             className="md:hidden inline-flex items-center justify-center p-2 rounded-lg text-slate-200 hover:text-white bg-slate-800 border border-slate-700 cursor-pointer"
           >
             {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
@@ -449,7 +456,7 @@ export const Header: React.FC<HeaderProps> = ({
               className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-white bg-slate-800 hover:bg-slate-700 text-left cursor-pointer"
             >
               <Home className="w-4 h-4 text-amber-400" />
-              <span>होम पेज</span>
+              <span>{t.header.mobileHome}</span>
             </button>
             {(adminSettings.tabs.digitalToolsEnabled ?? true) && (
               <button
@@ -458,7 +465,7 @@ export const Header: React.FC<HeaderProps> = ({
                 className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-white bg-slate-800 hover:bg-slate-700 text-left cursor-pointer"
               >
                 <Wrench className="w-4 h-4 text-sky-400" />
-                <span>डिजिटल सेवा टूल्स (५०+)</span>
+                <span>{t.header.mobileTools}</span>
               </button>
             )}
             <button
@@ -467,7 +474,7 @@ export const Header: React.FC<HeaderProps> = ({
               className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-white bg-slate-800 hover:bg-slate-700 text-left cursor-pointer"
             >
               <FileText className="w-4 h-4 text-emerald-400" />
-              <span>मराठी डिजिटल फॉर्म्स</span>
+              <span>{t.header.mobileForms}</span>
             </button>
             {onOpenGuides && (
               <button
@@ -476,7 +483,7 @@ export const Header: React.FC<HeaderProps> = ({
                 className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-white bg-slate-800 hover:bg-slate-700 text-left cursor-pointer"
               >
                 <BookOpen className="w-4 h-4 text-amber-300" />
-                <span>दाखले माहिती व मार्गदर्शक</span>
+                <span>{t.header.mobileGuides}</span>
               </button>
             )}
             {onOpenCustomerPortal && (
@@ -488,7 +495,7 @@ export const Header: React.FC<HeaderProps> = ({
                 }`}
               >
                 <Crown className="w-4 h-4 text-amber-300" />
-                <span>{isProSubscriber ? 'माझे प्रो खाते (सक्रिय)' : 'ग्राहक लॉगिन / प्लॅन घ्या'}</span>
+                <span>{isProSubscriber ? t.header.mobileProActive : t.header.mobileCustomerPlan}</span>
               </button>
             )}
             <PWAInstallButton variant="drawer" onAction={() => setMobileMenuOpen(false)} />
@@ -496,7 +503,7 @@ export const Header: React.FC<HeaderProps> = ({
 
           {isFormView && (
             <div className="pt-3 border-t border-slate-800 space-y-2.5">
-              <label className="block text-[11px] font-semibold text-slate-400">फॉर्म बदला:</label>
+              <label className="block text-[11px] font-semibold text-slate-400">{t.header.mobileChangeForm}</label>
               <select
                 value={currentCategory}
                 onChange={(e) => handleMobileAction(() => onSelectCategory(e.target.value as FormCategory))}
@@ -543,29 +550,31 @@ export const Header: React.FC<HeaderProps> = ({
                   onClick={() => handleMobileAction(onOpenProfiles)}
                   className="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800 text-slate-200 cursor-pointer"
                 >
-                  गावे
+                  {t.header.villages}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleMobileAction(onLoadDemo)}
                   className="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800 text-amber-300 cursor-pointer"
                 >
-                  नमुना भरा
+                  {t.header.mobileSample}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleMobileAction(onReset)}
                   className="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800 text-slate-200 cursor-pointer"
                 >
-                  रीसेट
+                  {t.header.mobileReset}
                 </button>
               </div>
             </div>
           )}
 
+          <LanguageSwitcher variant="drawer" />
+
           {/* Accent Theme Swatches inside Mobile Menu */}
           <div className="pt-3 border-t border-slate-800">
-            <p className="text-[11px] font-semibold text-slate-400 mb-2">रंग थीम निवडा:</p>
+            <p className="text-[11px] font-semibold text-slate-400 mb-2">{t.header.mobileThemeColor}</p>
             <div className="flex flex-wrap gap-2">
               {ACCENT_THEMES.map((t) => {
                 const isSelected = accentTheme === t.id;

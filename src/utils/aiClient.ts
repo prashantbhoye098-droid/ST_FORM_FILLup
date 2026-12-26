@@ -118,6 +118,45 @@ export async function runAiTranslate(
   return data.translatedText || '';
 }
 
+export interface AiDocDetectResult {
+  found: boolean;
+  docType: 'aadhaar_front' | 'aadhaar_back' | 'pan' | 'voter' | 'dl' | 'id_card' | 'document' | 'other';
+  corners: [
+    { x: number; y: number },
+    { x: number; y: number },
+    { x: number; y: number },
+    { x: number; y: number },
+  ];
+  rotationDeg: 0 | 90 | 180 | 270;
+  confidence: number;
+  note: string;
+}
+
+export async function runAiDetectDoc(
+  imageBase64: string,
+  mimeType = 'image/jpeg',
+  hint: 'document' | 'id_card' = 'document',
+  timeoutMs = 4500
+): Promise<AiDocDetectResult> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch('/api/ai/detect-doc', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageBase64, mimeType, hint }),
+      signal: controller.signal,
+    });
+    const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!res.ok || !data.result) {
+      throw new Error(typeof data.error === 'string' ? data.error : 'Detect failed');
+    }
+    return data.result as AiDocDetectResult;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 /** Downscales a data URL image so it stays crisp for OCR/vision while comfortably under 4MB JSON limit. */
 export async function prepareImageForAi(
   dataUrl: string,

@@ -10,6 +10,7 @@ import {
   Heart,
   MessageSquarePlus
 } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext';
 
 interface FooterProps {
   adminSettings: AdminSettings;
@@ -30,6 +31,7 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenGuides,
   onOpenFormRequest
 }) => {
+  const { t } = useLanguage();
   const centerName = adminSettings.branding.centerName || 'माऊली डिजिटल सेवा केंद्र';
   const centerAddress = adminSettings.branding.centerAddress || 'मु.पो. पठावे दिगर, ता. बागलाण, जि. नाशिक - ४२३३०१';
   const centerContact = adminSettings.branding.centerContact || '७०८३०३४६०७';
@@ -76,7 +78,7 @@ export const Footer: React.FC<FooterProps> = ({
             prashantbhoye098@gmail.com
           </a>
           <span className="text-slate-600 hidden sm:inline">•</span>
-          <span className="text-slate-400 text-[11px] font-mono">मो. {centerContact}</span>
+          <span className="text-slate-400 text-[11px] font-mono">{t.footer.mobilePrefix} {centerContact}</span>
         </div>
 
         {/* Right: Compliance & Legal Links for Google AdSense Approval */}
@@ -89,7 +91,7 @@ export const Footer: React.FC<FooterProps> = ({
                 className="text-emerald-400 hover:text-emerald-300 font-bold transition-colors cursor-pointer flex items-center gap-1 hover:underline"
               >
                 <MessageSquarePlus className="w-3.5 h-3.5" />
-                <span>नवीन फॉर्म सुचवा</span>
+                <span>{t.footer.suggestForm}</span>
               </button>
               <span className="text-slate-700 hidden sm:inline">|</span>
             </>
@@ -101,7 +103,7 @@ export const Footer: React.FC<FooterProps> = ({
             className="text-amber-400 hover:text-amber-300 font-bold transition-colors cursor-pointer flex items-center gap-1 hover:underline"
           >
             <BookOpen className="w-3.5 h-3.5" />
-            <span>मार्गदर्शक व FAQ</span>
+            <span>{t.footer.guidesFaq}</span>
           </button>
 
           <span className="text-slate-700 hidden sm:inline">|</span>
@@ -112,7 +114,7 @@ export const Footer: React.FC<FooterProps> = ({
             className="text-slate-300 hover:text-white transition-colors cursor-pointer flex items-center gap-1 hover:underline"
           >
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Privacy Policy</span>
+            <span>{t.footer.privacy}</span>
           </button>
 
           <span className="text-slate-700 hidden sm:inline">|</span>
@@ -123,7 +125,7 @@ export const Footer: React.FC<FooterProps> = ({
             className="text-slate-300 hover:text-white transition-colors cursor-pointer flex items-center gap-1 hover:underline"
           >
             <Scale className="w-3.5 h-3.5 text-indigo-400" />
-            <span>Terms & Conditions</span>
+            <span>{t.footer.terms}</span>
           </button>
 
           <span className="text-slate-700 hidden sm:inline">|</span>
@@ -134,7 +136,7 @@ export const Footer: React.FC<FooterProps> = ({
             className="text-amber-300 hover:text-amber-200 transition-colors cursor-pointer flex items-center gap-1 hover:underline font-semibold"
           >
             <FileText className="w-3.5 h-3.5 text-amber-400" />
-            <span>Disclaimer</span>
+            <span>{t.footer.disclaimer}</span>
           </button>
 
           <span className="text-slate-700 hidden sm:inline">|</span>
@@ -145,17 +147,17 @@ export const Footer: React.FC<FooterProps> = ({
             className="text-slate-300 hover:text-white transition-colors cursor-pointer flex items-center gap-1 hover:underline"
           >
             <Building2 className="w-3.5 h-3.5 text-blue-400" />
-            <span>About & Contact</span>
+            <span>{t.footer.about}</span>
           </button>
         </div>
       </div>
 
       <div className="max-w-[1750px] mx-auto mt-3 pt-2.5 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between text-[10px] text-slate-400 gap-1 text-center sm:text-left">
         <div>
-          © {new Date().getFullYear()} <span className="text-slate-200 font-semibold">MAULISERVICES.IN</span> ({centerName}) · सर्व हक्क राखीव.
+          © {new Date().getFullYear()} <span className="text-slate-200 font-semibold">MAULISERVICES.IN</span> ({centerName}) · {t.footer.rights}
         </div>
         <div>
-          स्वतंत्र ऑनलाइन PDF, फोटो व डिजिटल फॉर्म मसुदा टूल्स पोर्टल — कोणत्याही शासकीय संस्थेशी संलग्न नाही (Independent Private Portal)
+          {t.footer.independent}
         </div>
       </div>
     </footer>

@@ -1970,6 +1970,135 @@ export default async function handler(req, res) {
       }
     }
 
+    // 16. POST /api/ai/detect-doc (Semantic 4-corner detection & rotation for Aadhaar/PAN/ID/Documents)
+    if (pathname === '/api/ai/detect-doc') {
+      if (method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      if (!enforceAiRateLimit(req, res, 'detect-doc', 30, 180)) return;
+      const ai = getGeminiClient();
+      if (!ai) {
+        return sendJson(res, 503, {
+          error: 'AI डॉक्युमेंट डिटेक्शन सर्व्हरवर सक्रिय नाही.',
+        });
+      }
+      let body = {};
+      try {
+        body = await readJsonBody(req, 7 * 1024 * 1024);
+      } catch (err) {
+        const tooLarge = err instanceof Error && err.message === 'Payload too large';
+        return sendJson(res, tooLarge ? 413 : 400, {
+          error: tooLarge ? 'फोटो खूप मोठा आहे (कमाल 5MB).' : 'Invalid JSON body',
+        });
+      }
+      const parsedMedia = parseDataUrlOrBase64(body.imageBase64, body.mimeType || 'image/jpeg');
+      if (!parsedMedia || parsedMedia.mimeType === 'application/pdf') {
+        return sendJson(res, 400, { error: 'कृपया वैध JPG/PNG/WebP फोटो पाठवा.' });
+      }
+      const hint = body.hint === 'id_card' ? 'id_card' : 'document';
+      const prompt =
+        hint === 'id_card'
+          ? 'Locate the EXACT 4 outer corners of the main Indian ID card (Aadhaar card, PAN card, Voter ID, Driving License, Ayushman card, etc.) in this photo. Completely ignore hands, fingers, table, bedsheet, floor, shadows, keyboards, and background clutter. Return coordinates on a 0 to 1000 integer scale (x: 0=left edge to 1000=right edge, y: 0=top edge to 1000=bottom edge) for the card in the image CURRENT orientation, ordered clockwise starting from top-left (tl, tr, br, bl). Also return rotationDeg (0, 90, 180, or 270 clockwise) needed to make the card text upright and readable.'
+          : 'Locate the EXACT 4 outer corners of the main document, certificate, marksheet, 7/12 extract, affidavit, bill, letter, or ID card in this photo. Completely ignore fingers, hands, desk, bedsheet, floor, shadows, and background clutter. Return coordinates on a 0 to 1000 integer scale (x: 0=left edge to 1000=right edge, y: 0=top edge to 1000=bottom edge) for the document in the image CURRENT orientation, ordered clockwise starting from top-left (tl, tr, br, bl). If a document fills almost the entire photo cleanly, return its actual tight corners near the edges. Also return rotationDeg (0, 90, 180, or 270 clockwise) needed to make text upright and readable.';
+
+      try {
+        const fastModel = 'gemini-3.5-flash-lite';
+        const requestPayload = {
+          input: [
+            {
+              type: 'image',
+              mime_type: parsedMedia.mimeType,
+              data: parsedMedia.base64Data,
+            },
+            { type: 'text', text: prompt },
+          ],
+          system_instruction:
+            'You are a fast, precision document boundary detector like Adobe Scan specialized in Indian ID cards (Aadhaar, PAN, Voter ID, DL) and documents. Return exact 4 outer physical corners (tl, tr, br, bl on 0-1000 scale) ignoring hands/table/shadows, plus rotationDeg (0/90/180/270). Output strictly JSON.',
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                found: { type: 'boolean' },
+                docType: {
+                  type: 'string',
+                  description: 'One of: aadhaar_front, aadhaar_back, pan, voter, dl, id_card, document, other',
+                },
+                tl: {
+                  type: 'object',
+                  properties: { x: { type: 'number' }, y: { type: 'number' } },
+                  required: ['x', 'y'],
+                },
+                tr: {
+                  type: 'object',
+                  properties: { x: { type: 'number' }, y: { type: 'number' } },
+                  required: ['x', 'y'],
+                },
+                br: {
+                  type: 'object',
+                  properties: { x: { type: 'number' }, y: { type: 'number' } },
+                  required: ['x', 'y'],
+                },
+                bl: {
+                  type: 'object',
+                  properties: { x: { type: 'number' }, y: { type: 'number' } },
+                  required: ['x', 'y'],
+                },
+                rotationDeg: { type: 'integer' },
+                confidence: { type: 'integer' },
+                note: { type: 'string' },
+              },
+              required: ['found', 'docType', 'tl', 'tr', 'br', 'bl', 'rotationDeg', 'confidence', 'note'],
+            },
+          },
+          store: false,
+        };
+
+        let usedModel = fastModel;
+        let interaction;
+        try {
+          interaction = await ai.interactions.create({
+            model: fastModel,
+            generation_config: { thinking_level: 'minimal' },
+            ...requestPayload,
+          });
+        } catch {
+          usedModel = GEMINI_MODEL;
+          interaction = await ai.interactions.create({
+            model: GEMINI_MODEL,
+            generation_config: { thinking_level: 'low' },
+            ...requestPayload,
+          });
+        }
+
+        const raw = JSON.parse((interaction.output_text || '{}').trim());
+        const clampPt = (pt) => ({
+          x: Math.max(0, Math.min(1, Number(pt?.x ?? 0) / 1000)),
+          y: Math.max(0, Math.min(1, Number(pt?.y ?? 0) / 1000)),
+        });
+        const allowedRot = [0, 90, 180, 270];
+        const rotNum = Number(raw?.rotationDeg ?? 0);
+        const rotationDeg = allowedRot.includes(rotNum) ? rotNum : 0;
+        const allowedTypes = ['aadhaar_front', 'aadhaar_back', 'pan', 'voter', 'dl', 'id_card', 'document', 'other'];
+        const docType = allowedTypes.includes(String(raw?.docType)) ? String(raw.docType) : 'document';
+
+        return sendJson(res, 200, {
+          ok: true,
+          result: {
+            found: Boolean(raw?.found),
+            docType,
+            corners: [clampPt(raw?.tl), clampPt(raw?.tr), clampPt(raw?.br), clampPt(raw?.bl)],
+            rotationDeg,
+            confidence: Math.max(0, Math.min(100, Math.round(Number(raw?.confidence ?? 0)))),
+            note: clampStr(raw?.note, 80).trim(),
+          },
+          model: usedModel,
+        });
+      } catch (err) {
+        const mapped = mapGeminiError(err);
+        return sendJson(res, mapped.httpStatus, { error: mapped.error });
+      }
+    }
+
     return sendJson(res, 404, { error: `API route not found: ${pathname}` });
   } catch (err) {
     console.error('API handler error:', err instanceof Error ? err.message : 'unknown');

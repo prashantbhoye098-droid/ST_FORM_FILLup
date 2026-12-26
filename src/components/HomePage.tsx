@@ -17,6 +17,7 @@ import { AccentTheme, ACCENT_THEMES } from '../utils/theme';
 import { ToolLogoIcon } from './DigitalTools/ToolLogoIcons';
 import { DigitalToolType } from './DigitalTools/DigitalToolsHub';
 import { HowToUseDiagram } from './HowToUseDiagram';
+import { useLanguage } from '../i18n/LanguageContext';
 import heroStudioImg from '../assets/images/hero_digital_seva_1798123458484.jpg';
 import toolsShowcaseImg from '../assets/images/card_tools_showcase_1798123460534.jpg';
 import formsShowcaseImg from '../assets/images/card_forms_showcase_1798123459568.jpg';
@@ -132,7 +133,7 @@ const DEPT_META: Record<
 };
 
 const POPULAR_TOOLS: FeaturedToolItem[] = [
-  { id: 'doc-scanner', name: 'AI Document Scanner', sub: 'स्कॅन, झेरॉक्स व PDF', keywords: 'scanner crop xerox document', feeKey: 'docScannerFee', tone: 'blue' },
+  { id: 'doc-scanner', name: 'AI Document Scanner', sub: 'ऑटो सरळ, ID Front-Back व A4', keywords: 'scanner crop xerox document aadhaar id front back a4 straighten deskew', feeKey: 'docScannerFee', tone: 'blue' },
   { id: 'pvc-crop', name: 'PVC Auto Crop', sub: 'आधार / पॅन स्मार्ट कार्ड', keywords: 'pvc card aadhar pan voter', feeKey: 'pvcCropFee', tone: 'blue' },
   { id: 'passport', name: 'Passport Photo', sub: '4×6 व A4 फोटो शीट', keywords: 'passport photo sheet print', feeKey: 'passportFee', tone: 'emerald' },
   { id: 'bg-remover', name: 'Remove BG', sub: 'फोटो बॅकग्राउंड काढा', keywords: 'remove bg background eraser', feeKey: 'bgRemoverFee', tone: 'emerald' },
@@ -184,6 +185,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onOpenGuides,
   onOpenGuideById
 }) => {
+  const { t } = useLanguage();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeDept, setActiveDept] = useState<FormDept>('ALL');
 
@@ -344,15 +346,15 @@ export const HomePage: React.FC<HomePageProps> = ({
             {/* Left Copy & Search */}
             <div className="lg:col-span-7 flex flex-col justify-center space-y-5 text-left">
               <p className="text-xs sm:text-sm font-medium text-amber-200 tracking-wide">
-                MAULISERVICES.IN · ५०+ डिजिटल टूल्स · ८ मराठी फॉर्म संच · सुरक्षित ब्राउझर प्रक्रिया
+                {t.home.heroKicker}
               </p>
 
               <h1 className="text-3xl sm:text-4xl lg:text-[46px] font-extrabold leading-[1.16] tracking-tight text-white [text-wrap:balance]">
-                सर्व डिजिटल सेवा टूल्स आणि मराठी फॉर्म्स एकाच पोर्टलवर
+                {t.home.heroTitle}
               </h1>
 
               <p className="text-sm sm:text-base text-white/85 leading-relaxed max-w-2xl">
-                PVC कार्ड क्रॉप, पासपोर्ट फोटो शीट, PDF कॉम्प्रेस, जात प्रमाणपत्र व स्मार्ट वंशावळ, कृषी हमीपत्र, घरकुल संच आणि पॅन कार्ड फोटो-सही पेस्ट — सर्व काही सोप्या ड्रॅग-अँड-ड्रॉप आणि अचूक मराठी मार्गदर्शनासह.
+                {t.home.heroDesc}
               </p>
 
               {/* Instant Search Bar */}
@@ -362,14 +364,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="कोणते काम हवे आहे? उदा. PVC, PDF, ST जात, कृषी, बायोडेटा..."
+                  placeholder={t.home.searchPlaceholder}
                   className="w-full pl-11 pr-24 sm:pr-28 py-3.5 rounded-xl bg-white text-slate-900 placeholder:text-slate-500 text-xs sm:text-sm font-medium shadow-xl focus:outline-none focus:ring-2 focus:ring-amber-400"
                 />
                 <button
                   type="submit"
                   className="absolute right-1.5 top-1/2 -translate-y-1/2 mt-0.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-black text-white text-xs font-bold transition-colors cursor-pointer"
                 >
-                  शोधा
+                  {t.home.searchBtn}
                 </button>
 
                 {/* Live Instant Search Dropdown */}
@@ -377,14 +379,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <div className="absolute left-0 right-0 mt-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 text-left overflow-hidden z-30 max-h-80 overflow-y-auto">
                     {searchResults.tools.length === 0 && searchResults.forms.length === 0 ? (
                       <div className="p-4 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
-                        <span>थेट जुळणारे निकाल नाहीत.</span>
+                        <span>{t.home.noDirectMatch}</span>
                         {toolsEnabled && (
                           <button
                             type="button"
                             onClick={() => onOpenToolsHub('all', searchQuery)}
                             className="text-blue-700 dark:text-sky-400 font-bold underline cursor-pointer"
                           >
-                            सर्व टूल्समध्ये शोधा
+                            {t.home.searchAllTools}
                           </button>
                         )}
                       </div>
@@ -400,24 +402,24 @@ export const HomePage: React.FC<HomePageProps> = ({
                             <div className="min-w-0">
                               <div className="text-xs font-bold truncate">{f.title}</div>
                               <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                                फॉर्म · {f.pagesLabel}
+                                {t.home.formLabel} · {f.pagesLabel}
                               </div>
                             </div>
                             <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
                           </button>
                         ))}
-                        {searchResults.tools.map((t) => (
+                        {searchResults.tools.map((toolItem) => (
                           <button
-                            key={t.id}
+                            key={toolItem.id}
                             type="button"
-                            onClick={() => onOpenSpecificTool(t.id)}
+                            onClick={() => onOpenSpecificTool(toolItem.id)}
                             className="w-full px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-3 text-left cursor-pointer"
                           >
-                            <ToolLogoIcon toolId={t.id} className="w-8 h-8 shrink-0" />
+                            <ToolLogoIcon toolId={toolItem.id} className="w-8 h-8 shrink-0" />
                             <div className="min-w-0 flex-1">
-                              <div className="text-xs font-bold truncate">{t.name}</div>
+                              <div className="text-xs font-bold truncate">{toolItem.name}</div>
                               <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                                टूल · {t.sub}
+                                {t.home.toolLabel} · {toolItem.sub}
                               </div>
                             </div>
                             <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
@@ -438,7 +440,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm shadow-lg transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <Wrench className="w-4 h-4" />
-                    <span>डिजिटल टूल्स उघडा (५०+)</span>
+                    <span>{t.home.openToolsCta}</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 )}
@@ -453,7 +455,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-white/14 hover:bg-white/24 text-white border border-white/30 font-bold text-sm transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <FileText className="w-4 h-4" />
-                    <span>मराठी फॉर्म्स पहा</span>
+                    <span>{t.home.viewFormsCta}</span>
                   </button>
                 )}
               </div>
@@ -462,7 +464,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               <div className="flex flex-wrap items-center gap-2 pt-2 text-xs text-white/85">
                 <span className="inline-flex items-center gap-1.5 mr-1 font-semibold">
                   <Palette className="w-3.5 h-3.5" />
-                  <span>थीम रंग:</span>
+                  <span>{t.home.themeColor}</span>
                 </span>
                 {ACCENT_THEMES.map((t) => {
                   const isSelected = accentTheme === t.id;
@@ -495,16 +497,16 @@ export const HomePage: React.FC<HomePageProps> = ({
               <div className="relative w-full rounded-2xl overflow-hidden border border-white/20 shadow-2xl bg-slate-900/50 min-h-[240px] lg:min-h-[340px]">
                 <img
                   src={heroStudioImg}
-                  alt="आधुनिक डिजिटल सेवा केंद्र डेस्क आणि कागदपत्रे"
+                  alt={t.home.heroImgAlt}
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent flex flex-col justify-end p-5">
                   <p className="text-xs font-semibold text-amber-300">
-                    जलद · अचूक · प्रिंटसाठी तयार
+                    {t.home.heroImgKicker}
                   </p>
                   <p className="text-sm sm:text-base font-bold text-white leading-snug mt-0.5">
-                    प्रत्येक टूल व फॉर्मसाठी सोप्या मराठी आकृती मार्गदर्शकासह
+                    {t.home.heroImgTitle}
                   </p>
                 </div>
               </div>
@@ -513,35 +515,35 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       </section>
 
-      {/* 2. VISUAL MARATHI HOW-TO-USE FLOWCHART RIGHT ON HOMEPAGE */}
+      {/* 2. VISUAL HOW-TO-USE FLOWCHART RIGHT ON HOMEPAGE */}
       <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-10">
         <HowToUseDiagram
-          heading="ही वेबसाइट कशी वापरायची? (४ सोप्या पायऱ्यांची आकृती)"
-          subtitle="नवीन ग्राहक व सेवा केंद्र चालकांसाठी एकदम सोपी कार्यपद्धती"
+          heading={t.home.howHeading}
+          subtitle={t.home.howSubtitle}
           accent="blue"
-          tip="कोणताही पासपोर्ट फोटो, सही किंवा PDF फाईल थेट अपलोड बॉक्सवर ड्रॅग-अँड-ड्रॉप करू शकता."
+          tip={t.home.howTip}
           steps={[
             {
-              title: 'टूल किंवा फॉर्म निवडा',
-              desc: 'वरच्या शोधातून किंवा खालील विभागातून हवे ते काम निवडा.',
+              title: t.home.step1Title,
+              desc: t.home.step1Desc,
               icon: 'check',
               colorClass: 'bg-blue-600'
             },
             {
-              title: 'माहिती / फाईल टाका',
-              desc: 'नाव भरा किंवा फोटो / PDF थेट ड्रॅग-अँड-ड्रॉप करा.',
+              title: t.home.step2Title,
+              desc: t.home.step2Desc,
               icon: 'upload',
               colorClass: 'bg-emerald-600'
             },
             {
-              title: 'थेट प्रिव्ह्यू तपासा',
-              desc: 'A4 किंवा फोटो शीटवरील अंतिम मांडणी स्क्रीनवर पहा.',
+              title: t.home.step3Title,
+              desc: t.home.step3Desc,
               icon: 'preview',
               colorClass: 'bg-purple-600'
             },
             {
-              title: 'PDF डाउनलोड / प्रिंट',
-              desc: 'एका क्लिकमध्ये स्पष्ट प्रत सेव्ह किंवा प्रिंट करा.',
+              title: t.home.step4Title,
+              desc: t.home.step4Desc,
               icon: 'print',
               colorClass: 'bg-amber-500'
             }
@@ -553,13 +555,13 @@ export const HomePage: React.FC<HomePageProps> = ({
       <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
           <div>
-            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">प्रमुख विभाग</p>
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t.home.mainDeptKicker}</p>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white mt-0.5">
-              तुम्हाला आज कोणते काम करायचे आहे?
+              {t.home.mainDeptTitle}
             </h2>
           </div>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-            रंगीत कार्डावरून थेट योग्य विभाग उघडा
+            {t.home.mainDeptSub}
           </p>
         </div>
 
@@ -569,15 +571,15 @@ export const HomePage: React.FC<HomePageProps> = ({
               <div className="relative h-52 sm:h-56 overflow-hidden bg-slate-200 dark:bg-slate-800">
                 <img
                   src={toolsShowcaseImg}
-                  alt="डिजिटल फोटो प्रिंट आणि PVC कार्ड साधने"
+                  alt={t.home.sec1Title}
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-transparent flex items-end p-5">
                   <div>
-                    <p className="text-xs font-semibold text-emerald-300">विभाग ०१ · ५०+ ऑनलाइन टूल्स</p>
+                    <p className="text-xs font-semibold text-emerald-300">{t.home.sec1Kicker}</p>
                     <h3 className="text-xl sm:text-2xl font-extrabold text-white">
-                      डिजिटल सेवा व क्रिएटिव्ह टूल्स
+                      {t.home.sec1Title}
                     </h3>
                   </div>
                 </div>
@@ -585,16 +587,16 @@ export const HomePage: React.FC<HomePageProps> = ({
               <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5">
                 <div className="space-y-2.5">
                   <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                    PDF कॉम्प्रेस, मर्ज, स्प्लिट, PVC कार्ड क्रॉप, पासपोर्ट फोटो शीट, बॅकग्राउंड रिमूव्हर, AI डॉक्युमेंट स्कॅनर, बायोडेटा, रेझ्युमे आणि UPI QR स्टँडी.
+                    {t.home.sec1Desc}
                   </p>
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs font-medium text-slate-500 dark:text-slate-400">
                     <span>Smart PDF</span>
                     <span aria-hidden="true">·</span>
-                    <span>फोटो प्रिंट</span>
+                    <span>Photo Print</span>
                     <span aria-hidden="true">·</span>
-                    <span>डिझाइन स्टुडिओ</span>
+                    <span>Design Studio</span>
                     <span aria-hidden="true">·</span>
-                    <span>GIF व ZIP</span>
+                    <span>GIF &amp; ZIP</span>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
@@ -603,7 +605,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     onClick={() => onOpenToolsHub('all')}
                     className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl brand-btn font-bold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <span>सर्व टूल्स उघडा</span>
+                    <span>{t.home.sec1OpenAll}</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                   <button
@@ -611,14 +613,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                     onClick={() => onOpenToolsHub('pdf')}
                     className="text-xs sm:text-sm font-semibold text-orange-600 dark:text-orange-400 hover:underline cursor-pointer"
                   >
-                    PDF टूल्स
+                    {t.home.sec1PdfLink}
                   </button>
                   <button
                     type="button"
                     onClick={() => onOpenToolsHub('photo')}
                     className="text-xs sm:text-sm font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                   >
-                    फोटो स्टुडिओ
+                    {t.home.sec1PhotoLink}
                   </button>
                 </div>
               </div>
@@ -630,17 +632,17 @@ export const HomePage: React.FC<HomePageProps> = ({
               <div className="relative h-52 sm:h-56 overflow-hidden bg-slate-200 dark:bg-slate-800">
                 <img
                   src={formsShowcaseImg}
-                  alt="अधिकृत मराठी A4 फॉर्म्स आणि अर्ज संच"
+                  alt={t.home.sec2Title}
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-transparent flex items-end p-5">
                   <div>
                     <p className="text-xs font-semibold text-amber-300">
-                      विभाग ०२ · {formCards.length} तयार अर्ज संच
+                      {t.home.sec2KickerPrefix} · {formCards.length} {t.home.sec2ReadyForms}
                     </p>
                     <h3 className="text-xl sm:text-2xl font-extrabold text-white">
-                      मराठी डिजिटल फॉर्म्स व दाखले मसुदे
+                      {t.home.sec2Title}
                     </h3>
                   </div>
                 </div>
@@ -648,14 +650,14 @@ export const HomePage: React.FC<HomePageProps> = ({
               <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5">
                 <div className="space-y-2.5">
                   <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                    ST/OBC/SC जात प्रमाणपत्र व स्मार्ट वंशावळ वृक्ष, बहु-व्यक्ती नाव तफावत, कृषी हमीपत्र संच, घरकुल संच (रमाई ५ / शबरी १२), पॅन फोटो-सही व शोकसंदेश पत्रिका.
+                    {t.home.sec2Desc}
                   </p>
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs font-medium text-slate-500 dark:text-slate-400">
-                    <span>स्मार्ट वंशावळ</span>
+                    <span>ST / OBC</span>
                     <span aria-hidden="true">·</span>
-                    <span>ऑटो तारीख</span>
+                    <span>Auto Date</span>
                     <span aria-hidden="true">·</span>
-                    <span>स्वच्छ A4 PDF</span>
+                    <span>A4 PDF</span>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
@@ -664,7 +666,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     onClick={() => onOpenForm(formCards[0].category)}
                     className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <span>फॉर्म भरायला सुरुवात करा</span>
+                    <span>{t.home.sec2OpenBtn}</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                   <button
@@ -672,7 +674,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     onClick={onOpenGuides}
                     className="text-xs sm:text-sm font-semibold text-blue-700 dark:text-sky-400 hover:underline cursor-pointer"
                   >
-                    आवश्यक कागदपत्रे
+                    {t.home.sec2DocsLink}
                   </button>
                 </div>
               </div>
@@ -686,9 +688,9 @@ export const HomePage: React.FC<HomePageProps> = ({
         <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pb-10 sm:pb-14">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
             <div>
-              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">सर्वाधिक वापरली जाणारी साधने</p>
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t.home.popKicker}</p>
               <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-0.5">
-                लोकप्रिय डिजिटल सेवा टूल्स
+                {t.home.popTitle}
               </h2>
             </div>
             <button
@@ -696,7 +698,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               onClick={() => onOpenToolsHub('all')}
               className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-blue-700 dark:text-amber-400 hover:underline cursor-pointer self-start sm:self-auto whitespace-nowrap"
             >
-              <span>सर्व ५०+ टूल्स गॅलरी पहा</span>
+              <span>{t.home.popViewAll}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
@@ -746,9 +748,9 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
               <div>
-                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">तयार A4 प्रिंटयोग्य नमुने</p>
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t.home.formsKicker}</p>
                 <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-0.5">
-                  मराठी डिजिटल फॉर्म्स व दाखले मसुदे
+                  {t.home.formsTitle}
                 </h2>
               </div>
               <button
@@ -757,7 +759,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-blue-700 dark:text-amber-400 hover:underline cursor-pointer self-start sm:self-auto whitespace-nowrap"
               >
                 <BookOpen className="w-4 h-4" />
-                <span>कागदपत्रे मार्गदर्शक व FAQ</span>
+                <span>{t.home.formsGuidesBtn}</span>
               </button>
             </div>
 
@@ -765,12 +767,12 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="flex flex-wrap gap-2 mb-6">
               {(
                 [
-                  ['ALL', 'सर्व विभाग'],
-                  ['REVENUE', 'महसूल व दाखले'],
-                  ['KRUSHI', 'कृषी विभाग'],
-                  ['GHARKUL', 'घरकुल व ग्रामपंचायत'],
-                  ['PAN', 'पॅन कार्ड'],
-                  ['SHOKSANDESH', 'शोकसंदेश पत्रिका']
+                  ['ALL', t.home.deptAll],
+                  ['REVENUE', t.home.deptRevenue],
+                  ['KRUSHI', t.home.deptKrushi],
+                  ['GHARKUL', t.home.deptGharkul],
+                  ['PAN', t.home.deptPan],
+                  ['SHOKSANDESH', t.home.deptShoksandesh]
                 ] as Array<[FormDept, string]>
               ).map(([deptId, label]) => {
                 const isSelected = activeDept === deptId;
@@ -831,7 +833,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                       <div
                         className={`inline-flex items-center gap-1.5 text-xs font-extrabold group-hover:translate-x-0.5 transition-transform ${dm.action}`}
                       >
-                        <span>फॉर्म उघडा</span>
+                        <span>{t.home.openFormBtn}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </div>
                     </div>
@@ -851,10 +853,10 @@ export const HomePage: React.FC<HomePageProps> = ({
               <Lock className="w-5 h-5" />
             </div>
             <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-              १००% ब्राउझरमध्ये सुरक्षित प्रक्रिया
+              {t.home.trust1Title}
             </h3>
             <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              तुमचे फोटो, PDF आणि कागदपत्रे कोणत्याही सर्व्हरवर अपलोड होत नाहीत. सर्व काम थेट तुमच्या मोबाईल किंवा कॉम्प्युटरवर सुरक्षित होते.
+              {t.home.trust1Desc}
             </p>
           </div>
 
@@ -863,10 +865,10 @@ export const HomePage: React.FC<HomePageProps> = ({
               <Smartphone className="w-5 h-5" />
             </div>
             <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-              मोबाईल व कॉम्प्युटरवर सोपे काम
+              {t.home.trust2Title}
             </h3>
             <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              ड्रॅग-अँड-ड्रॉप अपलोड, Auto / Day / Night मोड आणि ६ आकर्षक रंग थीम्समुळे दिवस-रात्र काम करणे आरामदायी होते.
+              {t.home.trust2Desc}
             </p>
           </div>
 
@@ -875,10 +877,10 @@ export const HomePage: React.FC<HomePageProps> = ({
               <ShieldCheck className="w-5 h-5" />
             </div>
             <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-              जलद व प्रिंटसाठी अचूक PDF
+              {t.home.trust3Title}
             </h3>
             <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              मजकूर भरा, थेट प्रिव्ह्यू तपासा आणि A4 / 4×6 / CR80 आकारात तयार झालेली स्पष्ट प्रत लगेच डाउनलोड किंवा प्रिंट करा.
+              {t.home.trust3Desc}
             </p>
           </div>
         </div>
@@ -889,10 +891,10 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="space-y-1">
               <div className="flex items-center gap-2 text-base font-extrabold text-slate-900 dark:text-white">
                 <Layers className="w-4 h-4 text-blue-700 dark:text-amber-400" />
-                <span>महत्त्वाच्या शासकीय योजना व दाखले मार्गदर्शक</span>
+                <span>{t.home.guidesTitle}</span>
               </div>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-                लागणारी कागदपत्रे, पात्रता निकष व FAQ एकाच ठिकाणी वाचा.
+                {t.home.guidesSub}
               </p>
             </div>
             <button
@@ -901,7 +903,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm font-bold transition-colors whitespace-nowrap cursor-pointer shrink-0"
             >
               <BookOpen className="w-4 h-4" />
-              <span>सर्व १३ मार्गदर्शक वाचा</span>
+              <span>{t.home.guidesAllBtn}</span>
             </button>
           </div>
 

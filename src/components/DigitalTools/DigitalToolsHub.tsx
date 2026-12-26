@@ -9,6 +9,7 @@ import {
 import { AdminSettings } from '../../types/admin';
 import { ToolLogoIcon } from './ToolLogoIcons';
 import { HowToUseDiagram, getToolDiagramConfig } from '../HowToUseDiagram';
+import { useLanguage } from '../../i18n/LanguageContext';
 import { PvcCardMakerTool } from './PvcCardMakerTool';
 import { PassportPhotoMakerTool } from './PassportPhotoMakerTool';
 import { BackgroundRemoverTool } from './BackgroundRemoverTool';
@@ -223,7 +224,7 @@ const SECTION_META: Record<
 
 const TOOLS_CATALOG: ToolDefinition[] = [
   // Essential & Seva
-  { id: 'doc-scanner', section: 'seva', name: 'AI Document Crop / Scanner', sub: 'मॅजिक फिल्टर, झेरॉक्स व PDF', keywords: 'ai document crop scanner camscanner xerox', feeKey: 'docScannerFee' },
+  { id: 'doc-scanner', section: 'seva', name: 'AI Document Crop / Scanner', sub: 'ऑटो सरळ, ID Front-Back व A4', keywords: 'ai document crop scanner camscanner xerox aadhaar id front back a4 straighten deskew', feeKey: 'docScannerFee' },
   { id: 'pvc-crop', section: 'seva', name: 'PVC Auto Crop', sub: 'Front व Back स्मार्ट कार्ड', keywords: 'pvc auto crop aadhar pan voter id card', feeKey: 'pvcCropFee' },
   { id: 'passport', section: 'seva', name: 'Passport Photo', sub: '4×6 व A4 फोटो शीट', keywords: 'passport photo sheet print', feeKey: 'passportFee' },
   { id: 'photo-resizer', section: 'seva', name: 'Photo Crop & Resize', sub: 'Pixels व अचूक KB फिक्सर', keywords: 'photo crop resize kb fixer', feeKey: 'photoResizerFee' },
@@ -342,10 +343,20 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
   allToolsUnlocked = false,
   onRequestToolPayment
 }) => {
+  const { t } = useLanguage();
   const [activeTool, setActiveTool] = useState<DigitalToolType>(initialTool);
   const [categoryFilter, setCategoryFilter] = useState<ToolCategory>(initialSection);
   const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [showWorkspace, setShowWorkspace] = useState(openDirectly);
+
+  const sectionLabels: Record<ToolSection, { title: string; subtitle: string }> = {
+    seva: { title: t.toolsHub.sections.sevaTitle, subtitle: t.toolsHub.sections.sevaSub },
+    photo: { title: t.toolsHub.sections.photoTitle, subtitle: t.toolsHub.sections.photoSub },
+    creative: { title: t.toolsHub.sections.creativeTitle, subtitle: t.toolsHub.sections.creativeSub },
+    pdf: { title: t.toolsHub.sections.pdfTitle, subtitle: t.toolsHub.sections.pdfSub },
+    image: { title: t.toolsHub.sections.imageTitle, subtitle: t.toolsHub.sections.imageSub },
+    utility: { title: t.toolsHub.sections.utilityTitle, subtitle: t.toolsHub.sections.utilitySub }
+  };
 
   useEffect(() => {
     setCategoryFilter(initialSection);
@@ -509,12 +520,12 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
           <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium">
             <span>MAULISERVICES.IN</span>
             <span aria-hidden="true">·</span>
-            <span className="tabular-nums">{TOOLS_CATALOG.length} प्रोफेशनल टूल्स</span>
+            <span className="tabular-nums">{TOOLS_CATALOG.length} {t.toolsHub.proTools}</span>
             <span aria-hidden="true">·</span>
-            <span>१००% ब्राउझरमध्ये सुरक्षित</span>
+            <span>{t.toolsHub.safeBrowser}</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            डिजिटल सेवा व क्रिएटिव्ह टूल्स हब
+            {t.toolsHub.title}
           </h1>
         </div>
 
@@ -526,7 +537,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>होम पेज</span>
+              <span>{t.toolsHub.homeBtn}</span>
             </button>
           )}
           {showWorkspace && (
@@ -535,7 +546,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
               onClick={() => setShowWorkspace(false)}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <span>सर्व टूल्स पहा</span>
+              <span>{t.toolsHub.allToolsBtn}</span>
             </button>
           )}
           {onBackToForms && (
@@ -544,7 +555,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
               onClick={onBackToForms}
               className="px-4 py-2 brand-btn rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              मुख्य डिजिटल फॉर्म्स
+              {t.toolsHub.formsBtn}
             </button>
           )}
         </div>
@@ -573,7 +584,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
-                {tab.label}
+                {t.toolsHub.tabs[tab.id]}
               </button>
             );
           })}
@@ -588,7 +599,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
               setSearchQuery(e.target.value);
               if (e.target.value.trim()) setShowWorkspace(false);
             }}
-            placeholder="टूल शोधा (उदा. Notary, Biodata, QR)..."
+            placeholder={t.toolsHub.searchPlaceholder}
             className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
         </div>
@@ -609,13 +620,13 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                   <div className="flex items-center gap-2.5">
                     <span className={`w-2.5 h-2.5 rounded-full ${sMeta.barColor}`} aria-hidden="true" />
                     <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
-                      {sMeta.title}
+                      {sectionLabels[sec].title}
                     </h2>
                     <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
                       ({items.length})
                     </span>
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-300">{sMeta.subtitle}</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">{sectionLabels[sec].subtitle}</p>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5">
@@ -646,7 +657,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                           </div>
                           {fee > 0 && (
                             <div className="text-[11px] font-extrabold tabular-nums text-blue-700 dark:text-amber-400 pt-0.5">
-                              {isUnlocked ? 'अनलॉक झाले' : `₹${fee}`}
+                              {isUnlocked ? t.toolsHub.unlocked : `₹${fee}`}
                             </div>
                           )}
                         </div>
@@ -660,7 +671,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
 
           {filteredBySection.length === 0 && (
             <div className="py-12 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
-              <p className="text-sm font-medium text-slate-700 dark:text-slate-300">या शोधाशी जुळणारे टूल सापडले नाही.</p>
+              <p className="text-sm font-medium text-slate-700 dark:text-slate-300">{t.toolsHub.notFound}</p>
               <button
                 type="button"
                 onClick={() => {
@@ -669,7 +680,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                 }}
                 className="mt-3 px-4 py-2 text-xs font-semibold text-indigo-700 dark:text-indigo-200 bg-indigo-50 dark:bg-indigo-950 hover:bg-indigo-100 dark:hover:bg-indigo-900 rounded-lg cursor-pointer"
               >
-                सर्व टूल्स पुन्हा दाखवा
+                {t.toolsHub.showAllAgain}
               </button>
             </div>
           )}
@@ -679,7 +690,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
       {/* Active Tool Workspace */}
       {showWorkspace && (
         <div className="space-y-4">
-          {/* Colorful Marathi Step-by-Step Diagram Box for Active Tool */}
+          {/* Colorful Step-by-Step Diagram Box for Active Tool */}
           <HowToUseDiagram
             {...getToolDiagramConfig(activeTool, currentToolMeta.section)}
             defaultOpen={true}
@@ -691,8 +702,8 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
               <span>
                 {currentToolMeta.name} —{' '}
                 {allToolsUnlocked
-                  ? 'तुमच्या सक्रिय सबस्क्रिप्शन प्लॅनमुळे हे टूल मोफत खुले आहे.'
-                  : 'पेमेंट पूर्ण झाले आहे. टूल वापरण्यासाठी खुले आहे.'}
+                  ? t.toolsHub.subUnlocked
+                  : t.toolsHub.paidUnlocked}
               </span>
             </div>
           )}
@@ -720,10 +731,10 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm rounded-xl transition-colors cursor-pointer"
               >
                 <Zap className="w-4 h-4 text-amber-300" />
-                <span>AmPay ने ₹{currentToolFee} भरून टूल सुरू करा</span>
+                <span>{t.toolsHub.payPrefix} ₹{currentToolFee} {t.toolsHub.paySuffix}</span>
               </button>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                सुरक्षित ऑनलाईन पेमेंट पूर्ण होताच हे टूल तात्काळ अनलॉक होईल.
+                {t.toolsHub.payHint}
               </p>
             </div>
           ) : (
