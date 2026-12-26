@@ -861,8 +861,16 @@ export default function App() {
         .then((data) => {
           if (cancelled || !data) return;
           if (data.status === 'paid') {
+            try {
+              window.MixPayCheckout?.close?.();
+            } catch {
+              // ignore
+            }
             const paidToolId = readSavedTool();
             clearSavedPayment();
+            setIsPaymentModalOpen(false);
+            setPendingMixpayRef(null);
+            setPendingToolPayment(null);
             if (paidToolId) {
               setUnlockedTools((prev) => {
                 const next = { ...prev, [paidToolId]: true };
@@ -892,6 +900,11 @@ export default function App() {
             data.status === 'cancelled' ||
             data.status === 'expired'
           ) {
+            try {
+              window.MixPayCheckout?.close?.();
+            } catch {
+              // ignore
+            }
             clearSavedPayment();
             if (urlRef) {
               const cleanUrl = `${window.location.pathname}${window.location.hash}`;
@@ -921,12 +934,17 @@ export default function App() {
         verifyReturnStatus();
       }
     };
+    const handlePageShow = () => {
+      verifyReturnStatus();
+    };
     window.addEventListener('focus', handleVisibility);
+    window.addEventListener('pageshow', handlePageShow);
     document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
       cancelled = true;
       window.removeEventListener('focus', handleVisibility);
+      window.removeEventListener('pageshow', handlePageShow);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, []);
@@ -2207,14 +2225,25 @@ export default function App() {
         currentCategory={pendingToolPayment ? 'DIGITAL_TOOLS' : formData.activeFormCategory}
         customDocTitle={pendingToolPayment?.toolName}
         customAmount={pendingToolPayment?.amount}
+        toolId={pendingToolPayment?.toolId}
         pageCount={printTarget === 'single' ? 1 : totalPages}
         initialPaymentReference={pendingMixpayRef}
         onClearInitialReference={() => setPendingMixpayRef(null)}
         onUnlockWatermarkForPrint={() => {
-          if (pendingToolPayment) {
-            const toolId = pendingToolPayment.toolId;
+          let resolvedToolId: string = pendingToolPayment?.toolId || '';
+          if (!resolvedToolId && formData.activeFormCategory === 'DIGITAL_TOOLS') {
+            try {
+              resolvedToolId =
+                sessionStorage.getItem('last_mixpay_tool') ||
+                localStorage.getItem('last_mixpay_tool') ||
+                '';
+            } catch {
+              resolvedToolId = '';
+            }
+          }
+          if (resolvedToolId) {
             setUnlockedTools((prev) => {
-              const next = { ...prev, [toolId]: true };
+              const next = { ...prev, [resolvedToolId]: true };
               try {
                 sessionStorage.setItem('unlocked_digital_tools_v1', JSON.stringify(next));
                 sessionStorage.removeItem('last_mixpay_tool');
@@ -2228,12 +2257,27 @@ export default function App() {
               }
               return next;
             });
-            setActiveToolToOpen(toolId);
+            setActiveToolToOpen(resolvedToolId as DigitalToolType);
+            setToolsOpenDirectly(true);
             setPendingToolPayment(null);
+            setPendingMixpayRef(null);
+            setIsPaymentModalOpen(false);
             setPaymentConfirmedNotice(true);
             return;
           }
+          try {
+            sessionStorage.removeItem('last_mixpay_tool');
+            sessionStorage.removeItem('last_mixpay_ref');
+            sessionStorage.removeItem('last_mixpay_tx_id');
+            localStorage.removeItem('last_mixpay_tool');
+            localStorage.removeItem('last_mixpay_ref');
+            localStorage.removeItem('last_mixpay_tx_id');
+          } catch {
+            // ignore
+          }
           setHasPaidCurrentDoc(true);
+          setPendingMixpayRef(null);
+          setIsPaymentModalOpen(false);
           setPaymentConfirmedNotice(true);
           const nextAction = pendingPostPaymentAction;
           setTimeout(() => {

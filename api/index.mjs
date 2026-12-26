@@ -507,7 +507,7 @@ async function checkMixpayRemoteStatus(reference, upstreamId, { forceCheck = fal
 
   // Step 3: Ask gateway directly via official POST /payment/{id}/check only when non-final and throttled
   const now = Date.now();
-  const minCooldown = forceCheck ? 3000 : 10000;
+  const minCooldown = forceCheck ? 1500 : 6000;
   const shouldRunLiveCheck =
     Boolean(knownId) &&
     (!normalized || !isFinalStatus(normalized)) &&
@@ -1026,7 +1026,9 @@ export default async function handler(req, res) {
       if (reference && REFERENCE_RE.test(reference)) {
         const existing = warmOrders.get(reference);
         const now = Date.now();
-        const isPaid = eventType === 'payment.succeeded' || txStatus === 'paid';
+        const isPaid =
+          ['payment.succeeded', 'payment.paid', 'payment.completed'].includes(eventType) ||
+          txStatus === 'paid';
         const isTerminalFailure =
           ['payment.failed', 'payment.expired', 'payment.cancelled'].includes(eventType) ||
           ['failed', 'expired', 'cancelled'].includes(txStatus || '');
@@ -1311,7 +1313,7 @@ export default async function handler(req, res) {
       }
 
       const now = Date.now();
-      const minPollGap = forceCheck ? 1500 : 2500;
+      const minPollGap = forceCheck ? 0 : 1500;
       const shouldQueryRemote = !order?.lastRemoteCheckAt || now - order.lastRemoteCheckAt >= minPollGap;
       if (shouldQueryRemote) {
         if (order) order.lastRemoteCheckAt = now;

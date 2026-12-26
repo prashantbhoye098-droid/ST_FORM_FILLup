@@ -73,22 +73,27 @@ export async function cropImageToDataUrl(
   imageSrc: string,
   rect: CropRect,
   format: 'image/jpeg' | 'image/png' = 'image/png',
-  quality: number = 0.95,
+  quality: number = 0.99,
   filters?: ImageEnhanceOptions,
   outputSize?: { width: number; height: number }
 ): Promise<string> {
   const img = await loadImage(imageSrc);
-  const srcW = Math.max(1, Math.round(rect.width));
-  const srcH = Math.max(1, Math.round(rect.height));
+  const natW = img.naturalWidth || img.width;
+  const natH = img.naturalHeight || img.height;
 
-  const outW = outputSize?.width ?? srcW;
-  const outH = outputSize?.height ?? srcH;
+  const sx = Math.max(0, Math.min(natW - 1, Math.round(rect.x)));
+  const sy = Math.max(0, Math.min(natH - 1, Math.round(rect.y)));
+  const sw = Math.max(1, Math.min(natW - sx, Math.round(rect.width)));
+  const sh = Math.max(1, Math.min(natH - sy, Math.round(rect.height)));
+
+  const outW = Math.max(1, Math.round(outputSize?.width ?? sw));
+  const outH = Math.max(1, Math.round(outputSize?.height ?? sh));
 
   const canvas = document.createElement('canvas');
   canvas.width = outW;
   canvas.height = outH;
 
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { alpha: false });
   if (!ctx) throw new Error('2D context not available');
 
   ctx.imageSmoothingEnabled = true;
@@ -100,20 +105,12 @@ export async function cropImageToDataUrl(
     const b = filters.brightness ?? 100;
     const c = filters.contrast ?? 100;
     const s = filters.grayscale ? 0 : (filters.saturation ?? 100);
-    ctx.filter = `brightness(${b}%) contrast(${c}%) saturate(${s}%)`;
+    if (b !== 100 || c !== 100 || s !== 100) {
+      ctx.filter = `brightness(${b}%) contrast(${c}%) saturate(${s}%)`;
+    }
   }
 
-  ctx.drawImage(
-    img,
-    Math.max(0, rect.x),
-    Math.max(0, rect.y),
-    srcW,
-    srcH,
-    0,
-    0,
-    outW,
-    outH
-  );
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
   ctx.filter = 'none';
 
   return canvas.toDataURL(format, quality);

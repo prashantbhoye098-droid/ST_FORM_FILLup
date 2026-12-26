@@ -3069,7 +3069,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                           <span>ऑनलाइन ग्राहक खाती / MixPay सबस्क्राइबर ({customerAccounts.length})</span>
                         </h5>
                         <p className="text-[11px] text-slate-500">
-                          वेबसाईटवर स्वतः नोंदणी व MixPay पेमेंट करून सुरू झालेली ग्राहक खाती येथे दिसतात.
+                          Google खात्याने लॉगिन करून केंद्राचे/संचालकाचे नाव व पेमेंट पूर्ण केलेली सर्व खाती येथे आपोआप सेव्ह होतात.
                         </p>
                       </div>
                       {isCloudAdminVerified && (
@@ -3124,10 +3124,14 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                                   <div className="flex flex-wrap items-start justify-between gap-2">
                                     <div className="space-y-0.5 text-xs">
                                       <div className="font-extrabold text-slate-900">
-                                        {acct.centerName || acct.ownerName || acct.email}
+                                        {acct.centerName ? `केंद्र: ${acct.centerName}` : acct.ownerName || acct.email}
                                       </div>
                                       <div className="text-slate-600 text-[11px] flex flex-wrap gap-x-3 gap-y-0.5">
-                                        {acct.ownerName && <span>{acct.ownerName}</span>}
+                                        {acct.ownerName && (
+                                          <span>
+                                            संचालक: <b className="text-slate-800">{acct.ownerName}</b>
+                                          </span>
+                                        )}
                                         {acct.email && <span>{acct.email}</span>}
                                         {acct.mobile && <span className="font-mono">{acct.mobile}</span>}
                                         {acct.village && <span>{acct.village}</span>}

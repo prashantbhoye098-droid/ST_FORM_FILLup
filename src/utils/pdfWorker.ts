@@ -5,6 +5,10 @@ if (typeof window !== 'undefined' && pdfjsLib.GlobalWorkerOptions) {
     'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 }
 
+const PDFJS_CMAP_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/';
+const PDFJS_STANDARD_FONTS_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/';
+const MAX_PDF_RENDER_DIM = 4500;
+
 export interface RenderedPdfPage {
   pageNumber: number;
   dataUrl: string;
@@ -97,7 +101,12 @@ export async function getPdfInfo(
 ): Promise<{ numPages: number; pageSizes: Array<{ widthPt: number; heightPt: number }> }> {
   const loadingTask = pdfjsLib.getDocument({
     data: cloneBytes(data),
-    password: password || undefined
+    password: password || undefined,
+    cMapUrl: PDFJS_CMAP_URL,
+    cMapPacked: true,
+    standardFontDataUrl: PDFJS_STANDARD_FONTS_URL,
+    useSystemFonts: true,
+    enableXfa: true
   });
   const pdf = await loadingTask.promise;
   const pageSizes: Array<{ widthPt: number; heightPt: number }> = [];
@@ -128,15 +137,26 @@ export async function renderPdfPageToCanvas(
 ): Promise<{ canvas: HTMLCanvasElement; widthPt: number; heightPt: number }> {
   const loadingTask = pdfjsLib.getDocument({
     data: cloneBytes(data),
-    password: password || undefined
+    password: password || undefined,
+    cMapUrl: PDFJS_CMAP_URL,
+    cMapPacked: true,
+    standardFontDataUrl: PDFJS_STANDARD_FONTS_URL,
+    useSystemFonts: true,
+    enableXfa: true,
+    disableFontFace: false
   });
   const pdf = await loadingTask.promise;
   const page = await pdf.getPage(pageNumber);
 
   const baseViewport = page.getViewport({ scale: 1 });
-  const viewport = page.getViewport({ scale });
+  const maxBaseSide = Math.max(1, baseViewport.width, baseViewport.height);
+  const safeScale =
+    maxBaseSide * scale > MAX_PDF_RENDER_DIM
+      ? Math.max(1, MAX_PDF_RENDER_DIM / maxBaseSide)
+      : scale;
+  const viewport = page.getViewport({ scale: safeScale });
   const canvas = document.createElement('canvas');
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d', { alpha: false });
 
   if (!context) {
     await pdf.destroy();
@@ -146,13 +166,17 @@ export async function renderPdfPageToCanvas(
   canvas.width = Math.max(1, Math.round(viewport.width));
   canvas.height = Math.max(1, Math.round(viewport.height));
 
-  // White background for clean JPEG rendering
+  // Crisp pure white background so cards & text render without alpha halos
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = 'high';
   context.fillStyle = '#ffffff';
   context.fillRect(0, 0, canvas.width, canvas.height);
 
   await page.render({
     canvasContext: context,
-    viewport
+    viewport,
+    intent: 'print',
+    annotationMode: pdfjsLib.AnnotationMode.ENABLE
   }).promise;
 
   await pdf.destroy();
