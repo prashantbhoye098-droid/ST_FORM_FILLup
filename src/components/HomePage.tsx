@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
+  ArrowUpRight,
   BookOpen,
   FileText,
-  Layers,
+  FileUp,
   Lock,
   Palette,
   Search,
@@ -13,17 +14,18 @@ import {
 } from 'lucide-react';
 import { AdminSettings } from '../types/admin';
 import { FormCategory } from '../types/form';
+import { CustomerAccountRecord } from '../firebase';
 import { AccentTheme, ACCENT_THEMES } from '../utils/theme';
 import { ToolLogoIcon } from './DigitalTools/ToolLogoIcons';
 import { DigitalToolType } from './DigitalTools/DigitalToolsHub';
-import { HowToUseDiagram } from './HowToUseDiagram';
 import { useLanguage } from '../i18n/LanguageContext';
-import heroStudioImg from '../assets/images/hero_digital_seva_1798123458484.jpg';
-import toolsShowcaseImg from '../assets/images/card_tools_showcase_1798123460534.jpg';
-import formsShowcaseImg from '../assets/images/card_forms_showcase_1798123459568.jpg';
+import { PersonalDeskStrip } from './PersonalDeskStrip';
+import { HomeBeforeAfterSlider } from './HomeBeforeAfterSlider';
+import heroStudioImg from '../assets/images/hero_seva_studio_1798293483540.jpg';
+import scanAfterImg from '../assets/images/demo_scan_after_1798293481564.jpg';
+import pvcShowcaseImg from '../assets/images/demo_pvc_showcase_1798293483326.jpg';
 
 type ToolFeeKey = keyof NonNullable<AdminSettings['payment']['toolFees']>;
-type ToolTone = 'blue' | 'emerald' | 'purple' | 'orange' | 'sky' | 'amber';
 
 interface FeaturedToolItem {
   id: DigitalToolType;
@@ -31,7 +33,6 @@ interface FeaturedToolItem {
   sub: string;
   keywords: string;
   feeKey: ToolFeeKey;
-  tone: ToolTone;
 }
 
 type FormDept = 'ALL' | 'REVENUE' | 'KRUSHI' | 'GHARKUL' | 'PAN' | 'SHOKSANDESH';
@@ -51,137 +52,220 @@ interface HomePageProps {
   adminSettings: AdminSettings;
   accentTheme: AccentTheme;
   onSelectAccentTheme: (accent: AccentTheme) => void;
-  onOpenToolsHub: (section?: 'all' | 'seva' | 'photo' | 'creative' | 'pdf' | 'image' | 'utility', search?: string) => void;
+  customerAccount?: CustomerAccountRecord | null;
+  hasActiveSubscription?: boolean;
+  onOpenCustomerPortal?: () => void;
+  onOpenToolsHub: (
+    section?: 'all' | 'seva' | 'photo' | 'creative' | 'pdf' | 'image' | 'utility',
+    search?: string
+  ) => void;
   onOpenSpecificTool: (toolId: DigitalToolType) => void;
   onOpenForm: (category: FormCategory) => void;
+  onOpenSmartForm?: () => void;
   onOpenGuides: () => void;
   onOpenGuideById?: (guideId: string) => void;
 }
 
-const TOOL_TONE_STYLES: Record<ToolTone, { pedestal: string; hover: string; fee: string }> = {
-  blue: {
-    pedestal: 'bg-blue-50 dark:bg-blue-950/50',
-    hover: 'hover:border-blue-400 dark:hover:border-blue-500 hover:bg-blue-50/35 dark:hover:bg-blue-950/20',
-    fee: 'text-blue-700 dark:text-blue-300'
-  },
-  emerald: {
-    pedestal: 'bg-emerald-50 dark:bg-emerald-950/50',
-    hover: 'hover:border-emerald-400 dark:hover:border-emerald-500 hover:bg-emerald-50/35 dark:hover:bg-emerald-950/20',
-    fee: 'text-emerald-700 dark:text-emerald-300'
-  },
-  purple: {
-    pedestal: 'bg-purple-50 dark:bg-purple-950/50',
-    hover: 'hover:border-purple-400 dark:hover:border-purple-500 hover:bg-purple-50/35 dark:hover:bg-purple-950/20',
-    fee: 'text-purple-700 dark:text-purple-300'
-  },
-  orange: {
-    pedestal: 'bg-orange-50 dark:bg-orange-950/50',
-    hover: 'hover:border-orange-400 dark:hover:border-orange-500 hover:bg-orange-50/35 dark:hover:bg-orange-950/20',
-    fee: 'text-orange-700 dark:text-orange-300'
-  },
-  sky: {
-    pedestal: 'bg-sky-50 dark:bg-sky-950/50',
-    hover: 'hover:border-sky-400 dark:hover:border-sky-500 hover:bg-sky-50/35 dark:hover:bg-sky-950/20',
-    fee: 'text-sky-700 dark:text-sky-300'
-  },
-  amber: {
-    pedestal: 'bg-amber-50 dark:bg-amber-950/50',
-    hover: 'hover:border-amber-400 dark:hover:border-amber-500 hover:bg-amber-50/35 dark:hover:bg-amber-950/20',
-    fee: 'text-amber-700 dark:text-amber-300'
-  }
-};
-
 const DEPT_META: Record<
   Exclude<FormDept, 'ALL'>,
-  { label: string; topBar: string; surface: string; action: string; activeTab: string }
+  { label: string; dotColor: string; action: string }
 > = {
   REVENUE: {
     label: 'महसूल व दाखले',
-    topBar: 'bg-blue-600',
-    surface: 'hover:border-blue-400 dark:hover:border-blue-500 hover:bg-blue-50/30 dark:hover:bg-blue-950/20',
-    action: 'text-blue-700 dark:text-blue-300',
-    activeTab: 'bg-blue-600 text-white border-blue-700'
+    dotColor: 'text-blue-700 dark:text-blue-400',
+    action: 'text-blue-700 dark:text-blue-300'
   },
   KRUSHI: {
     label: 'कृषी विभाग',
-    topBar: 'bg-emerald-600',
-    surface: 'hover:border-emerald-400 dark:hover:border-emerald-500 hover:bg-emerald-50/30 dark:hover:bg-emerald-950/20',
-    action: 'text-emerald-700 dark:text-emerald-300',
-    activeTab: 'bg-emerald-600 text-white border-emerald-700'
+    dotColor: 'text-emerald-700 dark:text-emerald-400',
+    action: 'text-emerald-700 dark:text-emerald-300'
   },
   GHARKUL: {
     label: 'घरकुल व ग्रामपंचायत',
-    topBar: 'bg-amber-500',
-    surface: 'hover:border-amber-400 dark:hover:border-amber-500 hover:bg-amber-50/30 dark:hover:bg-amber-950/20',
-    action: 'text-amber-700 dark:text-amber-300',
-    activeTab: 'bg-amber-500 text-slate-950 border-amber-600'
+    dotColor: 'text-amber-700 dark:text-amber-400',
+    action: 'text-amber-700 dark:text-amber-300'
   },
   PAN: {
     label: 'पॅन कार्ड',
-    topBar: 'bg-indigo-600',
-    surface: 'hover:border-indigo-400 dark:hover:border-indigo-500 hover:bg-indigo-50/30 dark:hover:bg-indigo-950/20',
-    action: 'text-indigo-700 dark:text-indigo-300',
-    activeTab: 'bg-indigo-600 text-white border-indigo-700'
+    dotColor: 'text-indigo-700 dark:text-indigo-400',
+    action: 'text-indigo-700 dark:text-indigo-300'
   },
   SHOKSANDESH: {
     label: 'शोकसंदेश पत्रिका',
-    topBar: 'bg-rose-600',
-    surface: 'hover:border-rose-400 dark:hover:border-rose-500 hover:bg-rose-50/30 dark:hover:bg-rose-950/20',
-    action: 'text-rose-700 dark:text-rose-300',
-    activeTab: 'bg-rose-600 text-white border-rose-700'
+    dotColor: 'text-rose-700 dark:text-rose-400',
+    action: 'text-rose-700 dark:text-rose-300'
   }
 };
 
 const POPULAR_TOOLS: FeaturedToolItem[] = [
-  { id: 'doc-scanner', name: 'AI Document Scanner', sub: 'ऑटो सरळ, ID Front-Back व A4', keywords: 'scanner crop xerox document aadhaar id front back a4 straighten deskew', feeKey: 'docScannerFee', tone: 'blue' },
-  { id: 'pvc-crop', name: 'PVC Auto Crop', sub: 'आधार / पॅन स्मार्ट कार्ड', keywords: 'pvc card aadhar pan voter', feeKey: 'pvcCropFee', tone: 'blue' },
-  { id: 'passport', name: 'Passport Photo', sub: '4×6 व A4 फोटो शीट', keywords: 'passport photo sheet print', feeKey: 'passportFee', tone: 'emerald' },
-  { id: 'bg-remover', name: 'Remove BG', sub: 'फोटो बॅकग्राउंड काढा', keywords: 'remove bg background eraser', feeKey: 'bgRemoverFee', tone: 'emerald' },
-  { id: 'pdf-compress', name: 'Compress PDF (Pro+)', sub: '20KB–10MB · Keeps Text', keywords: 'compress pdf keeps text reduce resize kb mb 20kb 50kb 100kb 200kb 500kb 1mb 2mb 5mb 10mb mahadbt', feeKey: 'pdfCompressFee', tone: 'orange' },
-  { id: 'jpg-to-pdf', name: 'JPG To PDF', sub: 'फोटोंची एकत्र A4 PDF', keywords: 'jpg png image to pdf', feeKey: 'jpgToPdfFee', tone: 'orange' },
-  { id: 'pdf-merge-split', name: 'Merge & Split PDF', sub: 'जोडा, वेगळे करा, फिरवा', keywords: 'merge split delete rotate pdf', feeKey: 'pdfMergeSplitFee', tone: 'orange' },
-  { id: 'photo-resizer', name: 'Photo Crop & Resize', sub: 'Pixels व अचूक KB', keywords: 'photo crop resize kb', feeKey: 'photoResizerFee', tone: 'sky' },
-  { id: 'photo-sig-joiner', name: 'Photo & Sign Join', sub: 'नाव-तारीख DOP व सही', keywords: 'photo signature dop name date', feeKey: 'photoSigJoinerFee', tone: 'emerald' },
-  { id: 'marriage-biodata', name: 'Marriage Biodata', sub: 'सुबक विवाह परिचय पत्र', keywords: 'marriage biodata vivah', feeKey: 'creativeStudioFee', tone: 'purple' },
-  { id: 'resume-maker', name: 'Pro Resume Maker', sub: 'व्यावसायिक CV PDF', keywords: 'resume cv job biodata', feeKey: 'creativeStudioFee', tone: 'purple' },
-  { id: 'payment-qr-maker', name: 'Payment Lock QR', sub: 'फिक्स रक्कम UPI QR', keywords: 'upi qr payment lock phonepe', feeKey: 'photoPrintFee', tone: 'amber' }
+  {
+    id: 'doc-scanner',
+    name: 'AI Document Scanner',
+    sub: 'ऑटो सरळ, ID Front-Back व A4',
+    keywords: 'scanner crop xerox document aadhaar id front back a4 straighten deskew',
+    feeKey: 'docScannerFee'
+  },
+  {
+    id: 'pvc-crop',
+    name: 'PVC Auto Crop',
+    sub: 'आधार / पॅन स्मार्ट कार्ड',
+    keywords: 'pvc card aadhar pan voter',
+    feeKey: 'pvcCropFee'
+  },
+  {
+    id: 'pdf-compress',
+    name: 'Compress PDF Pro+',
+    sub: '20KB–10MB · Keeps Text',
+    keywords:
+      'compress pdf keeps text reduce resize kb mb 20kb 50kb 100kb 200kb 500kb 1mb 2mb 5mb 10mb mahadbt',
+    feeKey: 'pdfCompressFee'
+  },
+  {
+    id: 'passport',
+    name: 'Passport Photo',
+    sub: '4×6 व A4 फोटो शीट',
+    keywords: 'passport photo sheet print',
+    feeKey: 'passportFee'
+  },
+  {
+    id: 'bg-remover',
+    name: 'Remove BG',
+    sub: 'फोटो बॅकग्राउंड काढा',
+    keywords: 'remove bg background eraser',
+    feeKey: 'bgRemoverFee'
+  },
+  {
+    id: 'jpg-to-pdf',
+    name: 'JPG To PDF',
+    sub: 'फोटोंची एकत्र A4 PDF',
+    keywords: 'jpg png image to pdf',
+    feeKey: 'jpgToPdfFee'
+  },
+  {
+    id: 'pdf-merge-split',
+    name: 'Merge & Split PDF',
+    sub: 'जोडा, वेगळे करा, फिरवा',
+    keywords: 'merge split delete rotate pdf',
+    feeKey: 'pdfMergeSplitFee'
+  },
+  {
+    id: 'photo-resizer',
+    name: 'Photo Crop & Resize',
+    sub: 'Pixels व अचूक KB',
+    keywords: 'photo crop resize kb',
+    feeKey: 'photoResizerFee'
+  },
+  {
+    id: 'photo-sig-joiner',
+    name: 'Photo & Sign Join',
+    sub: 'नाव-तारीख DOP व सही',
+    keywords: 'photo signature dop name date',
+    feeKey: 'photoSigJoinerFee'
+  },
+  {
+    id: 'marriage-biodata',
+    name: 'Marriage Biodata',
+    sub: 'सुबक विवाह परिचय पत्र',
+    keywords: 'marriage biodata vivah',
+    feeKey: 'creativeStudioFee'
+  },
+  {
+    id: 'resume-maker',
+    name: 'Pro Resume Maker',
+    sub: 'व्यावसायिक CV PDF',
+    keywords: 'resume cv job biodata',
+    feeKey: 'creativeStudioFee'
+  },
+  {
+    id: 'payment-qr-maker',
+    name: 'Payment Lock QR',
+    sub: 'फिक्स रक्कम UPI QR',
+    keywords: 'upi qr payment lock phonepe',
+    feeKey: 'photoPrintFee'
+  }
 ];
 
+const SECONDARY_DIRECTORY_TOOLS = POPULAR_TOOLS.slice(3);
+
 const EXTRA_SEARCH_TOOLS: FeaturedToolItem[] = [
-  { id: 'pdf-to-jpg', name: 'PDF To JPG', sub: 'पाने हाय-क्वालिटी इमेज', keywords: 'pdf to jpg image', feeKey: 'pdfToJpgFee', tone: 'orange' },
-  { id: 'pdf-increase', name: 'PDF Size Increaser', sub: 'किमान KB वाढवा', keywords: 'increase pdf size kb', feeKey: 'pdfIncreaseFee', tone: 'orange' },
-  { id: 'notary-photo', name: 'Notary Photo Maker', sub: 'नोटरी स्टॅम्प व तारीख', keywords: 'notary stamp photo', feeKey: 'photoPrintFee', tone: 'emerald' },
-  { id: 'joint-photo', name: 'Joint Photo Maker', sub: 'कुटुंब २-फोटो जॉईन', keywords: 'joint couple photo', feeKey: 'photoPrintFee', tone: 'emerald' },
-  { id: 'photo-print-sheet', name: '4×6 व A4 Photo Print', sub: 'कट-लाईन्ससह फोटो शीट', keywords: '4x6 a4 photo print', feeKey: 'photoPrintFee', tone: 'emerald' },
-  { id: 'document-album', name: 'Document Album', sub: 'एक PDF कागदपत्र संच', keywords: 'document album pdf', feeKey: 'photoPrintFee', tone: 'blue' },
-  { id: 'id-card-maker', name: 'Pro ID Maker', sub: 'CR80 ओळखपत्र', keywords: 'id card maker school', feeKey: 'creativeStudioFee', tone: 'purple' },
-  { id: 'application-maker', name: 'Application Maker', sub: 'मराठी अर्ज मसुदे', keywords: 'application arj letter', feeKey: 'creativeStudioFee', tone: 'purple' },
-  { id: 'poster-maker', name: 'Shop Poster Maker', sub: 'प्रमोशन व बॅनर', keywords: 'poster banner shop', feeKey: 'creativeStudioFee', tone: 'purple' },
-  { id: 'img-compress', name: 'Compress Image', sub: 'JPG/PNG/WEBP बॅच', keywords: 'compress image photo batch', feeKey: 'imageProFee', tone: 'sky' },
-  { id: 'img-convert', name: 'Image Converter', sub: 'PNG ↔ JPG ↔ WEBP', keywords: 'convert image png jpg webp', feeKey: 'imageProFee', tone: 'sky' },
-  { id: 'barcode-generator', name: 'Barcode Generator', sub: 'PNG व SVG बारकोड', keywords: 'barcode generator code128', feeKey: 'utilitiesFee', tone: 'amber' },
-  { id: 'zip-maker', name: 'ZIP Maker / Extractor', sub: 'फाईल्स एकत्र करा किंवा उघडा', keywords: 'zip maker unzip extract', feeKey: 'utilitiesFee', tone: 'amber' },
-  { id: 'password-generator', name: 'Password Generator', sub: 'सुरक्षित पासवर्ड', keywords: 'password generator', feeKey: 'utilitiesFee', tone: 'amber' },
-  { id: 'pdf-unlock', name: 'Unlock PDF', sub: 'लॉक PDF उघडा', keywords: 'unlock pdf password aadhar', feeKey: 'pdfProFee', tone: 'orange' },
-  { id: 'pdf-watermark', name: 'Add Watermark PDF', sub: 'मजकूर वॉटरमार्क', keywords: 'watermark pdf', feeKey: 'pdfProFee', tone: 'orange' },
-  { id: 'ai-translator', name: 'AI मराठी↔इंग्रजी भाषांतर', sub: 'शासकीय भाषा व सुधारणा', keywords: 'ai translator marathi english polish', feeKey: 'utilitiesFee', tone: 'amber' },
-  { id: 'gov-draft-suite', name: 'सरकारी मसुदे (Domicile/EWS)', sub: 'रहिवासी, NCL, भाडेकरार व ७/१२', keywords: 'domicile ews ncl rent agreement farmer satbara pikvima varas', feeKey: 'creativeStudioFee', tone: 'blue' },
-  { id: 'bill-receipt-maker', name: 'Bill / पावती मेकर', sub: 'GST/Non-GST बिल PDF', keywords: 'bill receipt invoice gst paavti', feeKey: 'creativeStudioFee', tone: 'blue' },
-  { id: 'rate-card-maker', name: 'सेवा दरपत्रक पोस्टर', sub: 'दुकानाचे A4 रेट कार्ड PNG', keywords: 'rate card poster darpatrak', feeKey: 'creativeStudioFee', tone: 'blue' },
-  { id: 'smart-calculators', name: 'स्मार्ट कॅल्क्युलेटर्स', sub: 'वय, गुंठे-एकर व EMI', keywords: 'age dob land guntha acre hectare emi interest', feeKey: 'utilitiesFee', tone: 'amber' },
-  { id: 'form-checklist-validator', name: 'चेकलिस्ट व Validator', sub: 'PAN/आधार/IFSC तपासणी', keywords: 'checklist validator pan aadhaar ifsc mobile', feeKey: 'utilitiesFee', tone: 'amber' },
-  { id: 'marathi-typing-tool', name: 'मराठी टायपिंग पॅड', sub: 'इंग्रजी → मराठी युनिकोड', keywords: 'marathi typing phonetic unicode', feeKey: 'utilitiesFee', tone: 'amber' }
+  { id: 'pdf-to-jpg', name: 'PDF To JPG', sub: 'पाने हाय-क्वालिटी इमेज', keywords: 'pdf to jpg image', feeKey: 'pdfToJpgFee' },
+  { id: 'pdf-increase', name: 'PDF Size Increaser', sub: 'किमान KB वाढवा', keywords: 'increase pdf size kb', feeKey: 'pdfIncreaseFee' },
+  { id: 'notary-photo', name: 'Notary Photo Maker', sub: 'नोटरी स्टॅम्प व तारीख', keywords: 'notary stamp photo', feeKey: 'photoPrintFee' },
+  { id: 'joint-photo', name: 'Joint Photo Maker', sub: 'कुटुंब २-फोटो जॉईन', keywords: 'joint couple photo', feeKey: 'photoPrintFee' },
+  { id: 'photo-print-sheet', name: '4×6 व A4 Photo Print', sub: 'कट-लाईन्ससह फोटो शीट', keywords: '4x6 a4 photo print', feeKey: 'photoPrintFee' },
+  { id: 'document-album', name: 'Document Album', sub: 'एक PDF कागदपत्र संच', keywords: 'document album pdf', feeKey: 'photoPrintFee' },
+  { id: 'id-card-maker', name: 'Pro ID Maker', sub: 'CR80 ओळखपत्र', keywords: 'id card maker school', feeKey: 'creativeStudioFee' },
+  { id: 'application-maker', name: 'Application Maker', sub: 'मराठी अर्ज मसुदे', keywords: 'application arj letter', feeKey: 'creativeStudioFee' },
+  { id: 'poster-maker', name: 'Shop Poster Maker', sub: 'प्रमोशन व बॅनर', keywords: 'poster banner shop', feeKey: 'creativeStudioFee' },
+  { id: 'img-compress', name: 'Compress Image', sub: 'JPG/PNG/WEBP बॅच', keywords: 'compress image photo batch', feeKey: 'imageProFee' },
+  { id: 'img-convert', name: 'Image Converter', sub: 'PNG ↔ JPG ↔ WEBP', keywords: 'convert image png jpg webp', feeKey: 'imageProFee' },
+  { id: 'barcode-generator', name: 'Barcode Generator', sub: 'PNG व SVG बारकोड', keywords: 'barcode generator code128', feeKey: 'utilitiesFee' },
+  { id: 'zip-maker', name: 'ZIP Maker / Extractor', sub: 'फाईल्स एकत्र करा किंवा उघडा', keywords: 'zip maker unzip extract', feeKey: 'utilitiesFee' },
+  { id: 'password-generator', name: 'Password Generator', sub: 'सुरक्षित पासवर्ड', keywords: 'password generator', feeKey: 'utilitiesFee' },
+  { id: 'pdf-unlock', name: 'Unlock PDF', sub: 'लॉक PDF उघडा', keywords: 'unlock pdf password aadhar', feeKey: 'pdfProFee' },
+  { id: 'pdf-watermark', name: 'Add Watermark PDF', sub: 'मजकूर वॉटरमार्क', keywords: 'watermark pdf', feeKey: 'pdfProFee' },
+  { id: 'ai-translator', name: 'AI मराठी↔इंग्रजी भाषांतर', sub: 'शासकीय भाषा व सुधारणा', keywords: 'ai translator marathi english polish', feeKey: 'utilitiesFee' },
+  { id: 'gov-draft-suite', name: 'सरकारी मसुदे (Domicile/EWS)', sub: 'रहिवासी, NCL, भाडेकरार व ७/१२', keywords: 'domicile ews ncl rent agreement farmer satbara pikvima varas', feeKey: 'creativeStudioFee' },
+  { id: 'bill-receipt-maker', name: 'Bill / पावती मेकर', sub: 'GST/Non-GST बिल PDF', keywords: 'bill receipt invoice gst paavti', feeKey: 'creativeStudioFee' },
+  { id: 'rate-card-maker', name: 'सेवा दरपत्रक पोस्टर', sub: 'दुकानाचे A4 रेट कार्ड PNG', keywords: 'rate card poster darpatrak', feeKey: 'creativeStudioFee' },
+  { id: 'smart-calculators', name: 'स्मार्ट कॅल्क्युलेटर्स', sub: 'वय, गुंठे-एकर व EMI', keywords: 'age dob land guntha acre hectare emi interest', feeKey: 'utilitiesFee' },
+  { id: 'form-checklist-validator', name: 'चेकलिस्ट व Validator', sub: 'PAN/आधार/IFSC तपासणी', keywords: 'checklist validator pan aadhaar ifsc mobile', feeKey: 'utilitiesFee' },
+  { id: 'marathi-typing-tool', name: 'मराठी टायपिंग पॅड', sub: 'इंग्रजी → मराठी युनिकोड', keywords: 'marathi typing phonetic unicode', feeKey: 'utilitiesFee' }
 ];
 
 const ALL_HOME_TOOLS = [...POPULAR_TOOLS, ...EXTRA_SEARCH_TOOLS];
+
+interface QuickCombo {
+  index: string;
+  title: string;
+  subtitle: string;
+  steps: { label: string; toolId?: DigitalToolType; formCategory?: FormCategory }[];
+}
+
+const QUICK_COMBOS: QuickCombo[] = [
+  {
+    index: '01',
+    title: 'आधार व ओळखपत्र डेस्क',
+    subtitle: 'वाकडा फोटो सरळ करा, PVC Front/Back सेट करा व पोर्टलसाठी PDF लहान करा.',
+    steps: [
+      { label: 'AI Scanner', toolId: 'doc-scanner' },
+      { label: 'PVC Front/Back', toolId: 'pvc-crop' },
+      { label: 'PDF 200KB', toolId: 'pdf-compress' }
+    ]
+  },
+  {
+    index: '02',
+    title: 'ऑनलाईन अर्ज फोटो संच',
+    subtitle: 'बॅकग्राउंड स्वच्छ करून नाव-तारीखसह पासपोर्ट फोटो व सही एकत्र जोडा.',
+    steps: [
+      { label: 'Remove BG', toolId: 'bg-remover' },
+      { label: 'Passport Photo', toolId: 'passport' },
+      { label: 'Photo + Sign', toolId: 'photo-sig-joiner' }
+    ]
+  },
+  {
+    index: '03',
+    title: 'महसूल दाखला अर्ज संच',
+    subtitle: 'जात, उत्पन्न व स्वघोषणापत्र मसुदे तयार करून स्वच्छ A4 प्रिंट काढा.',
+    steps: [
+      { label: 'उत्पन्न प्रपत्र-अ', formCategory: 'INCOME_DECLARATION' },
+      { label: 'ST जात संच', formCategory: 'ST_CASTE' },
+      { label: 'स्वघोषणापत्रे', formCategory: 'SELF_DECLARATIONS_16' }
+    ]
+  }
+];
 
 export const HomePage: React.FC<HomePageProps> = ({
   adminSettings,
   accentTheme,
   onSelectAccentTheme,
+  customerAccount = null,
+  hasActiveSubscription = false,
+  onOpenCustomerPortal,
   onOpenToolsHub,
   onOpenSpecificTool,
   onOpenForm,
+  onOpenSmartForm,
   onOpenGuides,
   onOpenGuideById
 }) => {
@@ -190,8 +274,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [activeDept, setActiveDept] = useState<FormDept>('ALL');
 
   const paymentActive = Boolean(adminSettings.payment.isPaymentSystemActive);
-  const toolPaymentsActive =
-    paymentActive && adminSettings.payment.toolFeesEnabled !== false;
+  const toolPaymentsActive = paymentActive && adminSettings.payment.toolFeesEnabled !== false;
 
   const getToolFee = (feeKey: ToolFeeKey): number => {
     if (!toolPaymentsActive) return 0;
@@ -297,10 +380,10 @@ export const HomePage: React.FC<HomePageProps> = ({
     if (!q) return null;
     const matchedTools = toolsEnabled
       ? ALL_HOME_TOOLS.filter(
-          (t) =>
-            t.name.toLowerCase().includes(q) ||
-            t.sub.toLowerCase().includes(q) ||
-            t.keywords.includes(q)
+          (item) =>
+            item.name.toLowerCase().includes(q) ||
+            item.sub.toLowerCase().includes(q) ||
+            item.keywords.includes(q)
         ).slice(0, 6)
       : [];
     const matchedForms = formCards.filter(
@@ -329,37 +412,37 @@ export const HomePage: React.FC<HomePageProps> = ({
     }
   };
 
+  const scannerFee = getToolFee('docScannerFee');
+  const pvcFee = getToolFee('pvcCropFee');
+  const compressFee = getToolFee('pdfCompressFee');
+
   return (
-    <div className="w-full flex-1 bg-[#f4f6fb] dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">
-      {/* 1. LUXURY SPLIT-COLUMN HERO WITH EDITORIAL STUDIO PHOTOGRAPHY */}
+    <div className="w-full flex-1 bg-[#f5f6f8] dark:bg-[#090d16] text-slate-900 dark:text-slate-100 transition-colors">
+      {/* 1. EDITORIAL SAHYADRI NAVY & BRASS HERO */}
       <section className="brand-hero text-white relative overflow-hidden">
         <div
           aria-hidden="true"
-          className="absolute inset-0 pointer-events-none opacity-25"
-          style={{
-            backgroundImage:
-              'radial-gradient(circle at 12% 18%, rgba(255,255,255,0.4) 0%, transparent 42%), radial-gradient(circle at 86% 80%, rgba(251,191,36,0.45) 0%, transparent 48%)'
-          }}
+          className="absolute inset-0 hero-architectural-grid pointer-events-none opacity-80"
         />
-        <div className="relative max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 lg:py-16">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
-            {/* Left Copy & Search */}
-            <div className="lg:col-span-7 flex flex-col justify-center space-y-5 text-left">
-              <p className="text-xs sm:text-sm font-medium text-amber-200 tracking-wide">
+        <div className="relative max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
+            {/* Left Copy, Search & Single Focal CTA */}
+            <div className="lg:col-span-7 flex flex-col justify-center space-y-6 text-left">
+              <p className="text-xs sm:text-sm font-medium text-amber-300 tracking-wide">
                 {t.home.heroKicker}
               </p>
 
-              <h1 className="text-3xl sm:text-4xl lg:text-[46px] font-extrabold leading-[1.16] tracking-tight text-white [text-wrap:balance]">
+              <h1 className="font-editorial text-[clamp(2.2rem,4.4vw,3.65rem)] font-bold leading-[1.12] tracking-tight text-white [text-wrap:balance]">
                 {t.home.heroTitle}
               </h1>
 
-              <p className="text-sm sm:text-base text-white/85 leading-relaxed max-w-2xl">
+              <p className="text-sm sm:text-base text-slate-200 leading-relaxed max-w-xl">
                 {t.home.heroDesc}
               </p>
 
-              {/* Instant Search Bar */}
-              <form onSubmit={handleSearchSubmit} className="relative max-w-xl pt-1">
-                <Search className="w-4 h-4 sm:w-5 sm:h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 mt-0.5 pointer-events-none" />
+              {/* Instant Live Search Bar */}
+              <form onSubmit={handleSearchSubmit} className="relative max-w-xl">
+                <Search className="w-4 h-4 sm:w-5 sm:h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={searchQuery}
@@ -369,12 +452,11 @@ export const HomePage: React.FC<HomePageProps> = ({
                 />
                 <button
                   type="submit"
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 mt-0.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-black text-white text-xs font-bold transition-colors cursor-pointer"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 px-4 py-2 rounded-lg bg-slate-950 hover:bg-black text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
                 >
                   {t.home.searchBtn}
                 </button>
 
-                {/* Live Instant Search Dropdown */}
                 {searchResults && (
                   <div className="absolute left-0 right-0 mt-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 text-left overflow-hidden z-30 max-h-80 overflow-y-auto">
                     {searchResults.tools.length === 0 && searchResults.forms.length === 0 ? (
@@ -431,8 +513,8 @@ export const HomePage: React.FC<HomePageProps> = ({
                 )}
               </form>
 
-              {/* Primary CTAs */}
-              <div className="flex flex-wrap items-center gap-3 pt-1">
+              {/* Primary CTA + Quiet Secondary Link */}
+              <div className="flex flex-wrap items-center gap-5 pt-1">
                 {toolsEnabled && (
                   <button
                     type="button"
@@ -444,6 +526,16 @@ export const HomePage: React.FC<HomePageProps> = ({
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 )}
+                {onOpenSmartForm && (
+                  <button
+                    type="button"
+                    onClick={onOpenSmartForm}
+                    className="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-sm font-bold transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <FileUp className="w-4 h-4 text-amber-300" />
+                    <span>नवीन फॉर्म अपलोड</span>
+                  </button>
+                )}
                 {formCards.length > 0 && (
                   <button
                     type="button"
@@ -452,7 +544,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                       if (el) el.scrollIntoView({ behavior: 'smooth' });
                       else onOpenForm(formCards[0].category);
                     }}
-                    className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-white/14 hover:bg-white/24 text-white border border-white/30 font-bold text-sm transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-white/90 hover:text-amber-300 underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <FileText className="w-4 h-4" />
                     <span>{t.home.viewFormsCta}</span>
@@ -460,52 +552,50 @@ export const HomePage: React.FC<HomePageProps> = ({
                 )}
               </div>
 
-              {/* 6 Live Color Themes Selector */}
-              <div className="flex flex-wrap items-center gap-2 pt-2 text-xs text-white/85">
-                <span className="inline-flex items-center gap-1.5 mr-1 font-semibold">
+              {/* Subtle Live Accent Theme Row */}
+              <div className="flex flex-wrap items-center gap-3 pt-2 text-xs text-slate-300">
+                <span className="inline-flex items-center gap-1.5 font-medium">
                   <Palette className="w-3.5 h-3.5" />
                   <span>{t.home.themeColor}</span>
                 </span>
-                {ACCENT_THEMES.map((t) => {
-                  const isSelected = accentTheme === t.id;
+                {ACCENT_THEMES.map((themeItem) => {
+                  const isSelected = accentTheme === themeItem.id;
                   return (
                     <button
-                      key={t.id}
+                      key={themeItem.id}
                       type="button"
-                      onClick={() => onSelectAccentTheme(t.id)}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                      onClick={() => onSelectAccentTheme(themeItem.id)}
+                      className={`inline-flex items-center gap-1.5 text-xs transition-colors cursor-pointer whitespace-nowrap pb-0.5 border-b ${
                         isSelected
-                          ? 'bg-white text-slate-950 shadow-sm'
-                          : 'bg-white/12 text-white hover:bg-white/24'
+                          ? 'text-white font-bold border-amber-400'
+                          : 'text-slate-300 border-transparent hover:text-white'
                       }`}
                       aria-pressed={isSelected}
                     >
                       <span
                         className="w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: t.swatch }}
+                        style={{ backgroundColor: themeItem.swatch }}
                         aria-hidden="true"
                       />
-                      <span>{t.label}</span>
+                      <span>{themeItem.label}</span>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Right Studio Visual Frame */}
+            {/* Right Bespoke Leica-Grade Studio Visual */}
             <div className="lg:col-span-5 flex">
-              <div className="relative w-full rounded-2xl overflow-hidden border border-white/20 shadow-2xl bg-slate-900/50 min-h-[240px] lg:min-h-[340px]">
+              <div className="relative w-full rounded-2xl overflow-hidden border border-white/15 shadow-2xl bg-slate-900 min-h-[260px] lg:min-h-[380px]">
                 <img
                   src={heroStudioImg}
                   alt={t.home.heroImgAlt}
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent flex flex-col justify-end p-5">
-                  <p className="text-xs font-semibold text-amber-300">
-                    {t.home.heroImgKicker}
-                  </p>
-                  <p className="text-sm sm:text-base font-bold text-white leading-snug mt-0.5">
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-transparent flex flex-col justify-end p-6">
+                  <p className="text-xs font-semibold text-amber-300">{t.home.heroImgKicker}</p>
+                  <p className="font-editorial text-lg sm:text-xl font-bold text-white leading-snug mt-0.5">
                     {t.home.heroImgTitle}
                   </p>
                 </div>
@@ -515,223 +605,234 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       </section>
 
-      {/* 2. VISUAL HOW-TO-USE FLOWCHART RIGHT ON HOMEPAGE */}
-      <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-10">
-        <HowToUseDiagram
-          heading={t.home.howHeading}
-          subtitle={t.home.howSubtitle}
-          accent="blue"
-          tip={t.home.howTip}
-          steps={[
-            {
-              title: t.home.step1Title,
-              desc: t.home.step1Desc,
-              icon: 'check',
-              colorClass: 'bg-blue-600'
-            },
-            {
-              title: t.home.step2Title,
-              desc: t.home.step2Desc,
-              icon: 'upload',
-              colorClass: 'bg-emerald-600'
-            },
-            {
-              title: t.home.step3Title,
-              desc: t.home.step3Desc,
-              icon: 'preview',
-              colorClass: 'bg-purple-600'
-            },
-            {
-              title: t.home.step4Title,
-              desc: t.home.step4Desc,
-              icon: 'print',
-              colorClass: 'bg-amber-500'
-            }
-          ]}
-        />
-      </section>
-
-      {/* 3. TWO COLORFUL VISUAL WORKSPACE GATEWAYS */}
-      <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
-          <div>
-            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t.home.mainDeptKicker}</p>
-            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white mt-0.5">
-              {t.home.mainDeptTitle}
-            </h2>
-          </div>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-            {t.home.mainDeptSub}
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
-          {toolsEnabled && (
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs hover:shadow-xl transition-all flex flex-col">
-              <div className="relative h-52 sm:h-56 overflow-hidden bg-slate-200 dark:bg-slate-800">
-                <img
-                  src={toolsShowcaseImg}
-                  alt={t.home.sec1Title}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-transparent flex items-end p-5">
-                  <div>
-                    <p className="text-xs font-semibold text-emerald-300">{t.home.sec1Kicker}</p>
-                    <h3 className="text-xl sm:text-2xl font-extrabold text-white">
-                      {t.home.sec1Title}
-                    </h3>
-                  </div>
-                </div>
-              </div>
-              <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5">
-                <div className="space-y-2.5">
-                  <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                    {t.home.sec1Desc}
-                  </p>
-                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs font-medium text-slate-500 dark:text-slate-400">
-                    <span>Smart PDF</span>
-                    <span aria-hidden="true">·</span>
-                    <span>Photo Print</span>
-                    <span aria-hidden="true">·</span>
-                    <span>Design Studio</span>
-                    <span aria-hidden="true">·</span>
-                    <span>GIF &amp; ZIP</span>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
-                  <button
-                    type="button"
-                    onClick={() => onOpenToolsHub('all')}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl brand-btn font-bold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    <span>{t.home.sec1OpenAll}</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onOpenToolsHub('pdf')}
-                    className="text-xs sm:text-sm font-semibold text-orange-600 dark:text-orange-400 hover:underline cursor-pointer"
-                  >
-                    {t.home.sec1PdfLink}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onOpenToolsHub('photo')}
-                    className="text-xs sm:text-sm font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
-                  >
-                    {t.home.sec1PhotoLink}
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {formCards.length > 0 && (
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs hover:shadow-xl transition-all flex flex-col">
-              <div className="relative h-52 sm:h-56 overflow-hidden bg-slate-200 dark:bg-slate-800">
-                <img
-                  src={formsShowcaseImg}
-                  alt={t.home.sec2Title}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-transparent flex items-end p-5">
-                  <div>
-                    <p className="text-xs font-semibold text-amber-300">
-                      {t.home.sec2KickerPrefix} · {formCards.length} {t.home.sec2ReadyForms}
-                    </p>
-                    <h3 className="text-xl sm:text-2xl font-extrabold text-white">
-                      {t.home.sec2Title}
-                    </h3>
-                  </div>
-                </div>
-              </div>
-              <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5">
-                <div className="space-y-2.5">
-                  <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                    {t.home.sec2Desc}
-                  </p>
-                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs font-medium text-slate-500 dark:text-slate-400">
-                    <span>ST / OBC</span>
-                    <span aria-hidden="true">·</span>
-                    <span>Auto Date</span>
-                    <span aria-hidden="true">·</span>
-                    <span>A4 PDF</span>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
-                  <button
-                    type="button"
-                    onClick={() => onOpenForm(formCards[0].category)}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    <span>{t.home.sec2OpenBtn}</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onOpenGuides}
-                    className="text-xs sm:text-sm font-semibold text-blue-700 dark:text-sky-400 hover:underline cursor-pointer"
-                  >
-                    {t.home.sec2DocsLink}
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* 4. COLORFUL POPULAR DIGITAL TOOLS GRID */}
+      {/* 2. PERSONALIZED 'माझे सेवा केंद्र' COUNTER DESK */}
       {toolsEnabled && (
-        <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pb-10 sm:pb-14">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
+        <PersonalDeskStrip
+          adminSettings={adminSettings}
+          customerAccount={customerAccount}
+          hasActiveSubscription={hasActiveSubscription}
+          onOpenTool={onOpenSpecificTool}
+          onOpenCustomerPortal={() => onOpenCustomerPortal?.()}
+        />
+      )}
+
+      {/* 3. TOP 3 SIGNATURE HERO TOOLS — ASYMMETRIC BENTO */}
+      {toolsEnabled && (
+        <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-12 sm:pt-16">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-7">
             <div>
-              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t.home.popKicker}</p>
-              <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-0.5">
-                {t.home.popTitle}
+              <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+                सर्वाधिक वापरली जाणारी प्रमुख टूल्स
+              </p>
+              <h2 className="font-editorial text-2xl sm:text-4xl font-bold text-slate-900 dark:text-white tracking-tight mt-0.5">
+                कामाची गती वाढवणारी तीन खास टूल्स
               </h2>
             </div>
             <button
               type="button"
               onClick={() => onOpenToolsHub('all')}
-              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-blue-700 dark:text-amber-400 hover:underline cursor-pointer self-start sm:self-auto whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-800 dark:text-amber-300 hover:underline cursor-pointer self-start sm:self-auto whitespace-nowrap"
             >
               <span>{t.home.popViewAll}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5 sm:gap-4">
-            {POPULAR_TOOLS.map((tool) => {
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            {/* Marquee Card 01: AI Document Scanner (7 cols) */}
+            <button
+              type="button"
+              onClick={() => onOpenSpecificTool('doc-scanner')}
+              className="group lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-600 transition-colors overflow-hidden text-left grid grid-cols-1 sm:grid-cols-12 cursor-pointer"
+            >
+              <div className="sm:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-6">
+                <div className="space-y-3">
+                  <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                    01 · AI डॉक्युमेंट स्कॅन{scannerFee > 0 ? ` · ₹${scannerFee}` : ''}
+                  </div>
+                  <h3 className="font-editorial text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white leading-tight">
+                    AI Document Scanner
+                  </h3>
+                  <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                    वाकड्या आधार कार्ड किंवा खराब कागदाचे कडे आपोआप सरळ करून Front व Back बाजू एकाच स्वच्छ A4 पानावर प्रिंट-रेडी सेट करा.
+                  </p>
+                </div>
+                <div className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-amber-300 group-hover:translate-x-0.5 transition-transform">
+                  <span>आत्ताच स्कॅन करा</span>
+                  <ArrowUpRight className="w-4 h-4" />
+                </div>
+              </div>
+              <div className="sm:col-span-5 relative min-h-[200px] bg-gradient-to-br from-slate-200 to-slate-300 dark:from-slate-800 dark:to-slate-900">
+                <img
+                  src={scanAfterImg}
+                  alt="AI Document Scanner स्वच्छ A4 आउटपुट"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            </button>
+
+            {/* Right Stacked 02 & 03 (5 cols) */}
+            <div className="lg:col-span-5 flex flex-col gap-5">
+              <button
+                type="button"
+                onClick={() => onOpenSpecificTool('pvc-crop')}
+                className="group flex-1 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-600 transition-colors overflow-hidden text-left grid grid-cols-12 cursor-pointer"
+              >
+                <div className="col-span-8 p-5 sm:p-6 flex flex-col justify-between gap-4">
+                  <div className="space-y-1.5">
+                    <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                      02 · CR80 कार्ड{pvcFee > 0 ? ` · ₹${pvcFee}` : ''}
+                    </div>
+                    <h3 className="font-editorial text-xl font-bold text-slate-900 dark:text-white leading-snug">
+                      PVC Card Maker
+                    </h3>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                      मूळ गुणवत्ता राखून Front/Back वेगळे JPG, JPEG, PNG किंवा PDF डाउनलोड करा.
+                    </p>
+                  </div>
+                  <div className="inline-flex items-center gap-1 text-xs font-bold text-slate-900 dark:text-amber-300">
+                    <span>कार्ड तयार करा</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </div>
+                </div>
+                <div className="col-span-4 relative bg-slate-800">
+                  <img
+                    src={pvcShowcaseImg}
+                    alt="PVC कार्ड मेकर प्रिंट आउटपुट"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onOpenSpecificTool('pdf-compress')}
+                className="group flex-1 bg-[#0c1425] dark:bg-slate-900 rounded-2xl border border-slate-800 hover:border-amber-400/70 transition-colors p-5 sm:p-6 text-left flex flex-col justify-between gap-4 text-white cursor-pointer"
+              >
+                <div className="space-y-1.5">
+                  <div className="text-xs text-amber-300 tabular-nums">
+                    03 · Keeps Text{compressFee > 0 ? ` · ₹${compressFee}` : ''}
+                  </div>
+                  <h3 className="font-editorial text-xl font-bold leading-snug">
+                    Compress PDF Pro+
+                  </h3>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    20KB ते 10MB पर्यंत अचूक साईझ — मजकूर न धूसर होता MahaDBT व सरकारी पोर्टलसाठी तयार PDF.
+                  </p>
+                </div>
+                <div className="inline-flex items-center gap-1 text-xs font-bold text-amber-300">
+                  <span>PDF कॉम्प्रेस करा</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </div>
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 4. QUICK DESK SMART COMBOS */}
+      <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-14 sm:pt-18">
+        <div className="border-t border-slate-200 dark:border-slate-800 pt-10">
+          <div className="mb-8 space-y-1">
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              ऑपरेटरसाठी जलद वर्कफ्लो
+            </p>
+            <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
+              एकत्र कामे एकाच ओळीत
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-10">
+            {QUICK_COMBOS.map((combo) => (
+              <div key={combo.index} className="space-y-3">
+                <div className="text-xs font-mono font-bold text-amber-700 dark:text-amber-400 tabular-nums">
+                  {combo.index}
+                </div>
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                  {combo.title}
+                </h3>
+                <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {combo.subtitle}
+                </p>
+                <div className="pt-2 flex flex-wrap items-center gap-x-2 gap-y-2 text-xs">
+                  {combo.steps.map((step, sIdx) => (
+                    <React.Fragment key={step.label}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (step.toolId) onOpenSpecificTool(step.toolId);
+                          else if (step.formCategory) onOpenForm(step.formCategory);
+                        }}
+                        className="font-bold text-slate-900 dark:text-slate-100 underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-amber-500 hover:text-amber-700 dark:hover:text-amber-300 transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        {step.label}
+                      </button>
+                      {sIdx < combo.steps.length - 1 && (
+                        <span className="text-slate-400" aria-hidden="true">
+                          →
+                        </span>
+                      )}
+                    </React.Fragment>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 5. LIVE INTERACTIVE BEFORE → AFTER SHOWCASE */}
+      {toolsEnabled && (
+        <div className="border-y border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 mt-14 sm:mt-18">
+          <HomeBeforeAfterSlider onOpenTool={onOpenSpecificTool} />
+        </div>
+      )}
+
+      {/* 6. CLEAN HAIRLINE TOOLS DIRECTORY */}
+      {toolsEnabled && (
+        <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
+            <div>
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                इतर उपयुक्त साधने
+              </p>
+              <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mt-0.5">
+                सर्व फोटो, PDF व क्रिएटिव्ह टूल्स
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenToolsHub('all')}
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-900 dark:text-amber-300 hover:underline cursor-pointer self-start sm:self-auto whitespace-nowrap"
+            >
+              <span>संपूर्ण टूल्स यादी पहा</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 border-t border-slate-200 dark:border-slate-800">
+            {SECONDARY_DIRECTORY_TOOLS.map((tool) => {
               const fee = getToolFee(tool.feeKey);
-              const tone = TOOL_TONE_STYLES[tool.tone];
               return (
                 <button
                   key={tool.id}
                   type="button"
                   onClick={() => onOpenSpecificTool(tool.id)}
-                  className={`group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-3 py-5 flex flex-col items-center text-center gap-3 transition-all duration-150 hover:-translate-y-0.5 hover:shadow-lg cursor-pointer ${tone.hover}`}
+                  className="group flex items-center gap-4 py-4 px-2 sm:px-4 border-b border-slate-200 dark:border-slate-800 hover:bg-white dark:hover:bg-slate-900/80 transition-colors text-left cursor-pointer"
                 >
-                  <div
-                    className={`w-16 h-16 rounded-2xl flex items-center justify-center transition-transform duration-150 group-hover:scale-105 ${tone.pedestal}`}
-                  >
-                    <ToolLogoIcon toolId={tool.id} className="w-11 h-11" />
-                  </div>
-                  <div className="space-y-0.5 w-full min-w-0">
-                    <div className="text-[13px] font-bold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2">
+                  <ToolLogoIcon toolId={tool.id} className="w-10 h-10 shrink-0" />
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
                       {tool.name}
                     </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                    <div className="text-xs text-slate-500 dark:text-slate-400 truncate tabular-nums">
                       {tool.sub}
+                      {fee > 0 ? ` · ₹${fee}` : ''}
                     </div>
-                    {fee > 0 && (
-                      <div className={`text-[11px] font-extrabold tabular-nums pt-0.5 ${tone.fee}`}>
-                        ₹{fee}
-                      </div>
-                    )}
                   </div>
+                  <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-slate-900 dark:group-hover:text-amber-300 transition-colors shrink-0" />
                 </button>
               );
             })}
@@ -739,32 +840,46 @@ export const HomePage: React.FC<HomePageProps> = ({
         </section>
       )}
 
-      {/* 5. COLORFUL DEPARTMENT-CODED FORMS DIRECTORY */}
+      {/* 7. DEPARTMENT-FILTERED OFFICIAL FORMS DIRECTORY */}
       {formCards.length > 0 && (
         <section
           id="home-forms-section"
-          className="bg-white dark:bg-slate-900/70 border-y border-slate-200 dark:border-slate-800 py-10 sm:py-14"
+          className="bg-white dark:bg-slate-900/60 border-y border-slate-200 dark:border-slate-800 py-14 sm:py-16"
         >
           <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
               <div>
-                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t.home.formsKicker}</p>
-                <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-0.5">
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  {t.home.formsKicker}
+                </p>
+                <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight mt-0.5">
                   {t.home.formsTitle}
                 </h2>
               </div>
-              <button
-                type="button"
-                onClick={onOpenGuides}
-                className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-blue-700 dark:text-amber-400 hover:underline cursor-pointer self-start sm:self-auto whitespace-nowrap"
-              >
-                <BookOpen className="w-4 h-4" />
-                <span>{t.home.formsGuidesBtn}</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-4 self-start sm:self-auto">
+                {onOpenSmartForm && (
+                  <button
+                    type="button"
+                    onClick={onOpenSmartForm}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg brand-btn text-xs font-bold cursor-pointer whitespace-nowrap"
+                  >
+                    <FileUp className="w-3.5 h-3.5" />
+                    <span>नवीन फॉर्म अपलोड करा (PDF / Word)</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onOpenGuides}
+                  className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-900 dark:text-amber-300 hover:underline cursor-pointer whitespace-nowrap"
+                >
+                  <BookOpen className="w-4 h-4" />
+                  <span>{t.home.formsGuidesBtn}</span>
+                </button>
+              </div>
             </div>
 
-            {/* Colorful Interactive Department Filter Tabs */}
-            <div className="flex flex-wrap gap-2 mb-6">
+            {/* Interactive Department Filter Tabs */}
+            <div className="inline-flex flex-wrap gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 mb-7">
               {(
                 [
                   ['ALL', t.home.deptAll],
@@ -776,19 +891,15 @@ export const HomePage: React.FC<HomePageProps> = ({
                 ] as Array<[FormDept, string]>
               ).map(([deptId, label]) => {
                 const isSelected = activeDept === deptId;
-                const activeCls =
-                  deptId === 'ALL'
-                    ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 border-slate-900 dark:border-amber-400 shadow-xs'
-                    : DEPT_META[deptId].activeTab;
                 return (
                   <button
                     key={deptId}
                     type="button"
                     onClick={() => setActiveDept(deptId)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                       isSelected
-                        ? activeCls
-                        : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-slate-400'
+                        ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
                     {label}
@@ -797,7 +908,8 @@ export const HomePage: React.FC<HomePageProps> = ({
               })}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+            {/* Clean Hairline Editorial Form Rows */}
+            <div className="divide-y divide-slate-200 dark:divide-slate-800 border-t border-b border-slate-200 dark:border-slate-800">
               {filteredFormCards.map((form) => {
                 const dm = DEPT_META[form.dept];
                 return (
@@ -805,37 +917,31 @@ export const HomePage: React.FC<HomePageProps> = ({
                     key={form.category}
                     type="button"
                     onClick={() => onOpenForm(form.category)}
-                    className={`group bg-[#f8fafc] dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden text-left flex flex-col justify-between transition-all duration-150 hover:-translate-y-0.5 hover:shadow-lg cursor-pointer ${dm.surface}`}
+                    className="group w-full py-5 px-2 sm:px-4 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors text-left grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center cursor-pointer"
                   >
-                    <div className={`h-1.5 w-full ${dm.topBar}`} aria-hidden="true" />
-                    <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                          <span className={`font-bold ${dm.action}`}>{dm.label}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>{form.pagesLabel}</span>
-                          {form.fee > 0 && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="font-bold text-slate-800 dark:text-amber-300">
-                                ₹{form.fee}
-                              </span>
-                            </>
-                          )}
-                        </div>
-                        <h3 className="text-base font-extrabold text-slate-900 dark:text-white leading-snug">
-                          {form.title}
-                        </h3>
-                        <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                          {form.subtitle}
-                        </p>
+                    <div className="md:col-span-5 space-y-1">
+                      <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                        <span className={`font-semibold ${dm.dotColor}`}>{dm.label}</span>
+                        <span aria-hidden="true"> · </span>
+                        <span>{form.pagesLabel}</span>
                       </div>
-                      <div
-                        className={`inline-flex items-center gap-1.5 text-xs font-extrabold group-hover:translate-x-0.5 transition-transform ${dm.action}`}
+                      <h3 className="text-base font-extrabold text-slate-900 dark:text-white leading-snug">
+                        {form.title}
+                      </h3>
+                    </div>
+                    <p className="md:col-span-5 text-xs sm:text-[13px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                      {form.subtitle}
+                    </p>
+                    <div className="md:col-span-2 flex md:justify-end items-center gap-3 text-xs font-bold tabular-nums">
+                      {form.fee > 0 && (
+                        <span className="text-slate-900 dark:text-amber-300">₹{form.fee}</span>
+                      )}
+                      <span
+                        className={`inline-flex items-center gap-1 whitespace-nowrap ${dm.action} group-hover:translate-x-0.5 transition-transform`}
                       >
-                        <span>{t.home.openFormBtn}</span>
+                        <span>उघडा</span>
                         <ArrowRight className="w-3.5 h-3.5" />
-                      </div>
+                      </span>
                     </div>
                   </button>
                 );
@@ -845,54 +951,14 @@ export const HomePage: React.FC<HomePageProps> = ({
         </section>
       )}
 
-      {/* 6. TRUST & GUIDES OVERVIEW */}
-      <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          <div className="space-y-2">
-            <div className="w-11 h-11 rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 flex items-center justify-center">
-              <Lock className="w-5 h-5" />
-            </div>
-            <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-              {t.home.trust1Title}
-            </h3>
-            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              {t.home.trust1Desc}
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            <div className="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 flex items-center justify-center">
-              <Smartphone className="w-5 h-5" />
-            </div>
-            <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-              {t.home.trust2Title}
-            </h3>
-            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              {t.home.trust2Desc}
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            <div className="w-11 h-11 rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 flex items-center justify-center">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-              {t.home.trust3Title}
-            </h3>
-            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              {t.home.trust3Desc}
-            </p>
-          </div>
-        </div>
-
-        {/* Popular Guides Showcase */}
-        <div className="mt-10 pt-8 border-t border-slate-200 dark:border-slate-800 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* 8. QUIET GUIDES & TRUST FOOTER STRIP */}
+      <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16 space-y-12">
+        <div className="space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div className="space-y-1">
-              <div className="flex items-center gap-2 text-base font-extrabold text-slate-900 dark:text-white">
-                <Layers className="w-4 h-4 text-blue-700 dark:text-amber-400" />
-                <span>{t.home.guidesTitle}</span>
-              </div>
+              <h2 className="font-editorial text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+                {t.home.guidesTitle}
+              </h2>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
                 {t.home.guidesSub}
               </p>
@@ -900,14 +966,14 @@ export const HomePage: React.FC<HomePageProps> = ({
             <button
               type="button"
               onClick={onOpenGuides}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm font-bold transition-colors whitespace-nowrap cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-900 dark:text-white text-xs font-bold transition-colors whitespace-nowrap cursor-pointer shrink-0 self-start sm:self-auto"
             >
               <BookOpen className="w-4 h-4" />
               <span>{t.home.guidesAllBtn}</span>
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-slate-200 dark:border-slate-800">
             {[
               { id: 'domicile', title: 'रहिवासी दाखला (Domicile)', desc: '१५ वर्षांचे पुरावे व अर्ज प्रक्रिया' },
               { id: 'ews', title: 'EWS प्रमाणपत्र (१०%)', desc: 'पात्रता, उत्पन्न व जमीन निकष' },
@@ -922,12 +988,46 @@ export const HomePage: React.FC<HomePageProps> = ({
                 key={g.id}
                 type="button"
                 onClick={() => (onOpenGuideById ? onOpenGuideById(g.id) : onOpenGuides())}
-                className="text-left p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-amber-400 hover:shadow-sm transition-all cursor-pointer space-y-1"
+                className="text-left py-4 px-2 sm:px-3 border-b border-slate-200 dark:border-slate-800 hover:bg-white dark:hover:bg-slate-900/80 transition-colors cursor-pointer space-y-0.5"
               >
-                <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">{g.title}</div>
-                <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">{g.desc}</div>
+                <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                  {g.title}
+                </div>
+                <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+                  {g.desc}
+                </div>
               </button>
             ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 pt-6 border-t border-slate-200 dark:border-slate-800">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-white">
+              <Lock className="w-4 h-4 text-slate-700 dark:text-amber-400" />
+              <span>{t.home.trust1Title}</span>
+            </div>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              {t.home.trust1Desc}
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-white">
+              <Smartphone className="w-4 h-4 text-slate-700 dark:text-amber-400" />
+              <span>{t.home.trust2Title}</span>
+            </div>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              {t.home.trust2Desc}
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-white">
+              <ShieldCheck className="w-4 h-4 text-slate-700 dark:text-amber-400" />
+              <span>{t.home.trust3Title}</span>
+            </div>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              {t.home.trust3Desc}
+            </p>
           </div>
         </div>
       </section>

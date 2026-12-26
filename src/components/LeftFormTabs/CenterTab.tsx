@@ -398,7 +398,7 @@ export const CenterTab: React.FC<CenterTabProps> = ({ data, onChange }) => {
             value={data.centerName}
             onChange={(e) => onChange({ centerName: e.target.value })}
             onBlur={() => saveToPermanentProfile({ centerName: data.centerName })}
-            placeholder="उदा. माऊली डिजिटल सेवा केंद्र पाथवे दिगर"
+            placeholder="उदा. mauliservices.in"
             className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white focus:outline-hidden focus:ring-2 focus:ring-amber-500 text-slate-900 font-bold text-xs"
           />
         </div>
@@ -413,7 +413,7 @@ export const CenterTab: React.FC<CenterTabProps> = ({ data, onChange }) => {
             value={data.centerAddress}
             onChange={(e) => onChange({ centerAddress: e.target.value })}
             onBlur={() => saveToPermanentProfile({ centerAddress: data.centerAddress })}
-            placeholder="उदा. मु. पो. पाथवे दिगर, ता. बागलाण, जि. नाशिक - ४२३३०१"
+            placeholder="उदा. mauliservices.in"
             className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white focus:outline-hidden focus:ring-2 focus:ring-amber-500 text-slate-900 text-xs"
           />
         </div>

@@ -32,9 +32,14 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenFormRequest
 }) => {
   const { t } = useLanguage();
-  const centerName = adminSettings.branding.centerName || 'माऊली डिजिटल सेवा केंद्र';
-  const centerAddress = adminSettings.branding.centerAddress || 'मु.पो. पठावे दिगर, ता. बागलाण, जि. नाशिक - ४२३३०१';
-  const centerContact = adminSettings.branding.centerContact || '७०८३०३४६०७';
+  const rawCenterName = (adminSettings.branding.centerName || '').trim();
+  const rawCenterAddress = (adminSettings.branding.centerAddress || '').trim();
+  const isLegacyName = !rawCenterName || /माऊली डिजिटल|माउली डिजिटल|पठावे दिगर|पाथवे दिगर/i.test(rawCenterName) || rawCenterName.toLowerCase() === 'mauliservices.in';
+  const isLegacyAddress = !rawCenterAddress || /मु\.?\s*पो\.?|पठावे दिगर|पाथवे दिगर/i.test(rawCenterAddress) || rawCenterAddress.toLowerCase() === 'mauliservices.in';
+  const centerName = isLegacyName ? '' : rawCenterName;
+  const centerAddress = isLegacyAddress ? '' : rawCenterAddress;
+  const rawContact = (adminSettings.branding.centerContact || '').trim();
+  const centerContact = /७०८३०३४६०७|7083034607/.test(rawContact) ? '' : rawContact;
   const activeLogoUrl =
     adminSettings.branding.customAsskLogoUrl ||
     adminSettings.branding.centerLogoUrl ||
@@ -63,13 +68,21 @@ export const Footer: React.FC<FooterProps> = ({
               href="https://mauliservices.in"
               className="font-extrabold text-white text-xs tracking-wide hover:text-amber-400 transition-colors"
             >
-              MAULISERVICES.IN
+              mauliservices.in
             </a>
-            <span className="text-slate-600 hidden sm:inline">•</span>
-            <span className="text-slate-300 text-xs font-semibold">{centerName}</span>
+            {centerName && (
+              <>
+                <span className="text-slate-600 hidden sm:inline">•</span>
+                <span className="text-slate-300 text-xs font-semibold">{centerName}</span>
+              </>
+            )}
           </div>
-          <span className="text-slate-600 hidden sm:inline">•</span>
-          <span className="text-slate-400 text-[11px]">{centerAddress}</span>
+          {centerAddress && (
+            <>
+              <span className="text-slate-600 hidden sm:inline">•</span>
+              <span className="text-slate-400 text-[11px]">{centerAddress}</span>
+            </>
+          )}
           <span className="text-slate-600 hidden sm:inline">•</span>
           <a
             href="mailto:prashantbhoye098@gmail.com"
@@ -77,8 +90,12 @@ export const Footer: React.FC<FooterProps> = ({
           >
             prashantbhoye098@gmail.com
           </a>
-          <span className="text-slate-600 hidden sm:inline">•</span>
-          <span className="text-slate-400 text-[11px] font-mono">{t.footer.mobilePrefix} {centerContact}</span>
+          {centerContact && (
+            <>
+              <span className="text-slate-600 hidden sm:inline">•</span>
+              <span className="text-slate-400 text-[11px] font-mono">{t.footer.mobilePrefix} {centerContact}</span>
+            </>
+          )}
         </div>
 
         {/* Right: Compliance & Legal Links for Google AdSense Approval */}
@@ -154,7 +171,7 @@ export const Footer: React.FC<FooterProps> = ({
 
       <div className="max-w-[1750px] mx-auto mt-3 pt-2.5 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between text-[10px] text-slate-400 gap-1 text-center sm:text-left">
         <div>
-          © {new Date().getFullYear()} <span className="text-slate-200 font-semibold">MAULISERVICES.IN</span> ({centerName}) · {t.footer.rights}
+          © {new Date().getFullYear()} <span className="text-slate-200 font-semibold">mauliservices.in</span> · {t.footer.rights}
         </div>
         <div>
           {t.footer.independent}

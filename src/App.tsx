@@ -58,6 +58,7 @@ import { SchemeGuidesModal } from './components/LegalModals/SchemeGuidesModal';
 import { FormPdfDownloadModal } from './components/FormPdfDownloadModal';
 import { FormRequestModal } from './components/FormRequestModal';
 import { CustomerPortalModal } from './components/CustomerPortalModal';
+import { SmartFormStudioModal } from './components/SmartFormStudioModal';
 import { AdSenseBanner } from './components/AdSenseBanner';
 import { Footer } from './components/Footer';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -108,7 +109,14 @@ import {
   Lock,
   Sprout,
   Home,
-  ScrollText
+  ScrollText,
+  ArrowLeft,
+  HelpCircle,
+  Minimize2,
+  Columns2,
+  Wrench,
+  CheckCircle2,
+  FileUp
 } from 'lucide-react';
 
 const LOCAL_STORAGE_FORM_KEY = 'st_caste_form_data_draft_v4';
@@ -124,10 +132,10 @@ const DEFAULT_SUBSCRIBED_CENTERS: SubscribedCenter[] = [
   {
     id: 'MSK-1001',
     password: 'mauli@2024',
-    centerName: 'माऊली डिजिटल सेवा केंद्र पठावे दिगर',
+    centerName: 'mauliservices.in',
     ownerName: 'प्रशांत वाळू भोये',
-    mobile: '7083034607',
-    village: 'पठावे दिगर',
+    mobile: '',
+    village: '',
     taluka: 'बागलाण',
     district: 'नाशिक',
     plan: 'lifetime',
@@ -144,7 +152,7 @@ const DEFAULT_USER: UserProfile = {
   id: 'MSK-1001',
   centerId: 'MSK-1001',
   name: 'प्रशांत वाळू भोये',
-  centerName: 'माऊली डिजिटल सेवा केंद्र (पठावे दिगर)',
+  centerName: 'mauliservices.in',
   email: 'prashantbhoye098@gmail.com',
   photoUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80',
   isLoggedIn: true,
@@ -213,7 +221,22 @@ export default function App() {
               parsed.branding.portalTitle === 'आपले सरकार सेवा केंद्र' ||
               parsed.branding.portalTitle === 'mauliservices.in - आपले सरकार सेवा केंद्र'
                 ? 'MAULISERVICES.IN'
-                : parsed.branding.portalTitle
+                : parsed.branding.portalTitle,
+            centerName:
+              !parsed.branding?.centerName ||
+              /माऊली डिजिटल|माउली डिजिटल|पठावे दिगर|पाथवे दिगर/i.test(parsed.branding.centerName)
+                ? 'mauliservices.in'
+                : parsed.branding.centerName,
+            centerAddress:
+              !parsed.branding?.centerAddress ||
+              /मु\.?\s*पो\.?|पठावे दिगर|पाथवे दिगर/i.test(parsed.branding.centerAddress)
+                ? 'mauliservices.in'
+                : parsed.branding.centerAddress,
+            centerContact:
+              !parsed.branding?.centerContact ||
+              /७०८३०३४६०७|7083034607/.test(parsed.branding.centerContact)
+                ? ''
+                : parsed.branding.centerContact
           }
         };
         return merged;
@@ -351,6 +374,7 @@ export default function App() {
   const [termsDefaultTab, setTermsDefaultTab] = useState<'terms' | 'disclaimer' | 'about'>('terms');
   const [isSchemeGuidesModalOpen, setIsSchemeGuidesModalOpen] = useState(false);
   const [isFormRequestModalOpen, setIsFormRequestModalOpen] = useState(false);
+  const [isSmartFormOpen, setIsSmartFormOpen] = useState(false);
   const [isCustomerPortalOpen, setIsCustomerPortalOpen] = useState(false);
   const [customerAccount, setCustomerAccount] = useState<CustomerAccountRecord | null>(null);
   const [isCustomerSubVerified, setIsCustomerSubVerified] = useState(false);
@@ -374,6 +398,8 @@ export default function App() {
   const [toolsInitialSection, setToolsInitialSection] = useState<'all' | 'seva' | 'photo' | 'creative' | 'pdf' | 'image' | 'utility'>('all');
   const [activeView, setActiveView] = useState<'home' | 'workspace'>('home');
   const [mobileWorkspacePane, setMobileWorkspacePane] = useState<'edit' | 'preview'>('edit');
+  const [isFormPreviewFocus, setIsFormPreviewFocus] = useState<boolean>(false);
+  const [showFormGuide, setShowFormGuide] = useState<boolean>(false);
   const [unlockedTools, setUnlockedTools] = useState<Record<string, boolean>>(() => {
     try {
       const saved = sessionStorage.getItem('unlocked_digital_tools_v1');
@@ -478,7 +504,22 @@ export default function App() {
           incoming.branding.portalTitle === 'आपले सरकार सेवा केंद्र' ||
           incoming.branding.portalTitle === 'mauliservices.in - आपले सरकार सेवा केंद्र'
             ? 'MAULISERVICES.IN'
-            : incoming.branding.portalTitle
+            : incoming.branding.portalTitle,
+        centerName:
+          !incoming.branding?.centerName ||
+          /माऊली डिजिटल|माउली डिजिटल|पठावे दिगर|पाथवे दिगर/i.test(incoming.branding.centerName)
+            ? 'mauliservices.in'
+            : incoming.branding.centerName,
+        centerAddress:
+          !incoming.branding?.centerAddress ||
+          /मु\.?\s*पो\.?|पठावे दिगर|पाथवे दिगर/i.test(incoming.branding.centerAddress)
+            ? 'mauliservices.in'
+            : incoming.branding.centerAddress,
+        centerContact:
+          !incoming.branding?.centerContact ||
+          /७०८३०३४६०७|7083034607/.test(incoming.branding.centerContact)
+            ? ''
+            : incoming.branding.centerContact
       },
       headerButtons: { ...DEFAULT_ADMIN_SETTINGS.headerButtons, ...(incoming.headerButtons || {}) },
       announcement: { ...DEFAULT_ADMIN_SETTINGS.announcement, ...(incoming.announcement || {}) },
@@ -1409,6 +1450,7 @@ export default function App() {
             }
             handleCategoryChange('ST_CASTE');
           }}
+          onOpenSmartForm={() => setIsSmartFormOpen(true)}
           onPrintAll={() => handlePrintRequest(true)}
           onLoadDemo={handleLoadDemo}
           onReset={handleReset}
@@ -1447,7 +1489,7 @@ export default function App() {
               <Bell className="w-3.5 h-3.5 shrink-0 animate-pulse" />
               <span className="flex-1 truncate">{adminSettings.announcement.message}</span>
               <span className="text-[10px] opacity-80 hidden md:inline">
-                माऊली डिजिटल सेवा केंद्र
+                mauliservices.in
               </span>
             </div>
           </div>
@@ -1484,9 +1526,13 @@ export default function App() {
               adminSettings={adminSettings}
               accentTheme={accentTheme}
               onSelectAccentTheme={setAccentTheme}
+              customerAccount={customerAccount}
+              hasActiveSubscription={hasActiveSubscription}
+              onOpenCustomerPortal={() => setIsCustomerPortalOpen(true)}
               onOpenToolsHub={(section, search) => handleOpenToolsHub(section || 'all', search || '')}
               onOpenSpecificTool={handleOpenSpecificTool}
               onOpenForm={handleCategoryChange}
+              onOpenSmartForm={() => setIsSmartFormOpen(true)}
               onOpenGuides={() => {
                 setSelectedGuideId(undefined);
                 setIsSchemeGuidesModalOpen(true);
@@ -1524,17 +1570,149 @@ export default function App() {
             />
           </main>
         ) : (
-        <main className="flex-1 flex flex-col lg:flex-row lg:overflow-hidden max-w-[1750px] w-full mx-auto">
+        <main className="flex-1 flex flex-col w-full max-w-[1750px] mx-auto px-2 sm:px-4 pt-3 sm:pt-4 pb-4 gap-3.5">
+
+          {/* Sahyadri Navy Certificate Forms Studio Bar */}
+          <div className="brand-hero relative overflow-hidden rounded-2xl border border-slate-800/70 px-3.5 sm:px-5 py-3 text-white shrink-0">
+            <div className="hero-architectural-grid absolute inset-0 pointer-events-none" aria-hidden="true" />
+            <div className="relative flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+              {/* Left: Back + Form Editorial Title */}
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <button
+                  type="button"
+                  onClick={handleGoHome}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                  title="मुख्य पानावर जा"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5 text-amber-300" />
+                  <span className="hidden sm:inline">होम</span>
+                </button>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-amber-300/90 font-medium">
+                    <span>mauliservices.in</span>
+                    <span aria-hidden="true">·</span>
+                    <span>सर्टिफिकेट फॉर्म स्टुडिओ</span>
+                  </div>
+                  <h1 className="font-editorial text-base sm:text-lg font-bold text-white truncate leading-tight">
+                    {formData.activeFormCategory === 'ST_CASTE' && 'अनुसूचित जमाती (ST) दाखला संच · ६ पृष्ठे'}
+                    {formData.activeFormCategory === 'OBC_SC_CASTE' && 'OBC / SC / VJNT / SBC संच · ७ पृष्ठे'}
+                    {formData.activeFormCategory === 'INCOME_DECLARATION' && 'उत्पन्नाचा दाखला (प्रपत्र-अ)'}
+                    {formData.activeFormCategory === 'SELF_DECLARATIONS_16' && formData.activeSelfDeclarationType}
+                    {formData.activeFormCategory === 'PAN_CARD_49A' && 'पॅन कार्ड (PAN) २-पानी फॉर्म'}
+                    {formData.activeFormCategory === 'KRUSHI_FORMS' && `कृषी विभाग संच · ${totalPages} ${totalPages === 1 ? 'पृष्ठ' : 'पृष्ठे'}`}
+                    {formData.activeFormCategory === 'GHARKUL_FORMS' && `घरकुल व ग्रामपंचायत संच · ${totalPages} पृष्ठे`}
+                    {formData.activeFormCategory === 'SHOKSANDESH' && `शोकसंदेश पत्रिका · A4 (${shoksandeshData.layout})`}
+                  </h1>
+                </div>
+              </div>
+
+              {/* Center: Clean Segmented Department Switcher */}
+              <div className="flex items-center gap-1 overflow-x-auto pb-0.5 xl:pb-0">
+                {(
+                  [
+                    { id: 'ST_CASTE' as FormCategory, label: 'महसूल / जात' },
+                    { id: 'KRUSHI_FORMS' as FormCategory, label: 'कृषी विभाग' },
+                    { id: 'GHARKUL_FORMS' as FormCategory, label: 'घरकुल संच' },
+                    { id: 'PAN_CARD_49A' as FormCategory, label: 'पॅन कार्ड' },
+                    { id: 'SHOKSANDESH' as FormCategory, label: 'शोकसंदेश' }
+                  ]
+                ).map((dept) => {
+                  const isDeptActive =
+                    dept.id === 'ST_CASTE'
+                      ? ['ST_CASTE', 'OBC_SC_CASTE', 'INCOME_DECLARATION', 'SELF_DECLARATIONS_16'].includes(formData.activeFormCategory)
+                      : formData.activeFormCategory === dept.id;
+                  return (
+                    <button
+                      key={dept.id}
+                      type="button"
+                      onClick={() => handleCategoryChange(dept.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                        isDeptActive
+                          ? 'bg-amber-400 text-slate-950'
+                          : 'text-slate-200 hover:text-white hover:bg-white/10'
+                      }`}
+                    >
+                      {dept.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Right: Studio Mode Controls */}
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setShowFormGuide((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    showFormGuide
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'bg-white/10 hover:bg-white/20 text-white'
+                  }`}
+                  title="वापरण्याची सोपी माहिती"
+                >
+                  <HelpCircle className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">मार्गदर्शक</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsFormPreviewFocus((v) => !v)}
+                  className="hidden lg:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                  title={isFormPreviewFocus ? 'एडिटर पुन्हा दाखवा' : 'फक्त A4 प्रिव्ह्यू मोठा करा'}
+                >
+                  {isFormPreviewFocus ? (
+                    <>
+                      <Columns2 className="w-3.5 h-3.5 text-amber-300" />
+                      <span>स्प्लिट व्ह्यू</span>
+                    </>
+                  ) : (
+                    <>
+                      <Maximize2 className="w-3.5 h-3.5 text-amber-300" />
+                      <span>फुल प्रिव्ह्यू</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsSmartFormOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap"
+                  title="कोणताही नवीन PDF / Word / फोटो फॉर्म अपलोड करून टाइप करा"
+                >
+                  <FileUp className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">नवीन फॉर्म अपलोड</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleOpenToolsHub('all', '')}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                  title="डिजिटल टूल्स स्टुडिओ उघडा"
+                >
+                  <Wrench className="w-3.5 h-3.5 text-amber-300" />
+                  <span className="hidden sm:inline">Digital Tools</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Collapsible Guide (Clean & out of the way by default) */}
+          {showFormGuide && (
+            <div className="studio-stage-enter shrink-0">
+              <HowToUseDiagram
+                {...getFormDiagramConfig(formData.activeFormCategory)}
+                compact
+                defaultOpen={true}
+              />
+            </div>
+          )}
 
           {/* Mobile Edit / Live Preview Switcher */}
-          <div className="lg:hidden sticky top-14 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 py-2 flex items-center gap-2 shrink-0">
+          <div className="lg:hidden sticky top-14 z-30 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1.5 flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setMobileWorkspacePane('edit')}
               className={`flex-1 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                 mobileWorkspacePane === 'edit'
-                  ? 'brand-btn shadow-xs'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                  ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950'
+                  : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
               माहिती भरा (Edit)
@@ -1544,57 +1722,29 @@ export default function App() {
               onClick={() => setMobileWorkspacePane('preview')}
               className={`flex-1 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                 mobileWorkspacePane === 'preview'
-                  ? 'brand-btn shadow-xs'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                  ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950'
+                  : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
               थेट प्रिव्ह्यू ({totalPages > 1 ? `${totalPages} पाने` : 'A4'})
             </button>
           </div>
-          
-          {/* LEFT COLUMN: Tabbed Editor */}
+
+          {/* Main Pro Studio Split Container */}
+          <div className="flex-1 flex flex-col lg:flex-row gap-4 min-h-0">
+
+          {/* LEFT COLUMN: Step-Indexed Form Workbench */}
           <div
             className={`${
-              mobileWorkspacePane === 'edit' ? 'flex' : 'hidden lg:flex'
-            } w-full lg:w-[480px] xl:w-[530px] shrink-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex-col lg:h-[calc(100vh-65px)] shadow-xs transition-colors`}
+              mobileWorkspacePane === 'edit' ? 'flex' : 'hidden'
+            } ${
+              isFormPreviewFocus ? 'lg:hidden' : 'lg:flex'
+            } w-full lg:w-[480px] xl:w-[530px] shrink-0 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex-col lg:h-[calc(100vh-148px)] overflow-hidden transition-colors`}
           >
-            
-            {/* Compact Colorful Department Quick-Switch Bar */}
-            <div className="flex overflow-x-auto border-b border-slate-200 dark:border-slate-800 px-2 py-2 gap-1.5 bg-slate-100 dark:bg-slate-950 shrink-0">
-              {(
-                [
-                  { id: 'ST_CASTE' as FormCategory, label: 'महसूल / जात', activeCls: 'bg-blue-600 text-white shadow-xs' },
-                  { id: 'KRUSHI_FORMS' as FormCategory, label: 'कृषी विभाग', activeCls: 'bg-emerald-600 text-white shadow-xs' },
-                  { id: 'GHARKUL_FORMS' as FormCategory, label: 'घरकुल संच', activeCls: 'bg-amber-500 text-slate-950 shadow-xs' },
-                  { id: 'PAN_CARD_49A' as FormCategory, label: 'पॅन कार्ड', activeCls: 'bg-purple-600 text-white shadow-xs' },
-                  { id: 'SHOKSANDESH' as FormCategory, label: 'शोकसंदेश', activeCls: 'bg-rose-600 text-white shadow-xs' }
-                ]
-              ).map((dept) => {
-                const isDeptActive =
-                  dept.id === 'ST_CASTE'
-                    ? ['ST_CASTE', 'OBC_SC_CASTE', 'INCOME_DECLARATION', 'SELF_DECLARATIONS_16'].includes(formData.activeFormCategory)
-                    : formData.activeFormCategory === dept.id;
-                return (
-                  <button
-                    key={dept.id}
-                    type="button"
-                    onClick={() => handleCategoryChange(dept.id)}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
-                      isDeptActive
-                        ? dept.activeCls
-                        : 'text-slate-600 dark:text-slate-300 bg-white/70 dark:bg-slate-900 hover:bg-white dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800'
-                    }`}
-                  >
-                    {dept.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Tabs Bar (Hidden when category has a single unified editor to avoid duplicate tab rows) */}
+            {/* Step-Numbered Tabs Bar (Hidden when category has a single unified editor) */}
             {currentTabs.length > 1 && (
-              <div className="flex overflow-x-auto border-b border-slate-200 dark:border-slate-800 p-1.5 gap-1 bg-slate-50 dark:bg-slate-950/60 shrink-0">
-                {currentTabs.map((tab) => {
+              <div className="flex overflow-x-auto border-b border-slate-200 dark:border-slate-800 px-2.5 py-2 gap-1.5 bg-slate-50/90 dark:bg-slate-950/70 shrink-0">
+                {currentTabs.map((tab, idx) => {
                   const Icon = tab.icon;
                   const isActive = activeTab === tab.key;
                   return (
@@ -1602,13 +1752,20 @@ export default function App() {
                       type="button"
                       key={tab.key}
                       onClick={() => setActiveTab(tab.key)}
-                      className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
+                      className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
                         isActive
-                          ? 'brand-btn shadow-xs'
+                          ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950'
                           : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800'
                       }`}
                     >
-                      <Icon className="w-3.5 h-3.5" />
+                      <span
+                        className={`text-[10px] font-mono tabular-nums ${
+                          isActive ? 'text-amber-300 dark:text-slate-900/70' : 'text-slate-400'
+                        }`}
+                      >
+                        {String(idx + 1).padStart(2, '0')}
+                      </span>
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
                       <span>{tab.label}</span>
                     </button>
                   );
@@ -1616,14 +1773,8 @@ export default function App() {
               </div>
             )}
 
-            {/* Tab Content */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5 bg-white text-slate-900 space-y-4">
-              {/* Compact Visual Marathi How-To-Use Diagram for Active Form */}
-              <HowToUseDiagram
-                {...getFormDiagramConfig(formData.activeFormCategory)}
-                compact
-                defaultOpen={false}
-              />
+            {/* Tab Content Workbench */}
+            <div className="mauli-form-studio flex-1 overflow-y-auto p-4 sm:p-5 bg-white text-slate-900 space-y-4">
               {activeTab === 'center' && (
                 <CenterTab data={formData} onChange={updateFormData} />
               )}
@@ -1684,21 +1835,21 @@ export default function App() {
             </div>
 
             {/* Sidebar Google AdSense Banner (Admin Controllable) */}
-            <div className="px-3 shrink-0">
+            <div className="px-3 shrink-0 bg-white dark:bg-slate-900">
               <AdSenseBanner adminSettings={adminSettings} position="sidebar" />
             </div>
 
-            {/* Bottom Actions Bar */}
-            <div className="p-3 bg-slate-50 dark:bg-slate-950/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs shrink-0">
+            {/* Clean Bottom Actions Dock */}
+            <div className="px-3.5 py-3 bg-slate-50 dark:bg-slate-950/70 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs shrink-0">
               <div className="hidden sm:flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
-                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                <span className="text-[11px] font-medium">माहिती आपोआप सेव्ह होते</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span className="text-[11px] font-medium">आपोआप सेव्ह</span>
               </div>
               <div className="flex items-center gap-2 ml-auto">
                 <button
                   type="button"
                   onClick={handlePdfDownloadRequest}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-lg shadow-sm transition-all cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white font-semibold text-xs rounded-lg transition-colors cursor-pointer whitespace-nowrap"
                   title={
                     formData.activeFormCategory === 'PAN_CARD_49A'
                       ? 'पेमेंट केल्यानंतर PAN PDF डाउनलोड (500–1024 KB)'
@@ -1706,7 +1857,7 @@ export default function App() {
                   }
                 >
                   {adminSettings.payment.isPaymentSystemActive && !isWatermarkRemoved ? (
-                    <Lock className="w-3.5 h-3.5 text-amber-200" />
+                    <Lock className="w-3.5 h-3.5 text-amber-300" />
                   ) : (
                     <Download className="w-3.5 h-3.5" />
                   )}
@@ -1715,7 +1866,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handlePrintRequest(true)}
-                  className="inline-flex items-center gap-1 px-3.5 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black text-xs rounded-lg shadow-sm transition-all cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs rounded-lg transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>{adminSettings.textOverrides.printButtonText || 'प्रिंट करा'}</span>
@@ -1724,67 +1875,90 @@ export default function App() {
             </div>
           </div>
 
-          {/* RIGHT COLUMN: Real-Time A4 Live Document Preview Canvas */}
+          {/* RIGHT COLUMN: Framed Architectural A4 Live Preview Studio */}
           <div
             className={`${
               mobileWorkspacePane === 'preview' ? 'flex' : 'hidden lg:flex'
-            } flex-1 bg-slate-200 dark:bg-slate-900/90 flex-col lg:h-[calc(100vh-65px)] overflow-hidden relative transition-colors`}
+            } flex-1 min-w-0 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex-col lg:h-[calc(100vh-148px)] overflow-hidden relative transition-colors`}
           >
-            
-            {/* Top Preview Control Bar */}
-            <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 shadow-2xs z-10">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-slate-700 dark:text-slate-300 hidden sm:inline">
-                  थेट प्रिव्ह्यू:
-                </span>
-                <span className="text-xs font-extrabold text-indigo-900 dark:text-indigo-200 bg-indigo-50 dark:bg-indigo-950 border border-indigo-200 dark:border-indigo-800 px-2 py-0.5 rounded">
-                  {formData.activeFormCategory === 'ST_CASTE' && 'अनुसूचित जमाती (ST) - ६ पृष्ठे'}
-                  {formData.activeFormCategory === 'OBC_SC_CASTE' && 'OBC / SC / VJNT / SBC - ७ पृष्ठे'}
-                  {formData.activeFormCategory === 'INCOME_DECLARATION' && 'उत्पन्न प्रपत्र-अ'}
-                  {formData.activeFormCategory === 'SELF_DECLARATIONS_16' && formData.activeSelfDeclarationType}
-                  {formData.activeFormCategory === 'PAN_CARD_49A' && 'पॅन कार्ड (PAN) २-पानी फॉर्म'}
-                  {formData.activeFormCategory === 'KRUSHI_FORMS' && `कृषी विभाग — ${totalPages} ${totalPages === 1 ? 'पृष्ठ' : 'पृष्ठे'}`}
-                  {formData.activeFormCategory === 'GHARKUL_FORMS' && `घरकुल संच — ${totalPages} पृष्ठे`}
-                  {formData.activeFormCategory === 'SHOKSANDESH' && `शोकसंदेश — A4 (${shoksandeshData.layout} पत्रिका B&W)`}
-                </span>
 
-                {/* Watermark Status Pill */}
+            {/* Studio Preview Control Bar */}
+            <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0 z-10">
+              {/* Left: Page Chips & Watermark Status */}
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                {totalPages > 1 ? (
+                  <div className="flex items-center gap-1 overflow-x-auto">
+                    <button
+                      type="button"
+                      onClick={() => setActivePagePreview(0)}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                        activePagePreview === 0
+                          ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950'
+                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      सर्व ({totalPages})
+                    </button>
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => setActivePagePreview(p)}
+                        className={`px-2 py-1 rounded-md text-[11px] font-semibold tabular-nums cursor-pointer transition-colors ${
+                          activePagePreview === p
+                            ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950'
+                            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    थेट A4 प्रिव्ह्यू
+                  </span>
+                )}
+
+                <span className="text-slate-300 dark:text-slate-700 hidden sm:inline" aria-hidden="true">·</span>
+
+                {/* Unboxed Clean Watermark Status */}
                 {isWatermarkRemoved ? (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-800 bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded-full">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>वॉटरमार्कमुक्त (VIP)</span>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>वॉटरमार्कमुक्त</span>
                   </span>
                 ) : (
                   <button
                     type="button"
                     onClick={() => setIsPaymentModalOpen(true)}
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-red-800 bg-red-100 border border-red-300 px-2 py-0.5 rounded-full hover:bg-red-200 cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700 dark:text-rose-400 hover:underline cursor-pointer"
                     title="वॉटरमार्क काढण्यासाठी क्लिक करा"
                   >
-                    <ShieldAlert className="w-3.5 h-3.5 text-red-600" />
-                    <span>वॉटरमार्क सक्रिय (काढा ₹{adminSettings.payment.perPageFee})</span>
+                    <ShieldAlert className="w-3.5 h-3.5" />
+                    <span className="tabular-nums">वॉटरमार्क काढा ₹{adminSettings.payment.perPageFee}</span>
                   </button>
                 )}
               </div>
 
-              {/* Zoom & Action Buttons */}
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md">
+              {/* Right: Zoom & Primary Export Controls */}
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-0.5 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg">
                   <button
                     type="button"
                     onClick={() => setZoomLevel((z) => Math.max(45, z - 10))}
-                    className="p-1 hover:bg-white dark:hover:bg-slate-700 rounded text-slate-700 dark:text-slate-200 cursor-pointer"
+                    className="p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-md text-slate-700 dark:text-slate-200 cursor-pointer"
                     title="झूम कमी करा"
                   >
                     <ZoomOut className="w-3.5 h-3.5" />
                   </button>
-                  <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 px-1 font-mono">
+                  <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 px-1.5 font-mono tabular-nums">
                     {zoomLevel}%
                   </span>
                   <button
                     type="button"
                     onClick={() => setZoomLevel((z) => Math.min(130, z + 10))}
-                    className="p-1 hover:bg-white dark:hover:bg-slate-700 rounded text-slate-700 dark:text-slate-200 cursor-pointer"
+                    className="p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-md text-slate-700 dark:text-slate-200 cursor-pointer"
                     title="झूम वाढवा"
                   >
                     <ZoomIn className="w-3.5 h-3.5" />
@@ -1792,10 +1966,10 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setZoomLevel(100)}
-                    className="hidden sm:inline-flex p-1 hover:bg-white dark:hover:bg-slate-700 rounded text-slate-700 dark:text-slate-200 cursor-pointer"
+                    className="hidden sm:inline-flex p-1.5 hover:bg-white dark:hover:bg-slate-700 rounded-md text-slate-700 dark:text-slate-200 cursor-pointer"
                     title="मूळ आकार (१००%)"
                   >
-                    <Maximize2 className="w-3.5 h-3.5" />
+                    <Minimize2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
 
@@ -1804,19 +1978,18 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => handlePrintRequest(false)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs rounded-md shadow-xs transition-colors whitespace-nowrap cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                     title={`फक्त पृष्ठ ${activePagePreview} प्रिंट करा`}
                   >
                     <Printer className="w-3.5 h-3.5" />
-                    <span>फक्त पृष्ठ {activePagePreview}</span>
+                    <span>पृष्ठ {activePagePreview}</span>
                   </button>
                 )}
 
-                {/* Dedicated Payment-Gated PDF Download Button (Range + KB limit) */}
                 <button
                   type="button"
                   onClick={handlePdfDownloadRequest}
-                  className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold text-xs rounded-md shadow-sm transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white font-semibold text-xs rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                   title={
                     formData.activeFormCategory === 'PAN_CARD_49A'
                       ? 'पॅन कार्ड PDF डाउनलोड (500–1024 KB) • पेमेंट आवश्यक'
@@ -1828,27 +2001,24 @@ export default function App() {
                   ) : (
                     <Download className="w-3.5 h-3.5" />
                   )}
-                  <span className="hidden sm:inline">
-                    PDF डाउनलोड ({formData.activeFormCategory === 'PAN_CARD_49A' ? '500–1024 KB' : '100–400 KB'})
-                  </span>
-                  <span className="sm:hidden">PDF</span>
+                  <span className="hidden sm:inline">PDF</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => handlePrintRequest(true)}
-                  className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs rounded-md shadow-sm transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  <Printer className="w-4 h-4" />
-                  <span className="hidden sm:inline">{totalPages > 1 ? `सर्व ${totalPages} पाने प्रिंट` : 'प्रिंट'}</span>
+                  <Printer className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">{totalPages > 1 ? `प्रिंट (${totalPages})` : 'प्रिंट'}</span>
                   <span className="sm:hidden">प्रिंट</span>
                 </button>
               </div>
             </div>
 
-            {/* Document Preview Canvas */}
+            {/* Architectural Dot-Grid Drafting Canvas */}
             <div
-              className="preview-scroll-area flex-1 overflow-y-auto overflow-x-auto p-3 sm:p-8 flex flex-col items-center gap-8 relative select-text"
+              className="preview-scroll-area studio-dot-grid flex-1 overflow-y-auto overflow-x-auto p-4 sm:p-8 flex flex-col items-center gap-8 relative select-text"
               onContextMenu={(e) => {
                 if (adminSettings.watermark.antiScreenshotEnabled && !isWatermarkRemoved) {
                   e.preventDefault();
@@ -1863,32 +2033,32 @@ export default function App() {
                 {formData.activeFormCategory === 'ST_CASTE' && (
                   <>
                     {(activePagePreview === 0 || activePagePreview === 1) && (
-                      <div className="a4-container">
+                      <div className="a4-container studio-a4-frame">
                         <Page1 data={formData} onUpdate={updateFormData} />
                       </div>
                     )}
                     {(activePagePreview === 0 || activePagePreview === 2) && (
-                      <div className="a4-container">
+                      <div className="a4-container studio-a4-frame">
                         <Page2 data={formData} onUpdate={updateFormData} />
                       </div>
                     )}
                     {(activePagePreview === 0 || activePagePreview === 3) && (
-                      <div className="a4-container">
+                      <div className="a4-container studio-a4-frame">
                         <Page3 data={formData} onUpdate={updateFormData} />
                       </div>
                     )}
                     {(activePagePreview === 0 || activePagePreview === 4) && (
-                      <div className="a4-container">
+                      <div className="a4-container studio-a4-frame">
                         <Page4 data={formData} onUpdate={updateFormData} />
                       </div>
                     )}
                     {(activePagePreview === 0 || activePagePreview === 5) && (
-                      <div className="a4-container">
+                      <div className="a4-container studio-a4-frame">
                         <Page5 data={formData} onUpdate={updateFormData} />
                       </div>
                     )}
                     {(activePagePreview === 0 || activePagePreview === 6) && (
-                      <div className="a4-container">
+                      <div className="a4-container studio-a4-frame">
                         <Page6 data={formData} onUpdate={updateFormData} />
                       </div>
                     )}
@@ -1899,37 +2069,37 @@ export default function App() {
                 {formData.activeFormCategory === 'OBC_SC_CASTE' && (
                   <>
                     {(activePagePreview === 0 || activePagePreview === 1) && (
-                      <div className="a4-container">
+                      <div className="a4-container studio-a4-frame">
                         <OBCForm data={formData} pageNumber={1} onUpdate={updateFormData} />
                       </div>
                     )}
                     {(activePagePreview === 0 || activePagePreview === 2) && (
-                      <div className="a4-container">
+                      <div className="a4-container studio-a4-frame">
                         <OBCForm data={formData} pageNumber={2} onUpdate={updateFormData} />
                       </div>
                     )}
                     {(activePagePreview === 0 || activePagePreview === 3) && (
-                      <div className="a4-container">
+                      <div className="a4-container studio-a4-frame">
                         <OBCForm data={formData} pageNumber={3} onUpdate={updateFormData} />
                       </div>
                     )}
                     {(activePagePreview === 0 || activePagePreview === 4) && (
-                      <div className="a4-container">
+                      <div className="a4-container studio-a4-frame">
                         <OBCForm data={formData} pageNumber={4} onUpdate={updateFormData} />
                       </div>
                     )}
                     {(activePagePreview === 0 || activePagePreview === 5) && (
-                      <div className="a4-container">
+                      <div className="a4-container studio-a4-frame">
                         <OBCForm data={formData} pageNumber={5} onUpdate={updateFormData} />
                       </div>
                     )}
                     {(activePagePreview === 0 || activePagePreview === 6) && (
-                      <div className="a4-container">
+                      <div className="a4-container studio-a4-frame">
                         <OBCForm data={formData} pageNumber={6} onUpdate={updateFormData} />
                       </div>
                     )}
                     {(activePagePreview === 0 || activePagePreview === 7) && (
-                      <div className="a4-container">
+                      <div className="a4-container studio-a4-frame">
                         <OBCForm data={formData} pageNumber={7} onUpdate={updateFormData} />
                       </div>
                     )}
@@ -1938,14 +2108,14 @@ export default function App() {
 
                 {/* 3. उत्पन्नाचा दाखला - प्रपत्र-अ (१ पृष्ठ) */}
                 {formData.activeFormCategory === 'INCOME_DECLARATION' && (
-                  <div className="a4-container">
+                  <div className="a4-container studio-a4-frame">
                     <IncomeForm data={formData} onUpdate={updateFormData} />
                   </div>
                 )}
 
                 {/* 4. १६ शासकीय स्वयं घोषणापत्रे (१ पृष्ठ) */}
                 {formData.activeFormCategory === 'SELF_DECLARATIONS_16' && (
-                  <div className="a4-container">
+                  <div className="a4-container studio-a4-frame">
                     <SelfDeclarationForm data={formData} onUpdate={updateFormData} />
                   </div>
                 )}
@@ -1954,12 +2124,12 @@ export default function App() {
                 {formData.activeFormCategory === 'PAN_CARD_49A' && (
                   <>
                     {(activePagePreview === 0 || activePagePreview === 1) && (
-                      <div className="a4-container">
+                      <div className="a4-container studio-a4-frame">
                         <PanCardForm data={formData} pageNumber={1} />
                       </div>
                     )}
                     {(activePagePreview === 0 || activePagePreview === 2) && (
-                      <div className="a4-container">
+                      <div className="a4-container studio-a4-frame">
                         <PanCardForm data={formData} pageNumber={2} />
                       </div>
                     )}
@@ -1972,7 +2142,7 @@ export default function App() {
                     {Array.from({ length: totalPages }, (_, i) => i + 1)
                       .filter((p) => activePagePreview === 0 || activePagePreview === p)
                       .map((pageNum) => (
-                        <div key={pageNum} className="a4-container">
+                        <div key={pageNum} className="a4-container studio-a4-frame">
                           <KrushiFormPreview
                             data={krushiData}
                             pageNumber={pageNum}
@@ -1996,7 +2166,7 @@ export default function App() {
                     {Array.from({ length: totalPages }, (_, i) => i + 1)
                       .filter((p) => activePagePreview === 0 || activePagePreview === p)
                       .map((pageNum) => (
-                        <div key={pageNum} className="a4-container">
+                        <div key={pageNum} className="a4-container studio-a4-frame">
                           <GharkulFormPreview
                             data={gharkulData}
                             pageNumber={pageNum}
@@ -2016,7 +2186,7 @@ export default function App() {
 
                 {/* 8. शोकसंदेश पत्रिका मेकर (B&W A4) */}
                 {formData.activeFormCategory === 'SHOKSANDESH' && (
-                  <div className="a4-container">
+                  <div className="a4-container studio-a4-frame">
                     <ShoksandeshPreview
                       data={shoksandeshData}
                       watermarkText={adminSettings.watermark.text}
@@ -2037,6 +2207,7 @@ export default function App() {
                 'PDF डाउनलोड / प्रिंट' वर क्लिक केल्यावर उघडणाऱ्या विंडोमध्ये Destination / Printer मध्ये <b>"Save as PDF"</b> निवडून स्वच्छ A4 PDF डाऊनलोड करा.
               </div>
             </div>
+          </div>
           </div>
         </main>
         )}
@@ -2344,6 +2515,11 @@ export default function App() {
       <FormRequestModal
         isOpen={isFormRequestModalOpen}
         onClose={() => setIsFormRequestModalOpen(false)}
+      />
+
+      <SmartFormStudioModal
+        isOpen={isSmartFormOpen}
+        onClose={() => setIsSmartFormOpen(false)}
       />
 
       <CustomerPortalModal

@@ -63,7 +63,7 @@ export const PhotoPrintExtrasStudio: React.FC<PhotoPrintExtrasStudioProps> = ({ 
 
   // 4. Payment Lock QR Maker
   const [qrUpiId, setQrUpiId] = useState('mauliseva@upi');
-  const [qrPayeeName, setQrPayeeName] = useState('माऊली डिजिटल सेवा केंद्र');
+  const [qrPayeeName, setQrPayeeName] = useState('mauliservices.in');
   const [qrAmount, setQrAmount] = useState('');
   const [qrNote, setQrNote] = useState('ऑनलाईन सेवा शुल्क');
   const [qrTheme, setQrTheme] = useState('#4f46e5');

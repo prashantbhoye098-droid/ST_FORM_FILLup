@@ -2101,6 +2101,166 @@ export default async function handler(req, res) {
       }
     }
 
+    // 17. POST /api/ai/parse-form (Convert uploaded PDF/Word/Image/Text form into fillable typed A4 template)
+    if (pathname === '/api/ai/parse-form') {
+      if (method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      if (!enforceAiRateLimit(req, res, 'parse-form', 12, 60)) return;
+      const ai = getGeminiClient();
+      if (!ai) {
+        return sendJson(res, 503, {
+          error: 'AI फॉर्म विश्लेषक सर्व्हरवर सक्रिय नाही. कृपया सर्व्हर Environment मध्ये GEMINI_API_KEY सेट करा.',
+        });
+      }
+      let body = {};
+      try {
+        body = await readJsonBody(req, 9 * 1024 * 1024);
+      } catch (err) {
+        const tooLarge = err instanceof Error && err.message === 'Payload too large';
+        return sendJson(res, tooLarge ? 413 : 400, {
+          error: tooLarge ? 'फाईल खूप मोठी आहे (कमाल 6MB).' : 'Invalid JSON body',
+        });
+      }
+
+      const fileName = clampStr(body.fileName || '', 120).trim();
+      const extractedText = clampStr(body.extractedText || '', 14000).trim();
+      const hasImage = typeof body.imageBase64 === 'string' && body.imageBase64.trim().length > 0;
+      const parsedMedia = hasImage
+        ? parseDataUrlOrBase64(body.imageBase64, body.mimeType || 'image/jpeg')
+        : null;
+
+      if (!parsedMedia && !extractedText) {
+        return sendJson(res, 400, {
+          error: 'कृपया वैध PDF, Word (.docx), मजकूर किंवा फॉर्मचा फोटो अपलोड करा.',
+        });
+      }
+
+      const inputParts = [];
+      if (parsedMedia) {
+        inputParts.push({
+          type: parsedMedia.mimeType === 'application/pdf' ? 'document' : 'image',
+          mime_type: parsedMedia.mimeType,
+          data: parsedMedia.base64Data,
+        });
+      }
+      const textPromptLines = [
+        'Analyze this uploaded form document and convert it into a clean, fillable, A4-printable digital form template.',
+        fileName ? `Source file name: ${fileName}` : '',
+        extractedText ? `Extracted document text:\n---\n${extractedText}\n---` : '',
+        'Preserve the ORIGINAL language (Marathi/Devanagari, Hindi, or English).',
+        'Extract ALL blanks, dotted lines, boxes, tables, and user-fillable entries as clean typed fields with short ASCII snake_case ids (e.g. applicant_name, mobile_no, village, date_of_birth, reason).',
+        'For formal paragraphs/declaration/affidavit text, include them inside sections[] and use {{field_id}} placeholders wherever user input belongs inline.',
+        'Include up to 30 concise fields and up to 6 clean sections.',
+        'Output strictly JSON matching the schema.',
+      ]
+        .filter(Boolean)
+        .join('\n');
+      inputParts.push({ type: 'text', text: textPromptLines });
+
+      try {
+        const interaction = await ai.interactions.create({
+          model: GEMINI_MODEL,
+          input: inputParts,
+          system_instruction:
+            'You are a precision Indian government & office form digitizer specializing in Marathi (Devanagari), Hindi, and English PDF, Word, and scanned paper forms. Convert blank lines/boxes into well-typed editable form fields and keep formal official body paragraphs crisp and ready to print on A4 paper. Never fabricate personal data.',
+          generation_config: { thinking_level: 'low' },
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                title: { type: 'string', description: 'Exact official form title' },
+                subtitle: { type: 'string', description: 'Department, office name, or form number' },
+                category: { type: 'string', description: 'Short category like महसूल / कृषी / ग्रामपंचायत / कार्यालयीन / शैक्षणिक' },
+                headerNote: { type: 'string', description: 'Optional top reference note like प्रति, मा. तहसीलदार साहेब...' },
+                sections: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      heading: { type: 'string' },
+                      bodyText: { type: 'string', description: 'Formal body text; may embed {{field_id}} placeholders' },
+                    },
+                    required: ['heading', 'bodyText'],
+                  },
+                },
+                fields: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      id: { type: 'string', description: 'Unique snake_case ASCII field key' },
+                      label: { type: 'string', description: 'Clear user-facing field label in source language' },
+                      type: { type: 'string', description: 'One of: text, textarea, date, number, select, checkbox' },
+                      placeholder: { type: 'string' },
+                      options: { type: 'array', items: { type: 'string' } },
+                      required: { type: 'boolean' },
+                    },
+                    required: ['id', 'label', 'type'],
+                  },
+                },
+                footerNote: { type: 'string', description: 'Optional bottom declaration note or attachments checklist' },
+                signatureLabel: { type: 'string', description: 'Signature block label like अर्जदाराची स्वाक्षरी' },
+              },
+              required: ['title', 'subtitle', 'category', 'headerNote', 'sections', 'fields', 'footerNote', 'signatureLabel'],
+            },
+          },
+          store: false,
+        });
+
+        const raw = JSON.parse((interaction.output_text || '{}').trim());
+        const allowedTypes = new Set(['text', 'textarea', 'date', 'number', 'select', 'checkbox']);
+        const seenIds = new Set();
+        const fields = Array.isArray(raw?.fields)
+          ? raw.fields.slice(0, 40).map((f, idx) => {
+              let id = String(f?.id || `field_${idx + 1}`)
+                .toLowerCase()
+                .replace(/[^a-z0-9_]/g, '_')
+                .replace(/^_+|_+$/g, '') || `field_${idx + 1}`;
+              if (seenIds.has(id)) id = `${id}_${idx + 1}`;
+              seenIds.add(id);
+              const fType = allowedTypes.has(String(f?.type)) ? String(f.type) : 'text';
+              const options = Array.isArray(f?.options)
+                ? f.options.map((o) => clampStr(o, 60).trim()).filter(Boolean).slice(0, 12)
+                : undefined;
+              return {
+                id,
+                label: clampStr(f?.label || `माहिती ${idx + 1}`, 120).trim(),
+                type: fType,
+                placeholder: clampStr(f?.placeholder || '', 120).trim(),
+                options: fType === 'select' && options?.length ? options : undefined,
+                required: Boolean(f?.required),
+              };
+            })
+          : [];
+
+        const sections = Array.isArray(raw?.sections)
+          ? raw.sections.slice(0, 10).map((s) => ({
+              heading: clampStr(s?.heading || '', 160).trim(),
+              bodyText: clampStr(s?.bodyText || '', 4000).trim(),
+            }))
+          : [];
+
+        return sendJson(res, 200, {
+          ok: true,
+          template: {
+            title: clampStr(raw?.title || fileName || 'नवीन डिजिटल फॉर्म', 180).trim(),
+            subtitle: clampStr(raw?.subtitle || '', 220).trim(),
+            category: clampStr(raw?.category || 'कस्टम फॉर्म', 60).trim(),
+            headerNote: clampStr(raw?.headerNote || '', 600).trim(),
+            sections,
+            fields,
+            footerNote: clampStr(raw?.footerNote || '', 1000).trim(),
+            signatureLabel: clampStr(raw?.signatureLabel || 'अर्जदाराची स्वाक्षरी', 80).trim(),
+          },
+          model: GEMINI_MODEL,
+        });
+      } catch (err) {
+        const mapped = mapGeminiError(err);
+        return sendJson(res, mapped.httpStatus, { error: mapped.error });
+      }
+    }
+
     return sendJson(res, 404, { error: `API route not found: ${pathname}` });
   } catch (err) {
     console.error('API handler error:', err instanceof Error ? err.message : 'unknown');

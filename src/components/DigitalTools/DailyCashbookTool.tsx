@@ -85,7 +85,7 @@ const nowTime = () =>
 
 export const DailyCashbookTool: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'ledger' | 'udhar'>('ledger');
-  const [shopName, setShopName] = useState<string>('माऊली डिजिटल सेवा केंद्र');
+  const [shopName, setShopName] = useState<string>('mauliservices.in');
   const [shopUpi, setShopUpi] = useState<string>('');
   const [entries, setEntries] = useState<CashbookEntry[]>([]);
   const [udhars, setUdhars] = useState<UdharRecord[]>([]);

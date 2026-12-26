@@ -52,7 +52,7 @@ export interface AdminSettings {
     yearlyPlanPrice: number; // Default: 1499
     lifetimePlanPrice: number; // Default: 2999
     upiId: string; // Optional custom UPI ID (Default: empty)
-    payeeName: string; // Default: 'माऊली डिजिटल सेवा केंद्र'
+    payeeName: string; // Default: 'mauliservices.in'
     customQrCodeUrl: string; // Admin can upload/paste custom QR code image
     allowFreeWatermarkedPrint: boolean; // If false, forces payment before any print
 
@@ -224,7 +224,7 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
     yearlyPlanPrice: 1199,
     lifetimePlanPrice: 2999,
     upiId: '',
-    payeeName: 'माऊली डिजिटल सेवा केंद्र (प्रशांत वाळू भोये)',
+    payeeName: 'mauliservices.in',
     customQrCodeUrl: '',
     allowFreeWatermarkedPrint: true, // Visitors can preview/print watermarked copy or pay via AmPay for clean PDF
     docFees: {
@@ -274,9 +274,9 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
     portalTagline: 'डिजिटल फॉर्म्स, PDF, फोटो व सेवा टूल्स पोर्टल',
     headerBadgeText: '',
     headerLogoText: 'M',
-    centerName: 'माऊली डिजिटल सेवा केंद्र',
-    centerAddress: 'मु.पो. पठावे दिगर, ता. बागलाण, जि. नाशिक - ४२३३०१',
-    centerContact: '७०८३०३४६०७',
+    centerName: 'mauliservices.in',
+    centerAddress: 'mauliservices.in',
+    centerContact: '',
     supportWhatsapp: '9284464660',
     centerLogoUrl: '',
     asskLogoOption: 'official_assk',

@@ -97,7 +97,7 @@ export const CreativeDocsStudio: React.FC<CreativeDocsStudioProps> = ({ mode }) 
 
   // Pro ID Card
   const [idTheme, setIdTheme] = useState('#1d4ed8');
-  const [idOrg, setIdOrg] = useState('माऊली डिजिटल सेवा केंद्र');
+  const [idOrg, setIdOrg] = useState('mauliservices.in');
   const [idPhoto, setIdPhoto] = useState('');
   const [idName, setIdName] = useState('');
   const [idRole, setIdRole] = useState('');
@@ -117,13 +117,13 @@ export const CreativeDocsStudio: React.FC<CreativeDocsStudioProps> = ({ mode }) 
   // Shop Poster Maker
   const [posterTheme, setPosterTheme] = useState('#0f172a');
   const [posterAccent, setPosterAccent] = useState('#f59e0b');
-  const [posterTitle, setPosterTitle] = useState('माऊली डिजिटल सेवा केंद्र');
+  const [posterTitle, setPosterTitle] = useState('mauliservices.in');
   const [posterTagline, setPosterTagline] = useState('सर्व शासकीय व ऑनलाईन सेवा एकाच छताखाली');
   const [posterServices, setPosterServices] = useState(
     '• आधार / पॅन / मतदान कार्ड\n• जात, उत्पन्न, रहिवासी दाखले\n• पासपोर्ट फोटो व PVC कार्ड\n• झेरॉक्स, प्रिंट, स्कॅनिंग व PDF\n• शिष्यवृत्ती व ऑनलाईन अर्ज'
   );
-  const [posterPhone, setPosterPhone] = useState('7083034607');
-  const [posterAddress, setPosterAddress] = useState('मु.पो. पठावे दिगर, ता. बागलाण, जि. नाशिक');
+  const [posterPhone, setPosterPhone] = useState('');
+  const [posterAddress, setPosterAddress] = useState('mauliservices.in');
   const [posterLogo, setPosterLogo] = useState('');
 
   const readFile = async (e: React.ChangeEvent<HTMLInputElement>, setter: (s: string) => void) => {

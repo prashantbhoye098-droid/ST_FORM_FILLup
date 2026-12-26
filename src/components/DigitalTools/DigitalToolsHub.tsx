@@ -1,15 +1,26 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Search,
   Zap,
   CheckCircle2,
   ArrowLeft,
-  Lock
+  ArrowRight,
+  Bookmark,
+  Clock,
+  HelpCircle,
+  Lock,
+  Maximize2,
+  Minimize2,
+  PanelLeftClose,
+  PanelLeftOpen,
+  LayoutGrid,
+  ChevronRight
 } from 'lucide-react';
 import { AdminSettings } from '../../types/admin';
 import { ToolLogoIcon } from './ToolLogoIcons';
 import { HowToUseDiagram, getToolDiagramConfig } from '../HowToUseDiagram';
 import { useLanguage } from '../../i18n/LanguageContext';
+import { ToolCommandPalette } from './ToolCommandPalette';
 import { PvcCardMakerTool } from './PvcCardMakerTool';
 import { PassportPhotoMakerTool } from './PassportPhotoMakerTool';
 import { BackgroundRemoverTool } from './BackgroundRemoverTool';
@@ -331,6 +342,40 @@ const CATEGORY_TABS: Array<{ id: ToolCategory; label: string }> = [
   { id: 'utility', label: 'GIF / ZIP / इतर' }
 ];
 
+const FAVORITES_STORAGE_KEY = 'mauli_favorite_tools_v1';
+const RECENT_STORAGE_KEY = 'mauli_recent_tools_v1';
+const DEFAULT_FAVORITES: DigitalToolType[] = ['doc-scanner', 'pvc-crop', 'pdf-compress', 'passport'];
+
+const NEXT_STEP_MAP: Partial<Record<DigitalToolType, DigitalToolType[]>> = {
+  'doc-scanner': ['pdf-compress', 'jpg-to-pdf', 'pvc-crop'],
+  'pvc-crop': ['doc-scanner', 'passport', 'bill-receipt-maker'],
+  passport: ['bg-remover', 'photo-sig-joiner', 'photo-print-sheet'],
+  'bg-remover': ['passport', 'photo-resizer', 'id-card-maker'],
+  'photo-resizer': ['photo-sig-joiner', 'jpg-to-pdf', 'pdf-compress'],
+  'photo-sig-joiner': ['photo-resizer', 'signature-cleaner', 'pdf-compress'],
+  'pdf-compress': ['pdf-merge-split', 'pdf-protect', 'pdf-to-jpg'],
+  'pdf-merge-split': ['pdf-compress', 'pdf-page-number', 'pdf-watermark'],
+  'jpg-to-pdf': ['pdf-compress', 'pdf-merge-split', 'document-album'],
+  'pdf-to-jpg': ['img-compress', 'pvc-crop', 'jpg-to-pdf'],
+  'marriage-biodata': ['invitation-maker', 'pdf-compress', 'bill-receipt-maker'],
+  'resume-maker': ['application-maker', 'photo-resizer', 'pdf-compress'],
+  'bill-receipt-maker': ['daily-cashbook', 'rate-card-maker', 'payment-qr-maker']
+};
+
+function loadStoredToolIds(key: string, fallback: DigitalToolType[], max = 6): DigitalToolType[] {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return fallback;
+    const valid = new Set(TOOLS_CATALOG.map((item) => item.id));
+    const cleaned = parsed.filter((id): id is DigitalToolType => valid.has(id)).slice(0, max);
+    return cleaned.length > 0 ? cleaned : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
   initialTool = 'doc-scanner',
   openDirectly = false,
@@ -348,6 +393,17 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
   const [categoryFilter, setCategoryFilter] = useState<ToolCategory>(initialSection);
   const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [showWorkspace, setShowWorkspace] = useState(openDirectly);
+  const [showGuide, setShowGuide] = useState(false);
+  const [isFocusMode, setIsFocusMode] = useState(false);
+  const [isMobileRailOpen, setIsMobileRailOpen] = useState(false);
+  const [railSearch, setRailSearch] = useState('');
+  const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+  const [favoriteIds, setFavoriteIds] = useState<DigitalToolType[]>(() =>
+    loadStoredToolIds(FAVORITES_STORAGE_KEY, DEFAULT_FAVORITES, 4)
+  );
+  const [recentIds, setRecentIds] = useState<DigitalToolType[]>(() =>
+    loadStoredToolIds(RECENT_STORAGE_KEY, [], 6)
+  );
 
   const sectionLabels: Record<ToolSection, { title: string; subtitle: string }> = {
     seva: { title: t.toolsHub.sections.sevaTitle, subtitle: t.toolsHub.sections.sevaSub },
@@ -357,6 +413,58 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
     image: { title: t.toolsHub.sections.imageTitle, subtitle: t.toolsHub.sections.imageSub },
     utility: { title: t.toolsHub.sections.utilityTitle, subtitle: t.toolsHub.sections.utilitySub }
   };
+
+  const recordRecentTool = useCallback((id: DigitalToolType) => {
+    setRecentIds((prev) => {
+      const next = [id, ...prev.filter((item) => item !== id)].slice(0, 6);
+      try {
+        localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage restrictions
+      }
+      return next;
+    });
+  }, []);
+
+  const openTool = useCallback(
+    (id: DigitalToolType) => {
+      setActiveTool(id);
+      setShowWorkspace(true);
+      setShowGuide(false);
+      setIsMobileRailOpen(false);
+      recordRecentTool(id);
+    },
+    [recordRecentTool]
+  );
+
+  const toggleFavorite = useCallback((id: DigitalToolType) => {
+    setFavoriteIds((prev) => {
+      let next: DigitalToolType[];
+      if (prev.includes(id)) {
+        if (prev.length <= 1) return prev;
+        next = prev.filter((item) => item !== id);
+      } else {
+        next = prev.length >= 4 ? [...prev.slice(1), id] : [...prev, id];
+      }
+      try {
+        localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage restrictions
+      }
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useEffect(() => {
     setCategoryFilter(initialSection);
@@ -374,21 +482,26 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
     if (openDirectly && initialTool) {
       setActiveTool(initialTool);
       setShowWorkspace(true);
+      recordRecentTool(initialTool);
     } else if (initialTool && unlockedTools[initialTool]) {
       setActiveTool(initialTool);
       setShowWorkspace(true);
+      recordRecentTool(initialTool);
     }
-  }, [initialTool, openDirectly, unlockedTools]);
+  }, [initialTool, openDirectly, unlockedTools, recordRecentTool]);
 
   const toolPaymentsActive =
     Boolean(adminSettings?.payment?.isPaymentSystemActive) &&
     adminSettings?.payment?.toolFeesEnabled !== false;
 
-  const getToolFee = (tool: ToolDefinition): number => {
-    if (!toolPaymentsActive) return 0;
-    const raw = adminSettings?.payment?.toolFees?.[tool.feeKey] ?? 0;
-    return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
-  };
+  const getToolFee = useCallback(
+    (tool: ToolDefinition): number => {
+      if (!toolPaymentsActive) return 0;
+      const raw = adminSettings?.payment?.toolFees?.[tool.feeKey] ?? 0;
+      return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
+    },
+    [adminSettings?.payment?.toolFees, toolPaymentsActive]
+  );
 
   const filteredBySection = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -408,9 +521,67 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
       ? ['seva', 'photo', 'creative', 'pdf', 'image', 'utility']
       : [categoryFilter];
 
-  const currentToolMeta = TOOLS_CATALOG.find((t) => t.id === activeTool) || TOOLS_CATALOG[0];
+  const currentToolMeta = TOOLS_CATALOG.find((item) => item.id === activeTool) || TOOLS_CATALOG[0];
   const currentToolFee = getToolFee(currentToolMeta);
   const isCurrentToolLocked = !allToolsUnlocked && currentToolFee > 0 && !unlockedTools[activeTool];
+  const isCurrentPinned = favoriteIds.includes(activeTool);
+
+  const paletteTools = useMemo(
+    () =>
+      TOOLS_CATALOG.map((item) => ({
+        id: item.id,
+        sectionLabel: t.toolsHub.tabs[item.section],
+        name: item.name,
+        sub: item.sub,
+        keywords: item.keywords,
+        fee: getToolFee(item),
+        isUnlocked: allToolsUnlocked || Boolean(unlockedTools[item.id])
+      })),
+    [allToolsUnlocked, getToolFee, t.toolsHub.tabs, unlockedTools]
+  );
+
+  const recentToolsList = useMemo(
+    () =>
+      recentIds
+        .map((id) => TOOLS_CATALOG.find((item) => item.id === id))
+        .filter((item): item is ToolDefinition => Boolean(item)),
+    [recentIds]
+  );
+
+  const favoriteToolsList = useMemo(
+    () =>
+      favoriteIds
+        .map((id) => TOOLS_CATALOG.find((item) => item.id === id))
+        .filter((item): item is ToolDefinition => Boolean(item)),
+    [favoriteIds]
+  );
+
+  const railTools = useMemo(() => {
+    const q = railSearch.trim().toLowerCase();
+    if (!q) {
+      return TOOLS_CATALOG.filter((item) => item.section === currentToolMeta.section);
+    }
+    return TOOLS_CATALOG.filter(
+      (item) =>
+        item.name.toLowerCase().includes(q) ||
+        item.sub.toLowerCase().includes(q) ||
+        item.keywords.includes(q)
+    ).slice(0, 20);
+  }, [currentToolMeta.section, railSearch]);
+
+  const nextStepTools = useMemo(() => {
+    const mapped = NEXT_STEP_MAP[activeTool];
+    const fallbackIds = TOOLS_CATALOG.filter(
+      (item) => item.section === currentToolMeta.section && item.id !== activeTool
+    )
+      .slice(0, 3)
+      .map((item) => item.id);
+    const ids = mapped || fallbackIds;
+    return ids
+      .map((id) => TOOLS_CATALOG.find((item) => item.id === id))
+      .filter((item): item is ToolDefinition => Boolean(item))
+      .filter((item) => item.id !== activeTool);
+  }, [activeTool, currentToolMeta.section]);
 
   const renderActiveTool = () => {
     switch (activeTool) {
@@ -513,235 +684,596 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
   };
 
   return (
-    <div className="w-full max-w-[1380px] mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-6">
-      {/* Top Toolbar */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition-colors">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium">
-            <span>MAULISERVICES.IN</span>
-            <span aria-hidden="true">·</span>
-            <span className="tabular-nums">{TOOLS_CATALOG.length} {t.toolsHub.proTools}</span>
-            <span aria-hidden="true">·</span>
-            <span>{t.toolsHub.safeBrowser}</span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            {t.toolsHub.title}
-          </h1>
-        </div>
+    <div
+      className={`w-full mx-auto px-3 sm:px-5 lg:px-6 py-4 sm:py-5 space-y-5 ${
+        showWorkspace ? 'max-w-[1620px]' : 'max-w-[1380px]'
+      }`}
+    >
+      {/* Quick-Jump Command Palette (Ctrl+K) */}
+      <ToolCommandPalette
+        isOpen={isPaletteOpen}
+        onClose={() => setIsPaletteOpen(false)}
+        tools={paletteTools}
+        recentIds={recentIds}
+        favoriteIds={favoriteIds}
+        onSelectTool={openTool}
+      />
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {onBackToHome && (
-            <button
-              type="button"
-              onClick={onBackToHome}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>{t.toolsHub.homeBtn}</span>
-            </button>
-          )}
-          {showWorkspace && (
-            <button
-              type="button"
-              onClick={() => setShowWorkspace(false)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <span>{t.toolsHub.allToolsBtn}</span>
-            </button>
-          )}
-          {onBackToForms && (
-            <button
-              type="button"
-              onClick={onBackToForms}
-              className="px-4 py-2 brand-btn rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              {t.toolsHub.formsBtn}
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Category Filter + Live Search */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto shadow-2xs">
-          {CATEGORY_TABS.map((tab) => {
-            const isSelected = categoryFilter === tab.id;
-            const activeCls =
-              tab.id === 'all'
-                ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 shadow-xs'
-                : `${SECTION_META[tab.id].tabActive} shadow-xs`;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  setCategoryFilter(tab.id);
-                  setShowWorkspace(false);
-                }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  isSelected
-                    ? activeCls
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
-                }`}
-              >
-                {t.toolsHub.tabs[tab.id]}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="relative w-full md:w-72 shrink-0">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              if (e.target.value.trim()) setShowWorkspace(false);
-            }}
-            placeholder={t.toolsHub.searchPlaceholder}
-            className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
-        </div>
-      </div>
-
-      {/* Colorful Illustrated Logo Directory (Grouped by Section like Reference Screenshots) */}
+      {/* DIRECTORY VIEW — Editorial Pro Studio Catalog */}
       {!showWorkspace && (
-        <div className="space-y-8">
-          {sectionsToRender.map((sec) => {
-            const items = filteredBySection.filter((t) => t.section === sec);
-            if (!items.length) return null;
-            const sMeta = SECTION_META[sec];
-            return (
-              <section key={sec} className="space-y-4">
-                <div
-                  className={`rounded-2xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1 ${sMeta.headerTint}`}
+        <div className="space-y-6">
+          {/* Sahyadri Navy Studio Header */}
+          <div className="brand-hero relative overflow-hidden rounded-2xl border border-slate-800/60 p-5 sm:p-7 text-white">
+            <div className="hero-architectural-grid absolute inset-0 pointer-events-none" aria-hidden="true" />
+            <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+              <div className="space-y-1.5 max-w-2xl">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-amber-300/90 font-medium">
+                  <span>mauliservices.in</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="tabular-nums">{TOOLS_CATALOG.length} {t.toolsHub.proTools}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{t.toolsHub.safeBrowser}</span>
+                </div>
+                <h1 className="font-editorial text-2xl sm:text-3xl font-bold tracking-tight text-white [text-wrap:balance]">
+                  {t.toolsHub.title}
+                </h1>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsPaletteOpen(true)}
+                  className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/15 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <div className="flex items-center gap-2.5">
-                    <span className={`w-2.5 h-2.5 rounded-full ${sMeta.barColor}`} aria-hidden="true" />
-                    <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
-                      {sectionLabels[sec].title}
-                    </h2>
-                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
-                      ({items.length})
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-300">{sectionLabels[sec].subtitle}</p>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5">
-                  {items.map((tool) => {
-                    const fee = getToolFee(tool);
-                    const isUnlocked = allToolsUnlocked || Boolean(unlockedTools[tool.id]);
-                    return (
-                      <button
-                        key={tool.id}
-                        type="button"
-                        onClick={() => {
-                          setActiveTool(tool.id);
-                          setShowWorkspace(true);
-                        }}
-                        className={`group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-3 py-4.5 flex flex-col items-center justify-center text-center gap-2.5 transition-all duration-150 hover:-translate-y-0.5 cursor-pointer ${sMeta.cardHover}`}
-                      >
-                        <div
-                          className={`w-14 h-14 rounded-2xl flex items-center justify-center transition-transform duration-150 group-hover:scale-105 ${sMeta.pedestal}`}
-                        >
-                          <ToolLogoIcon toolId={tool.id} className="w-10 h-10" />
-                        </div>
-                        <div className="space-y-0.5 min-w-0 w-full">
-                          <div className="text-[12.5px] font-bold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2">
-                            {tool.name}
-                          </div>
-                          <div className="text-[10.5px] text-slate-500 dark:text-slate-400 line-clamp-1">
-                            {tool.sub}
-                          </div>
-                          {fee > 0 && (
-                            <div className="text-[11px] font-extrabold tabular-nums text-blue-700 dark:text-amber-400 pt-0.5">
-                              {isUnlocked ? t.toolsHub.unlocked : `₹${fee}`}
-                            </div>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-            );
-          })}
-
-          {filteredBySection.length === 0 && (
-            <div className="py-12 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
-              <p className="text-sm font-medium text-slate-700 dark:text-slate-300">{t.toolsHub.notFound}</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  setCategoryFilter('all');
-                }}
-                className="mt-3 px-4 py-2 text-xs font-semibold text-indigo-700 dark:text-indigo-200 bg-indigo-50 dark:bg-indigo-950 hover:bg-indigo-100 dark:hover:bg-indigo-900 rounded-lg cursor-pointer"
-              >
-                {t.toolsHub.showAllAgain}
-              </button>
+                  <Search className="w-3.5 h-3.5 text-amber-300" />
+                  <span>त्वरित शोधा</span>
+                  <span className="hidden sm:inline font-mono text-[10px] text-white/60 border border-white/20 rounded px-1.5 py-0.5">
+                    Ctrl+K
+                  </span>
+                </button>
+                {onBackToHome && (
+                  <button
+                    type="button"
+                    onClick={onBackToHome}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/15 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>{t.toolsHub.homeBtn}</span>
+                  </button>
+                )}
+                {onBackToForms && (
+                  <button
+                    type="button"
+                    onClick={onBackToForms}
+                    className="px-4 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-xl text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {t.toolsHub.formsBtn}
+                  </button>
+                )}
+              </div>
             </div>
+
+            {/* Live Search + Category Filter Integrated cleanly */}
+            <div className="relative mt-5 pt-5 border-t border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+                {CATEGORY_TABS.map((tab) => {
+                  const isSelected = categoryFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setCategoryFilter(tab.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-amber-400 text-slate-950'
+                          : 'text-slate-200 hover:text-white hover:bg-white/10'
+                      }`}
+                    >
+                      {t.toolsHub.tabs[tab.id]}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="relative w-full md:w-72 shrink-0">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={t.toolsHub.searchPlaceholder}
+                  className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 border border-white/20 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Recent Used Quick Launch Row (only when operator has real history and no search active) */}
+          {recentToolsList.length > 0 && !searchQuery.trim() && categoryFilter === 'all' && (
+            <section className="space-y-3">
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <Clock className="w-3.5 h-3.5" />
+                <span>अलीकडे वापरलेली टूल्स</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                {recentToolsList.map((tool) => (
+                  <button
+                    key={tool.id}
+                    type="button"
+                    onClick={() => openTool(tool.id)}
+                    className="group flex items-center gap-2.5 p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-amber-400/70 transition-colors text-left cursor-pointer"
+                  >
+                    <ToolLogoIcon toolId={tool.id} className="w-8 h-8 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[12px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                        {tool.name}
+                      </div>
+                      <div className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+                        {tool.sub}
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
           )}
+
+          {/* Hairline-Organized Tool Directory */}
+          <div className="space-y-8">
+            {sectionsToRender.map((sec) => {
+              const items = filteredBySection.filter((item) => item.section === sec);
+              if (!items.length) return null;
+              return (
+                <section key={sec} className="space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 pb-2.5 border-b border-slate-200 dark:border-slate-800">
+                    <div className="flex items-baseline gap-2.5">
+                      <h2 className="font-editorial text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+                        {sectionLabels[sec].title}
+                      </h2>
+                      <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                        {items.length}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {sectionLabels[sec].subtitle}
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                    {items.map((tool) => {
+                      const fee = getToolFee(tool);
+                      const isUnlocked = allToolsUnlocked || Boolean(unlockedTools[tool.id]);
+                      const pinned = favoriteIds.includes(tool.id);
+                      return (
+                        <div
+                          key={tool.id}
+                          className="group relative bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-amber-400/70 transition-colors flex items-center"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => openTool(tool.id)}
+                            className="flex-1 flex items-center gap-3 p-3.5 text-left min-w-0 cursor-pointer"
+                          >
+                            <div className="w-11 h-11 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105">
+                              <ToolLogoIcon toolId={tool.id} className="w-7 h-7" />
+                            </div>
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="text-[13px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                                {tool.name}
+                              </div>
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                {tool.sub}
+                              </div>
+                              {fee > 0 && (
+                                <div className="text-[11px] font-semibold tabular-nums text-slate-700 dark:text-amber-400">
+                                  {isUnlocked ? t.toolsHub.unlocked : `₹${fee}`}
+                                </div>
+                              )}
+                            </div>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => toggleFavorite(tool.id)}
+                            title={pinned ? 'होम डेस्कवरून काढा' : 'होम डेस्कवर पिन करा'}
+                            aria-label={pinned ? 'होम डेस्कवरून काढा' : 'होम डेस्कवर पिन करा'}
+                            className={`mr-2.5 p-1.5 rounded-lg transition-colors cursor-pointer shrink-0 ${
+                              pinned
+                                ? 'text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/50'
+                                : 'text-slate-300 dark:text-slate-600 opacity-0 group-hover:opacity-100 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            <Bookmark className={`w-3.5 h-3.5 ${pinned ? 'fill-amber-500' : ''}`} />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
+
+            {filteredBySection.length === 0 && (
+              <div className="py-14 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
+                <p className="text-sm font-medium text-slate-700 dark:text-slate-300">{t.toolsHub.notFound}</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setCategoryFilter('all');
+                  }}
+                  className="mt-3 px-4 py-2 text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-lg cursor-pointer"
+                >
+                  {t.toolsHub.showAllAgain}
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
-      {/* Active Tool Workspace */}
+      {/* ACTIVE TOOL PRO STUDIO WORKSPACE */}
       {showWorkspace && (
-        <div className="space-y-4">
-          {/* Colorful Step-by-Step Diagram Box for Active Tool */}
-          <HowToUseDiagram
-            {...getToolDiagramConfig(activeTool, currentToolMeta.section)}
-            defaultOpen={true}
-          />
-
-          {currentToolFee > 0 && (allToolsUnlocked || unlockedTools[activeTool]) && (
-            <div className="bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 rounded-xl px-4 py-2.5 flex items-center gap-2 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>
-                {currentToolMeta.name} —{' '}
-                {allToolsUnlocked
-                  ? t.toolsHub.subUnlocked
-                  : t.toolsHub.paidUnlocked}
-              </span>
-            </div>
-          )}
-
-          {isCurrentToolLocked ? (
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 sm:p-10 max-w-xl mx-auto text-center space-y-5 shadow-md">
-              <div className="w-20 h-20 mx-auto rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center relative">
-                <ToolLogoIcon toolId={activeTool} className="w-12 h-12" />
-                <div className="absolute -bottom-2 -right-2 w-7 h-7 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center border-2 border-white dark:border-slate-900">
-                  <Lock className="w-3.5 h-3.5" />
-                </div>
-              </div>
-              <div className="space-y-1">
-                <h2 className="text-xl font-bold text-slate-900 dark:text-white">{currentToolMeta.name}</h2>
-                <p className="text-sm text-slate-600 dark:text-slate-400">{currentToolMeta.sub}</p>
-              </div>
-              <div className="text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                ₹{currentToolFee}
-              </div>
+        <div className="space-y-3.5">
+          {/* Sleek Sahyadri Navy Studio Top Bar */}
+          <div className="brand-hero rounded-2xl border border-slate-800/70 px-3.5 sm:px-5 py-3 text-white flex flex-wrap items-center justify-between gap-3">
+            {/* Left: Back + Breadcrumb + Active Tool Identity */}
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
               <button
                 type="button"
-                onClick={() =>
-                  onRequestToolPayment?.(activeTool, currentToolMeta.name, currentToolFee)
-                }
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm rounded-xl transition-colors cursor-pointer"
+                onClick={() => setShowWorkspace(false)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                title={t.toolsHub.allToolsBtn}
               >
-                <Zap className="w-4 h-4 text-amber-300" />
-                <span>{t.toolsHub.payPrefix} ₹{currentToolFee} {t.toolsHub.paySuffix}</span>
+                <LayoutGrid className="w-3.5 h-3.5 text-amber-300" />
+                <span className="hidden sm:inline">{t.toolsHub.allToolsBtn}</span>
               </button>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {t.toolsHub.payHint}
-              </p>
+
+              <ChevronRight className="w-3.5 h-3.5 text-white/35 shrink-0 hidden sm:block" />
+
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-white/95 flex items-center justify-center shrink-0">
+                  <ToolLogoIcon toolId={activeTool} className="w-6 h-6" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[10.5px] text-amber-300/90 font-medium truncate">
+                    {t.toolsHub.tabs[currentToolMeta.section]} · mauliservices.in
+                  </div>
+                  <h1 className="text-sm sm:text-base font-bold text-white truncate leading-tight">
+                    {currentToolMeta.name}
+                  </h1>
+                </div>
+              </div>
             </div>
-          ) : (
-            <div className="text-slate-900">
-              {renderActiveTool()}
+
+            {/* Right: Studio Controls */}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsPaletteOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                title="दुसऱ्या टूलवर जा (Ctrl+K)"
+              >
+                <Search className="w-3.5 h-3.5 text-amber-300" />
+                <span className="hidden md:inline">टूल बदला</span>
+                <span className="hidden lg:inline font-mono text-[10px] text-white/60 border border-white/20 rounded px-1">
+                  Ctrl+K
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => toggleFavorite(activeTool)}
+                className={`p-2 rounded-lg border transition-colors cursor-pointer ${
+                  isCurrentPinned
+                    ? 'bg-amber-400/20 border-amber-400/50 text-amber-300'
+                    : 'bg-white/10 border-white/10 text-slate-200 hover:bg-white/20'
+                }`}
+                title={isCurrentPinned ? 'होम डेस्कवरून काढा' : 'होम डेस्कवर पिन करा'}
+                aria-label={isCurrentPinned ? 'होम डेस्कवरून काढा' : 'होम डेस्कवर पिन करा'}
+              >
+                <Bookmark className={`w-3.5 h-3.5 ${isCurrentPinned ? 'fill-amber-300' : ''}`} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowGuide((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  showGuide
+                    ? 'bg-amber-400 text-slate-950'
+                    : 'bg-white/10 hover:bg-white/20 text-white'
+                }`}
+                title="वापरण्याची सोपी माहिती"
+              >
+                <HelpCircle className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">मार्गदर्शक</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsFocusMode((v) => !v)}
+                className="hidden lg:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                title={isFocusMode ? 'साईडबार पुन्हा दाखवा' : 'फुल स्क्रीन फोकस मोड'}
+              >
+                {isFocusMode ? (
+                  <>
+                    <Minimize2 className="w-3.5 h-3.5 text-amber-300" />
+                    <span>साईडबार</span>
+                  </>
+                ) : (
+                  <>
+                    <Maximize2 className="w-3.5 h-3.5 text-amber-300" />
+                    <span>फोकस मोड</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsMobileRailOpen((v) => !v)}
+                className="lg:hidden p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                aria-label="इतर टूल्स"
+                title="इतर टूल्स"
+              >
+                {isMobileRailOpen ? (
+                  <PanelLeftClose className="w-4 h-4" />
+                ) : (
+                  <PanelLeftOpen className="w-4 h-4" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Collapsible Guide (Closed by default so tool stays immediately above the fold!) */}
+          {showGuide && (
+            <div className="studio-stage-enter">
+              <HowToUseDiagram
+                {...getToolDiagramConfig(activeTool, currentToolMeta.section)}
+                defaultOpen={true}
+              />
             </div>
           )}
+
+          {/* Mobile Quick Switcher Drawer */}
+          {isMobileRailOpen && (
+            <div className="lg:hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 space-y-2.5 studio-stage-enter">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={railSearch}
+                  onChange={(e) => setRailSearch(e.target.value)}
+                  placeholder="इतर टूल शोधा..."
+                  className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg border border-slate-200 dark:border-slate-700 focus:outline-none"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 max-h-56 overflow-y-auto">
+                {railTools.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => openTool(item.id)}
+                    className={`flex items-center gap-2 p-2 rounded-lg text-left text-xs font-semibold cursor-pointer ${
+                      item.id === activeTool
+                        ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950'
+                        : 'bg-slate-50 dark:bg-slate-800/70 text-slate-800 dark:text-slate-200'
+                    }`}
+                  >
+                    <ToolLogoIcon toolId={item.id} className="w-5 h-5 shrink-0" />
+                    <span className="truncate">{item.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Main Pro Studio Split: Left Quick Rail + Right Framed Canvas */}
+          <div className="flex items-start gap-4">
+            {/* Desktop Left Studio Rail */}
+            {!isFocusMode && (
+              <aside className="hidden lg:flex flex-col w-[252px] shrink-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden sticky top-20 max-h-[calc(100vh-6rem)]">
+                {/* Rail Search */}
+                <div className="p-3 border-b border-slate-200 dark:border-slate-800">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={railSearch}
+                      onChange={(e) => setRailSearch(e.target.value)}
+                      placeholder="या स्टुडिओत शोधा..."
+                      className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-400"
+                    />
+                  </div>
+                </div>
+
+                <div className="overflow-y-auto p-2.5 space-y-4">
+                  {/* Pinned Favorites */}
+                  {!railSearch.trim() && favoriteToolsList.length > 0 && (
+                    <div className="space-y-1">
+                      <div className="px-2 pb-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                        <Bookmark className="w-3 h-3 text-amber-500" />
+                        <span>पिन केलेली टूल्स</span>
+                      </div>
+                      {favoriteToolsList.map((item) => {
+                        const isActive = item.id === activeTool;
+                        return (
+                          <button
+                            key={`fav-${item.id}`}
+                            type="button"
+                            onClick={() => openTool(item.id)}
+                            className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-colors cursor-pointer ${
+                              isActive
+                                ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950'
+                                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            <ToolLogoIcon toolId={item.id} className="w-5 h-5 shrink-0" />
+                            <span className="text-xs font-semibold truncate">{item.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Same-Category / Search Results */}
+                  <div className="space-y-1">
+                    <div className="px-2 pb-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 flex items-center justify-between">
+                      <span>
+                        {railSearch.trim()
+                          ? 'शोध परिणाम'
+                          : t.toolsHub.tabs[currentToolMeta.section]}
+                      </span>
+                      <span className="tabular-nums">{railTools.length}</span>
+                    </div>
+                    {railTools.map((item) => {
+                      const isActive = item.id === activeTool;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => openTool(item.id)}
+                          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-colors cursor-pointer ${
+                            isActive
+                              ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950'
+                              : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                          }`}
+                        >
+                          <ToolLogoIcon toolId={item.id} className="w-5 h-5 shrink-0" />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-semibold truncate">{item.name}</div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                    {railTools.length === 0 && (
+                      <div className="px-2 py-4 text-xs text-slate-500 dark:text-slate-400 text-center">
+                        टूल सापडले नाही
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Quick Switch Category Links */}
+                  <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-1">
+                    <div className="px-2 pb-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      इतर विभाग
+                    </div>
+                    <div className="grid grid-cols-2 gap-1">
+                      {(['seva', 'photo', 'creative', 'pdf', 'image', 'utility'] as ToolSection[]).map(
+                        (sec) => (
+                          <button
+                            key={sec}
+                            type="button"
+                            onClick={() => {
+                              setCategoryFilter(sec);
+                              setShowWorkspace(false);
+                            }}
+                            className={`px-2 py-1.5 rounded-md text-[11px] font-semibold text-left truncate transition-colors cursor-pointer ${
+                              sec === currentToolMeta.section
+                                ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white'
+                                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                            }`}
+                          >
+                            {t.toolsHub.tabs[sec]}
+                          </button>
+                        )
+                      )}
+                    </div>
+                    {onBackToForms && (
+                      <button
+                        type="button"
+                        onClick={onBackToForms}
+                        className="w-full mt-2 px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer text-center"
+                      >
+                        {t.toolsHub.formsBtn}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </aside>
+            )}
+
+            {/* Right Framed Tool Stage */}
+            <main className="flex-1 min-w-0 space-y-4">
+              {currentToolFee > 0 && (allToolsUnlocked || unlockedTools[activeTool]) && (
+                <div className="bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 rounded-xl px-4 py-2.5 flex items-center gap-2 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>
+                    {currentToolMeta.name} —{' '}
+                    {allToolsUnlocked ? t.toolsHub.subUnlocked : t.toolsHub.paidUnlocked}
+                  </span>
+                </div>
+              )}
+
+              {isCurrentToolLocked ? (
+                <div className="studio-dot-grid rounded-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-12">
+                  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 sm:p-10 max-w-lg mx-auto text-center space-y-5 shadow-md">
+                    <div className="w-20 h-20 mx-auto rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center relative">
+                      <ToolLogoIcon toolId={activeTool} className="w-12 h-12" />
+                      <div className="absolute -bottom-2 -right-2 w-7 h-7 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center border-2 border-white dark:border-slate-900">
+                        <Lock className="w-3.5 h-3.5" />
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <h2 className="font-editorial text-xl font-bold text-slate-900 dark:text-white">
+                        {currentToolMeta.name}
+                      </h2>
+                      <p className="text-sm text-slate-600 dark:text-slate-400">
+                        {currentToolMeta.sub}
+                      </p>
+                    </div>
+                    <div className="text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                      ₹{currentToolFee}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onRequestToolPayment?.(activeTool, currentToolMeta.name, currentToolFee)
+                      }
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 bg-slate-900 dark:bg-amber-400 hover:bg-slate-800 dark:hover:bg-amber-300 text-white dark:text-slate-950 font-bold text-sm rounded-xl transition-colors cursor-pointer"
+                    >
+                      <Zap className="w-4 h-4 text-amber-400 dark:text-slate-950" />
+                      <span>
+                        {t.toolsHub.payPrefix} ₹{currentToolFee} {t.toolsHub.paySuffix}
+                      </span>
+                    </button>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {t.toolsHub.payHint}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  key={activeTool}
+                  className="mauli-studio-canvas studio-dot-grid studio-stage-enter rounded-2xl border border-slate-200 dark:border-slate-800 p-2.5 sm:p-4 text-slate-900"
+                >
+                  {renderActiveTool()}
+                </div>
+              )}
+
+              {/* Context-Aware Next-Step Workflow Strip */}
+              {nextStepTools.length > 0 && (
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0">
+                    यानंतर पुढे काय करायचे?
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {nextStepTools.map((next) => (
+                      <button
+                        key={next.id}
+                        type="button"
+                        onClick={() => openTool(next.id)}
+                        className="group inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 transition-colors cursor-pointer"
+                      >
+                        <ToolLogoIcon toolId={next.id} className="w-4 h-4 shrink-0" />
+                        <span>{next.name}</span>
+                        <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </main>
+          </div>
         </div>
       )}
     </div>

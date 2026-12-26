@@ -497,7 +497,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
       centerName: newCenterName.trim(),
       ownerName: newOwnerName.trim(),
       mobile: newMobile.trim(),
-      village: newVillage.trim() || 'पठावे दिगर',
+      village: newVillage.trim() || 'mauliservices.in',
       taluka: newTaluka.trim() || 'बागलाण',
       district: newDistrict.trim() || 'नाशिक',
       plan: newPlan,
@@ -564,7 +564,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     const cleanMobile = center.mobile.replace(/\D/g, '');
     const fullMobile = cleanMobile.length === 10 ? `91${cleanMobile}` : cleanMobile;
     const expiryStr = new Date(center.expiresAt).toLocaleDateString('mr-IN');
-    const text = `*माऊली डिजिटल सेवा केंद्र - अधिकृत पोर्टल प्रवेश माहिती*\n` +
+    const text = `*mauliservices.in - अधिकृत पोर्टल प्रवेश माहिती*\n` +
       `----------------------------------------\n` +
       `🏢 *केंद्राचे नाव:* ${center.centerName}\n` +
       `👤 *चालकाचे नाव:* ${center.ownerName}\n` +
@@ -624,7 +624,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
         ? `आपल्या केंद्राचे *${planLabel}* सबस्क्रिप्शन *आज (${expiryStr})* संपत आहे.`
         : `आपल्या केंद्राचे *${planLabel}* सबस्क्रिप्शन येत्या *${daysLeft} दिवसांत (${expiryStr})* संपणार आहे.`;
     const text =
-      `*माऊली डिजिटल सेवा केंद्र - सबस्क्रिप्शन नूतनीकरण स्मरणपत्र*\n` +
+      `*mauliservices.in - सबस्क्रिप्शन नूतनीकरण स्मरणपत्र*\n` +
       `----------------------------------------\n` +
       `नमस्कार ${center.ownerName || center.centerName},\n\n` +
       `${statusLine}\n` +
@@ -648,7 +648,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
         ? 'त्यावर सध्या काम सुरू आहे'
         : 'आम्हाला मिळाली असून आम्ही लवकरच त्यावर काम करू';
     const text =
-      `*माऊली डिजिटल सेवा केंद्र (mauliservices.in)*\n` +
+      `*mauliservices.in*\n` +
       `नमस्कार ${req.requesterName || 'मित्र'},\n\n` +
       `तुम्ही सुचवलेली मागणी:\n` +
       `📌 *${req.title}*\n` +
@@ -777,7 +777,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
         ? new Date(acct.expiresAt).toLocaleDateString('mr-IN')
         : '—';
     const text =
-      `*माऊली डिजिटल सेवा केंद्र (mauliservices.in)*\n` +
+      `*mauliservices.in*\n` +
       `नमस्कार ${acct.ownerName || acct.centerName || 'मित्र'},\n\n` +
       `तुमच्या ऑनलाइन खात्याचा सबस्क्रिप्शन प्लॅन: *${acct.plan}*\n` +
       `वैधता: *${expStr}*\n\n` +
@@ -868,35 +868,34 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xs p-3 sm:p-5 no-print animate-fade-in">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full overflow-hidden border border-slate-200 flex flex-col max-h-[92vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-xs p-2.5 sm:p-5 no-print animate-fade-in">
+      <div className="bg-white dark:bg-slate-950 rounded-2xl shadow-2xl max-w-5xl w-full overflow-hidden border border-slate-200 dark:border-slate-800 flex flex-col max-h-[92vh] studio-stage-enter">
         
-        {/* Top Header */}
-        <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 text-white p-4 sm:p-5 flex items-center justify-between shrink-0 border-b border-slate-800">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-black text-lg shadow-sm">
-              <Settings className="w-6 h-6" />
+        {/* Ultra Pro Studio Header */}
+        <div className="brand-hero text-white px-5 py-4 flex items-center justify-between gap-3 shrink-0 border-b border-white/10">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-black shrink-0">
+              <Settings className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-extrabold text-base sm:text-lg tracking-tight">
-                  मास्टर ॲडमीन कंट्रोल पॅनेल (A to Z Settings)
-                </h3>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[10.5px] font-semibold text-amber-300/90">mauliservices.in · कंट्रोल स्टुडिओ</span>
                 {isAuthenticated && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-emerald-500/20 text-emerald-300 border-emerald-500/40">
-                    ॲडमीन लॉगिन सक्रिय
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-emerald-500/20 text-emerald-200 border-emerald-400/40">
+                    ॲडमीन सक्रिय
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-300">
-                सर्व टेक्स्ट, वॉटरमार्क, पेमेंट पद्धती व लेआउटचे संपूर्ण नियंत्रण ({activeAdminId})
-              </p>
+              <h3 className="font-editorial font-bold text-base sm:text-xl tracking-tight truncate">
+                मास्टर ॲडमीन कंट्रोल पॅनेल (A to Z Settings)
+              </h3>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+            aria-label="बंद करा"
           >
             <X className="w-5 h-5" />
           </button>
@@ -906,17 +905,17 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
         {!isAuthenticated ? (
           /* Dual Authentication Gate: Admin ID & Password */
           <div className="p-6 sm:p-10 flex flex-col items-center justify-center max-w-md mx-auto text-center space-y-4">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-amber-500 to-amber-300 text-slate-950 flex items-center justify-center shadow-md">
-              <KeyRound className="w-8 h-8" />
+            <div className="w-14 h-14 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center">
+              <KeyRound className="w-7 h-7" />
             </div>
 
             <div>
-              <h4 className="text-xl font-black text-slate-900 tracking-tight">
+              <h4 className="font-editorial text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
                 {authStatus.needsSetup
                   ? 'प्रथम ॲडमीन पासवर्ड सेट करा'
-                  : 'मास्टर ॲडमीन लॉगिन (Master Admin Login)'}
+                  : 'मास्टर ॲडमीन लॉगिन'}
               </h4>
-              <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
                 {authStatus.needsSetup
                   ? 'Firebase किंवा कोणत्याही अतिरिक्त खात्याची गरज नाही! तुमचा स्वतःचा ॲडमीन आयडी व पासवर्ड खाली एकदा सेट करा.'
                   : 'पेमेंट सिस्टीम, UPI/QR, वॉटरमार्क आणि सर्व वेबसाइट सेटिंग्ज बदलण्यासाठी थेट लॉगिन करा.'}
@@ -926,7 +925,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
             {authStatus.needsSetup ? (
               <form onSubmit={handleFirstRunSetup} className="w-full space-y-3 pt-2 text-left">
                 <div>
-                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
                     १. तुमचा ॲडमीन लॉगिन आयडी (Admin ID)
                   </label>
                   <div className="relative">
@@ -938,14 +937,14 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                         setAdminIdInput(e.target.value);
                         setPasswordError('');
                       }}
-                      className="w-full text-xs font-bold py-2.5 px-3 pl-9 bg-slate-50 border-2 border-slate-300 rounded-xl focus:outline-hidden focus:border-amber-500 focus:bg-white transition-all text-slate-900"
+                      className="w-full text-xs font-bold py-2.5 px-3 pl-9 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-hidden focus:border-amber-500 focus:bg-white dark:focus:bg-slate-950 transition-all text-slate-900 dark:text-white"
                       required
                     />
                     <Users className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
                     २. नवीन पासवर्ड तयार करा (किमान ६ अक्षरे)
                   </label>
                   <div className="relative">
@@ -957,21 +956,21 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                         setPasswordInput(e.target.value);
                         setPasswordError('');
                       }}
-                      className="w-full text-xs font-mono font-bold py-2.5 px-3 pl-9 pr-10 bg-slate-50 border-2 border-slate-300 rounded-xl focus:outline-hidden focus:border-amber-500 focus:bg-white transition-all text-slate-900"
+                      className="w-full text-xs font-mono font-bold py-2.5 px-3 pl-9 pr-10 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-hidden focus:border-amber-500 focus:bg-white dark:focus:bg-slate-950 transition-all text-slate-900 dark:text-white"
                       required
                     />
                     <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
                     <button
                       type="button"
                       onClick={() => setShowLoginPassword(!showLoginPassword)}
-                      className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-700 p-0.5"
+                      className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 cursor-pointer"
                     >
                       {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
                     ३. पासवर्ड पुन्हा टाका (Confirm Password)
                   </label>
                   <input
@@ -982,7 +981,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                       setConfirmSetupPassword(e.target.value);
                       setPasswordError('');
                     }}
-                    className="w-full text-xs font-mono font-bold py-2.5 px-3 bg-slate-50 border-2 border-slate-300 rounded-xl focus:outline-hidden focus:border-amber-500 focus:bg-white transition-all text-slate-900"
+                    className="w-full text-xs font-mono font-bold py-2.5 px-3 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-hidden focus:border-amber-500 focus:bg-white dark:focus:bg-slate-950 transition-all text-slate-900 dark:text-white"
                     required
                   />
                 </div>
@@ -995,7 +994,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                 <button
                   type="submit"
                   disabled={authLoading}
-                  className="w-full py-3 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white font-black text-xs sm:text-sm rounded-xl shadow-md transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
+                  className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
                 >
                   <ShieldCheck className="w-4 h-4" />
                   <span>{authLoading ? 'सेट होत आहे...' : 'पासवर्ड सेट करून ॲडमीन पॅनेल उघडा'}</span>
@@ -1004,7 +1003,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
             ) : (
               <form onSubmit={handleLogin} className="w-full space-y-3 pt-2 text-left">
                 <div>
-                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
                     १. ॲडमीन लॉगिन आयडी (Admin ID)
                   </label>
                   <div className="relative">
@@ -1016,7 +1015,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                         setAdminIdInput(e.target.value);
                         setPasswordError('');
                       }}
-                      className="w-full text-xs font-bold py-2.5 px-3 pl-9 bg-slate-50 border-2 border-slate-300 rounded-xl focus:outline-hidden focus:border-amber-500 focus:bg-white transition-all text-slate-900"
+                      className="w-full text-xs font-bold py-2.5 px-3 pl-9 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-hidden focus:border-amber-500 focus:bg-white dark:focus:bg-slate-950 transition-all text-slate-900 dark:text-white"
                       autoFocus
                     />
                     <Users className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
@@ -1024,7 +1023,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
                     २. ॲडमीन पासवर्ड (Admin Password)
                   </label>
                   <div className="relative">
@@ -1036,13 +1035,13 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                         setPasswordInput(e.target.value);
                         setPasswordError('');
                       }}
-                      className="w-full text-xs font-mono font-bold py-2.5 px-3 pl-9 pr-10 bg-slate-50 border-2 border-slate-300 rounded-xl focus:outline-hidden focus:border-amber-500 focus:bg-white transition-all text-slate-900"
+                      className="w-full text-xs font-mono font-bold py-2.5 px-3 pl-9 pr-10 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-hidden focus:border-amber-500 focus:bg-white dark:focus:bg-slate-950 transition-all text-slate-900 dark:text-white"
                     />
                     <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
                     <button
                       type="button"
                       onClick={() => setShowLoginPassword(!showLoginPassword)}
-                      className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-700 p-0.5"
+                      className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 cursor-pointer"
                       title={showLoginPassword ? 'पासवर्ड लपवा' : 'पासवर्ड पहा'}
                     >
                       {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -1060,7 +1059,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                 <button
                   type="submit"
                   disabled={authLoading}
-                  className="w-full py-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black text-xs sm:text-sm rounded-xl shadow-md transition-all cursor-pointer hover:shadow-lg flex items-center justify-center gap-2 disabled:opacity-60"
+                  className="w-full py-3 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
                 >
                   <Unlock className="w-4 h-4" />
                   <span>{authLoading ? 'तपासत आहे...' : 'लॉगिन करा आणि ॲडमीन पॅनेल उघडा'}</span>
@@ -1070,26 +1069,29 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
           </div>
         ) : (
           /* Authenticated Admin Dashboard */
-          <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
+          <div className="flex-1 flex flex-col md:flex-row overflow-hidden bg-white">
             
-            {/* Left Tabs Menu (Re-ordered with Centers at top) */}
-            <div className="w-full md:w-64 bg-slate-50 border-r border-slate-200 p-2.5 space-y-1 shrink-0 overflow-y-auto">
-              
+            {/* Left Studio Rail */}
+            <div className="w-full md:w-64 bg-slate-950 text-slate-200 border-b md:border-b-0 md:border-r border-slate-800 p-2.5 space-y-1 shrink-0 overflow-y-auto">
+              <div className="px-2.5 pt-1 pb-2 text-[10px] font-bold text-slate-400 uppercase tracking-wider hidden md:block">
+                कंट्रोल विभाग · {activeAdminId}
+              </div>
+
               {/* Tab 1: Centers & ID-PW (Top Priority) */}
               <button
                 type="button"
                 onClick={() => setActiveTab('centers')}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all text-left ${
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-colors text-left cursor-pointer ${
                   activeTab === 'centers'
-                    ? 'bg-amber-500 text-slate-950 shadow-xs font-black'
-                    : 'text-slate-700 hover:bg-slate-200'
+                    ? 'bg-amber-400 text-slate-950 font-black'
+                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
                 }`}
               >
                 <div className="flex items-center gap-2">
-                  <Users className="w-4 h-4 text-amber-700" />
-                  <span>१. ग्राहक केंद्रे व ID-PW व्यवस्थापन</span>
+                  <Users className="w-4 h-4 shrink-0" />
+                  <span>१. ग्राहक केंद्रे व ID-PW</span>
                 </div>
-                <span className="text-[10px] bg-slate-950 text-amber-300 px-1.5 py-0.2 rounded-full font-mono font-bold">
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold tabular-nums ${activeTab === 'centers' ? 'bg-slate-950 text-amber-300' : 'bg-white/10 text-slate-200'}`}>
                   {subscribedCenters.length}
                 </span>
               </button>
@@ -1098,13 +1100,13 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('payment')}
-                className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all text-left ${
+                className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-colors text-left cursor-pointer ${
                   activeTab === 'payment'
-                    ? 'bg-amber-500 text-slate-950 shadow-xs'
-                    : 'text-slate-700 hover:bg-slate-200'
+                    ? 'bg-amber-400 text-slate-950 font-black'
+                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
                 }`}
               >
-                <CreditCard className="w-4 h-4 text-emerald-600" />
+                <CreditCard className="w-4 h-4 shrink-0" />
                 <span>२. पेमेंट पद्धती व QR कोड</span>
               </button>
 
@@ -1112,13 +1114,13 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('watermark')}
-                className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all text-left ${
+                className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-colors text-left cursor-pointer ${
                   activeTab === 'watermark'
-                    ? 'bg-amber-500 text-slate-950 shadow-xs'
-                    : 'text-slate-700 hover:bg-slate-200'
+                    ? 'bg-amber-400 text-slate-950 font-black'
+                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
                 }`}
               >
-                <Palette className="w-4 h-4 text-blue-600" />
+                <Palette className="w-4 h-4 shrink-0" />
                 <span>३. वॉटरमार्क नियंत्रण</span>
               </button>
 
@@ -1126,27 +1128,27 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('branding')}
-                className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all text-left ${
+                className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-colors text-left cursor-pointer ${
                   activeTab === 'branding'
-                    ? 'bg-amber-500 text-slate-950 shadow-xs'
-                    : 'text-slate-700 hover:bg-slate-200'
+                    ? 'bg-amber-400 text-slate-950 font-black'
+                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
                 }`}
               >
-                <Sliders className="w-4 h-4 text-purple-600" />
-                <span>४. ब्रँडिंग व हेडर बटने ऑन/ऑफ</span>
+                <Sliders className="w-4 h-4 shrink-0" />
+                <span>४. ब्रँडिंग व हेडर बटने</span>
               </button>
 
               {/* Tab 5: Tabs & Forms */}
               <button
                 type="button"
                 onClick={() => setActiveTab('tabs')}
-                className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all text-left ${
+                className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-colors text-left cursor-pointer ${
                   activeTab === 'tabs'
-                    ? 'bg-amber-500 text-slate-950 shadow-xs'
-                    : 'text-slate-700 hover:bg-slate-200'
+                    ? 'bg-amber-400 text-slate-950 font-black'
+                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
                 }`}
               >
-                <Layers className="w-4 h-4 text-indigo-600" />
+                <Layers className="w-4 h-4 shrink-0" />
                 <span>५. फॉर्म्स व टॅब नावे</span>
               </button>
 
@@ -1154,13 +1156,13 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('banner')}
-                className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all text-left ${
+                className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-colors text-left cursor-pointer ${
                   activeTab === 'banner'
-                    ? 'bg-amber-500 text-slate-950 shadow-xs'
-                    : 'text-slate-700 hover:bg-slate-200'
+                    ? 'bg-amber-400 text-slate-950 font-black'
+                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
                 }`}
               >
-                <Bell className="w-4 h-4 text-teal-600" />
+                <Bell className="w-4 h-4 shrink-0" />
                 <span>६. सूचना बॅनर</span>
               </button>
 
@@ -1168,13 +1170,13 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('text')}
-                className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all text-left ${
+                className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-colors text-left cursor-pointer ${
                   activeTab === 'text'
-                    ? 'bg-amber-500 text-slate-950 shadow-xs'
-                    : 'text-slate-700 hover:bg-slate-200'
+                    ? 'bg-amber-400 text-slate-950 font-black'
+                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
                 }`}
               >
-                <Type className="w-4 h-4 text-slate-600" />
+                <Type className="w-4 h-4 shrink-0" />
                 <span>७. मजकूर बदल (Overrides)</span>
               </button>
 
@@ -1182,13 +1184,13 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('security')}
-                className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all text-left ${
+                className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-colors text-left cursor-pointer ${
                   activeTab === 'security'
-                    ? 'bg-amber-500 text-slate-950 shadow-xs font-black'
-                    : 'text-slate-700 hover:bg-slate-200'
+                    ? 'bg-amber-400 text-slate-950 font-black'
+                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
                 }`}
               >
-                <KeyRound className="w-4 h-4 text-red-600" />
+                <KeyRound className="w-4 h-4 shrink-0" />
                 <span>८. ॲडमीन ID-पासवर्ड व सुरक्षा</span>
               </button>
 
@@ -1196,29 +1198,29 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('requests')}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-colors text-left cursor-pointer ${
                   activeTab === 'requests'
-                    ? 'bg-amber-500 text-slate-950 shadow-xs font-black'
-                    : 'text-slate-700 hover:bg-slate-200'
+                    ? 'bg-amber-400 text-slate-950 font-black'
+                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
                 }`}
               >
                 <div className="flex items-center gap-2">
-                  <MessageSquarePlus className="w-4 h-4 text-emerald-600" />
+                  <MessageSquarePlus className="w-4 h-4 shrink-0" />
                   <span>९. फॉर्म मागण्या</span>
                 </div>
                 {newRequestsCount > 0 && (
-                  <span className="text-[10px] bg-emerald-600 text-white px-1.5 py-0.2 rounded-full font-mono font-bold">
+                  <span className="text-[10px] bg-emerald-500 text-slate-950 px-1.5 py-0.5 rounded-full font-mono font-bold tabular-nums">
                     {newRequestsCount}
                   </span>
                 )}
               </button>
 
               {/* Quick Logout from Admin */}
-              <div className="pt-3 border-t border-slate-200">
+              <div className="pt-3 mt-2 border-t border-slate-800">
                 <button
                   type="button"
                   onClick={handleAdminSignOut}
-                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 border border-rose-500/30 rounded-xl text-xs font-bold transition-colors cursor-pointer"
                 >
                   <Lock className="w-3.5 h-3.5" />
                   <span>लॉगआउट करा</span>
@@ -2156,7 +2158,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                                 }))
                               }
                               className="w-full text-xs font-bold px-3 py-1.5 border border-slate-300 rounded-lg bg-white"
-                              placeholder="उदा. माऊली डिजिटल सेवा केंद्र"
+                              placeholder="उदा. mauliservices.in"
                             />
                           </div>
                         </div>
@@ -2643,7 +2645,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                           type="button"
                           onClick={() => {
                             const expiryStr = new Date(justCreatedCenter.expiresAt).toLocaleDateString('mr-IN');
-                            const msg = `*माऊली डिजिटल सेवा केंद्र - अधिकृत पोर्टल प्रवेश*\nकेंद्राचे नाव: ${justCreatedCenter.centerName}\nचालक: ${justCreatedCenter.ownerName}\nआयडी (ID): ${justCreatedCenter.id}\nपासवर्ड (Password): ${justCreatedCenter.password}\nवैधता: ${expiryStr}`;
+                            const msg = `*mauliservices.in - अधिकृत पोर्टल प्रवेश*\nकेंद्राचे नाव: ${justCreatedCenter.centerName}\nचालक: ${justCreatedCenter.ownerName}\nआयडी (ID): ${justCreatedCenter.id}\nपासवर्ड (Password): ${justCreatedCenter.password}\nवैधता: ${expiryStr}`;
                             handleCopyText(msg, 'full_msg');
                           }}
                           className="px-3.5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl transition-all cursor-pointer"

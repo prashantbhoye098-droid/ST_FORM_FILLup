@@ -422,7 +422,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   const totalAmount = customAmount ?? docDetails.fee;
 
   const upiId = adminSettings.payment.upiId || '';
-  const payeeName = adminSettings.payment.payeeName || 'माऊली डिजिटल सेवा केंद्र (प्रशांत वाळू भोये)';
+  const payeeName = adminSettings.payment.payeeName || 'mauliservices.in';
 
   const isMixpayActive = Boolean(adminSettings.payment.mixpay?.enabled);
   const isShopQrActive = Boolean(adminSettings.payment.enableShopQrPayment && upiId);

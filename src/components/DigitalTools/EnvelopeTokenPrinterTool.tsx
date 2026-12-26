@@ -47,12 +47,12 @@ export const EnvelopeTokenPrinterTool: React.FC = () => {
   // Envelope State
   const [envSize, setEnvSize] = useState<'dl' | 'a5' | 'a4-2'>('a4-2');
   const [toAddress, setToAddress] = useState<string>(OFFICE_PRESETS[0].text);
-  const [fromAddress, setFromAddress] = useState<string>('माऊली डिजिटल सेवा केंद्र\nमु. पो. _________, ता. _________\nमो. _________');
+  const [fromAddress, setFromAddress] = useState<string>('mauliservices.in\nमो. _________');
   const [subjectLine, setSubjectLine] = useState<string>('');
   const [speedPostTag, setSpeedPostTag] = useState<boolean>(false);
 
   // Token / Job Slip State
-  const [shopName, setShopName] = useState<string>('माऊली डिजिटल सेवा केंद्र');
+  const [shopName, setShopName] = useState<string>('mauliservices.in');
   const [shopPhone, setShopPhone] = useState<string>('');
   const [nextNum, setNextNum] = useState<number>(101);
   const [jobs, setJobs] = useState<JobRecord[]>([]);

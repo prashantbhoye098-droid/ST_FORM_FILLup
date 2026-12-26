@@ -86,7 +86,7 @@ export const PaidAccessGateModal: React.FC<PaidAccessGateModalProps> = ({
 
   // UPI payment intent URL
   const upiUrl = adminSettings.payment.upiId
-    ? `upi://pay?pa=${encodeURIComponent(adminSettings.payment.upiId)}&pn=${encodeURIComponent(adminSettings.payment.payeeName || 'माऊली डिजिटल सेवा केंद्र')}&am=${currentPlanAmount}&cu=INR&tn=${encodeURIComponent(`Portal-${regPlan}`)}`
+    ? `upi://pay?pa=${encodeURIComponent(adminSettings.payment.upiId)}&pn=${encodeURIComponent(adminSettings.payment.payeeName || 'mauliservices.in')}&am=${currentPlanAmount}&cu=INR&tn=${encodeURIComponent(`Portal-${regPlan}`)}`
     : '';
   const qrCodeImageUrl = upiUrl
     ? `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(upiUrl)}&margin=8`
@@ -222,7 +222,7 @@ export const PaidAccessGateModal: React.FC<PaidAccessGateModalProps> = ({
       centerName: regCenterName.trim(),
       ownerName: regOwnerName.trim(),
       mobile: regMobile.trim(),
-      village: regVillage.trim() || 'पठावे दिगर',
+      village: regVillage.trim() || 'mauliservices.in',
       taluka: regTaluka.trim() || 'बागलाण',
       district: regDistrict.trim() || 'नाशिक',
       plan: regPlan,
@@ -257,7 +257,7 @@ export const PaidAccessGateModal: React.FC<PaidAccessGateModalProps> = ({
   // WhatsApp Message Composer
   const getWhatsAppMessageText = () => {
     if (!generatedCredentials) return '';
-    return `*माऊली डिजिटल सेवा केंद्र - अधिकृत पोर्टल प्रवेश माहिती*\n` +
+    return `*mauliservices.in - अधिकृत पोर्टल प्रवेश माहिती*\n` +
       `----------------------------------------\n` +
       `🏢 *केंद्राचे नाव:* ${generatedCredentials.centerName}\n` +
       `👤 *चालकाचे नाव:* ${generatedCredentials.ownerName}\n` +
@@ -309,7 +309,7 @@ export const PaidAccessGateModal: React.FC<PaidAccessGateModalProps> = ({
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="font-black text-lg sm:text-xl tracking-tight text-white">
-                    {adminSettings.branding.portalTitle || 'माऊली डिजिटल सेवा केंद्र'}
+                    {adminSettings.branding.portalTitle || 'mauliservices.in'}
                   </h2>
                   <span className="bg-amber-400 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
                     Paid Portal
@@ -526,7 +526,7 @@ export const PaidAccessGateModal: React.FC<PaidAccessGateModalProps> = ({
                   <span>नवीन केंद्र आहात? <button type="button" onClick={() => setActiveTab('register')} className="text-amber-700 font-bold underline cursor-pointer">येथे नोंदणी करा</button></span>
                   <a
                     href={`https://web.whatsapp.com/send?phone=919284464660&text=${encodeURIComponent(
-                      `नमस्कार माऊली डिजिटल सेवा केंद्र,\nमला पोर्टल लॉगिनसाठी नोंदणी ID व पासवर्ड हवा आहे.\n${loginIdOrMobile.trim() ? `ID / मोबाईल / ईमेल: ${loginIdOrMobile.trim()}\n` : ''}कृपया मदत कराल का?`
+                      `नमस्कार mauliservices.in,\nमला पोर्टल लॉगिनसाठी नोंदणी ID व पासवर्ड हवा आहे.\n${loginIdOrMobile.trim() ? `ID / मोबाईल / ईमेल: ${loginIdOrMobile.trim()}\n` : ''}कृपया मदत कराल का?`
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -712,7 +712,7 @@ export const PaidAccessGateModal: React.FC<PaidAccessGateModalProps> = ({
                         PhonePe / Google Pay / Paytm किंवा कोणत्याही UPI ॲपने वरील QR कोड स्कॅन करा.
                       </div>
                       <div className="text-amber-400 font-mono font-bold">
-                        पेयी नाव: {adminSettings.payment.payeeName || 'माऊली डिजिटल सेवा केंद्र'}
+                        पेयी नाव: {adminSettings.payment.payeeName || 'mauliservices.in'}
                       </div>
                       <div className="pt-1.5">
                         <label className="block text-[11px] text-slate-400 mb-1">

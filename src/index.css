@@ -68,8 +68,132 @@
   --brand-hero-c: #e11d48;
 }
 
+[data-accent='obsidian'] {
+  --brand-primary: #b45309;
+  --brand-primary-hover: #92400e;
+  --brand-soft: #fef3c7;
+  --brand-soft-text: #78350f;
+  --brand-accent-gold: #f59e0b;
+  --brand-hero-a: #09090b;
+  --brand-hero-b: #1c1917;
+  --brand-hero-c: #78350f;
+}
+
+[data-accent='peacock'] {
+  --brand-primary: #0d9488;
+  --brand-primary-hover: #0f766e;
+  --brand-soft: #ccfbf1;
+  --brand-soft-text: #115e59;
+  --brand-accent-gold: #fbbf24;
+  --brand-hero-a: #042f2e;
+  --brand-hero-b: #115e59;
+  --brand-hero-c: #0d9488;
+}
+
+[data-accent='rosewood'] {
+  --brand-primary: #9333ea;
+  --brand-primary-hover: #7e22ce;
+  --brand-soft: #f3e8ff;
+  --brand-soft-text: #581c87;
+  --brand-accent-gold: #fbbf24;
+  --brand-hero-a: #14081f;
+  --brand-hero-b: #4c1d95;
+  --brand-hero-c: #9333ea;
+}
+
+[data-accent='slate-pro'] {
+  --brand-primary: #334155;
+  --brand-primary-hover: #1e293b;
+  --brand-soft: #e2e8f0;
+  --brand-soft-text: #0f172a;
+  --brand-accent-gold: #f59e0b;
+  --brand-hero-a: #090d16;
+  --brand-hero-b: #1e293b;
+  --brand-hero-c: #475569;
+}
+
 .brand-hero {
-  background: linear-gradient(125deg, var(--brand-hero-a) 0%, var(--brand-hero-b) 56%, var(--brand-hero-c) 100%);
+  background: linear-gradient(135deg, var(--brand-hero-a) 0%, var(--brand-hero-b) 62%, #0c1425 100%);
+}
+
+.hero-architectural-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+.font-editorial {
+  font-family: 'Eczar', 'Tiro Devanagari Marathi', 'Noto Serif Devanagari', Georgia, serif;
+}
+
+.studio-dot-grid {
+  background-color: #f8fafc;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.dark .studio-dot-grid {
+  background-color: #0b1120;
+  background-image: radial-gradient(rgba(226, 232, 240, 0.07) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+@keyframes studioStageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.studio-stage-enter {
+  animation: studioStageEnter 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-stage-enter {
+    animation: none;
+  }
+}
+
+.mauli-studio-canvas input[type='file'] {
+  cursor: pointer;
+}
+
+.mauli-studio-canvas button:focus-visible,
+.mauli-studio-canvas input:focus-visible,
+.mauli-studio-canvas select:focus-visible,
+.mauli-studio-canvas textarea:focus-visible,
+.mauli-form-studio button:focus-visible,
+.mauli-form-studio input:focus-visible,
+.mauli-form-studio select:focus-visible,
+.mauli-form-studio textarea:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 1px;
+}
+
+.mauli-form-studio input[type='text'],
+.mauli-form-studio input[type='tel'],
+.mauli-form-studio input[type='number'],
+.mauli-form-studio input[type='date'],
+.mauli-form-studio input[type='email'],
+.mauli-form-studio select,
+.mauli-form-studio textarea {
+  border-radius: 0.625rem;
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.studio-a4-frame {
+  border-radius: 2px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 14px 36px -6px rgba(15, 23, 42, 0.16);
+}
+
+.dark .studio-a4-frame {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 18px 42px -6px rgba(0, 0, 0, 0.55);
 }
 
 .brand-btn {
@@ -94,13 +218,13 @@
   body {
     font-family: 'Plus Jakarta Sans', 'Mukta', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     color: #0f172a;
-    background-color: #f4f6fb;
+    background-color: #f5f6f8;
     overflow-x: hidden;
   }
 
   .dark body {
     color: #e2e8f0;
-    background-color: #020617;
+    background-color: #090d16;
   }
 }
 
@@ -267,4 +391,20 @@
     margin: 0 !important;
     background: #ffffff !important;
   }
+
+  body.printing-custom-form .print-document-root {
+    display: none !important;
+  }
+
+  body.printing-custom-form .custom-form-print-portal {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+}
+
+.custom-form-print-portal {
+  display: none;
 }

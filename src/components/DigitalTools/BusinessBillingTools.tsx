@@ -27,7 +27,7 @@ interface SavedBill {
 const BILL_HISTORY_KEY = 'mauli_bill_history_v1';
 
 export const BillReceiptMakerTool: React.FC = () => {
-  const [shopName, setShopName] = useState('माऊली डिजिटल सेवा केंद्र');
+  const [shopName, setShopName] = useState('mauliservices.in');
   const [shopAddress, setShopAddress] = useState('मुख्य बाजारपेठ, महाराष्ट्र');
   const [shopPhone, setShopPhone] = useState('');
   const [upiId, setUpiId] = useState('');
@@ -354,7 +354,7 @@ const RATE_THEMES = [
 ];
 
 export const RateCardMakerTool: React.FC = () => {
-  const [title, setTitle] = useState('माऊली डिजिटल सेवा केंद्र');
+  const [title, setTitle] = useState('mauliservices.in');
   const [subtitle, setSubtitle] = useState('आमच्याकडे सर्व ऑनलाईन सरकारी व डिजिटल सेवा उपलब्ध');
   const [footer, setFooter] = useState('वेळ: स. ९:०० ते रा. ८:०० | संपर्क: 98XXXXXXXX');
   const [themeId, setThemeId] = useState('indigo');

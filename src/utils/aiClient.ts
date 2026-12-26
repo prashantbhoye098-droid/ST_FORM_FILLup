@@ -157,6 +157,46 @@ export async function runAiDetectDoc(
   }
 }
 
+export type CustomFormFieldType = 'text' | 'textarea' | 'date' | 'number' | 'select' | 'checkbox';
+
+export interface CustomFormField {
+  id: string;
+  label: string;
+  type: CustomFormFieldType;
+  placeholder?: string;
+  options?: string[];
+  required?: boolean;
+}
+
+export interface CustomFormSection {
+  heading: string;
+  bodyText: string;
+}
+
+export interface ParsedFormTemplate {
+  title: string;
+  subtitle: string;
+  category: string;
+  headerNote: string;
+  sections: CustomFormSection[];
+  fields: CustomFormField[];
+  footerNote: string;
+  signatureLabel: string;
+}
+
+export async function runAiParseForm(payload: {
+  fileName?: string;
+  extractedText?: string;
+  imageBase64?: string;
+  mimeType?: string;
+}): Promise<ParsedFormTemplate> {
+  const data = await postAiJson<{ ok: boolean; template: ParsedFormTemplate }>(
+    '/api/ai/parse-form',
+    payload
+  );
+  return data.template;
+}
+
 /** Downscales a data URL image so it stays crisp for OCR/vision while comfortably under 4MB JSON limit. */
 export async function prepareImageForAi(
   dataUrl: string,

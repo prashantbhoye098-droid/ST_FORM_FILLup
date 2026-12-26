@@ -644,29 +644,29 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
   const supportWaAppUrl = buildWhatsappAppUrl(ADMIN_WHATSAPP_NUMBER, supportMsg);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xs p-3 sm:p-5 no-print">
-      <div className="bg-white rounded-3xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-200 flex flex-col max-h-[92vh]">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 text-white p-4 sm:p-5 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-black shadow-sm shrink-0">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-xs p-3 sm:p-5 no-print">
+      <div className="bg-white dark:bg-slate-950 rounded-2xl shadow-2xl max-w-3xl w-full overflow-hidden border border-slate-200 dark:border-slate-800 flex flex-col max-h-[92vh] studio-stage-enter">
+        {/* Ultra Pro Studio Header */}
+        <div className="brand-hero text-white px-5 py-4 flex items-center justify-between gap-3 shrink-0 border-b border-white/10">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-black shrink-0">
               <Crown className="w-5 h-5" />
             </div>
-            <div>
-              <h3 className="font-extrabold text-base sm:text-lg tracking-tight">
+            <div className="min-w-0">
+              <div className="text-[10.5px] font-semibold text-amber-300/90 flex items-center gap-1.5">
+                <span>mauliservices.in</span>
+                <span aria-hidden="true">·</span>
+                <span>मेंबरशिप व लॉगिन स्टुडिओ</span>
+              </div>
+              <h3 className="font-editorial font-bold text-base sm:text-xl tracking-tight truncate">
                 {authUser ? 'केंद्र माहिती व सबस्क्रिप्शन प्लॅन' : 'Google लॉगिन (फक्त १ क्लिक)'}
               </h3>
-              <p className="text-xs text-slate-300">
-                {authUser
-                  ? 'केंद्राचे व संचालकाचे नाव भरून प्लॅन घ्या — ॲडमीन पॅनेलमध्ये आपोआप सेव्ह होईल'
-                  : 'पासवर्ड लक्षात ठेवायची गरज नाही — फक्त Google खात्याने लगेच लॉगिन करा'}
-              </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
             aria-label="बंद करा"
           >
             <X className="w-5 h-5" />
@@ -674,12 +674,12 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-5">
+        <div className="p-4 sm:p-6 overflow-y-auto space-y-5 bg-white dark:bg-slate-950">
           {!authUser ? (
             /* Google-Only Sign-In View */
-            <div className="space-y-5">
-              <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-indigo-50/90 via-white to-amber-50/60 border border-indigo-100 text-center space-y-4">
-                <div className="w-14 h-14 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center justify-center mx-auto">
+            <div className="space-y-6">
+              <div className="p-6 sm:p-8 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-4">
+                <div className="w-14 h-14 rounded-2xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 flex items-center justify-center mx-auto">
                   <svg className="w-7 h-7" viewBox="0 0 24 24">
                     <path
                       fill="#4285F4"
@@ -700,17 +700,17 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
                   </svg>
                 </div>
 
-                <div className="space-y-1">
-                  <h4 className="text-lg sm:text-xl font-black text-slate-900">
+                <div className="space-y-1.5">
+                  <h4 className="font-editorial text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
                     फक्त Google खात्याने लॉगिन करा
                   </h4>
-                  <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
                     आता ईमेल किंवा पासवर्ड लक्षात ठेवण्याची / Forgot करण्याची गरज नाही. Google ने एक क्लिक लॉगिन करा, केंद्राचे व संचालकाचे नाव भरा आणि प्लॅन सुरू करा.
                   </p>
                 </div>
 
                 {authError && (
-                  <div className="flex items-start gap-2 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold text-left">
+                  <div className="flex items-start gap-2 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-200 text-xs font-bold text-left">
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>{authError}</span>
                   </div>
@@ -720,7 +720,7 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
                   type="button"
                   disabled={authBusy}
                   onClick={() => void handleGoogleLogin()}
-                  className="w-full max-w-sm mx-auto flex items-center justify-center gap-3 py-3.5 px-5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl shadow-md text-sm font-black transition-all cursor-pointer disabled:opacity-60"
+                  className="w-full max-w-sm mx-auto flex items-center justify-center gap-3 py-3.5 px-5 brand-btn rounded-xl text-sm font-black transition-all cursor-pointer disabled:opacity-60"
                 >
                   <span className="w-6 h-6 rounded-full bg-white flex items-center justify-center shrink-0">
                     <svg className="w-4 h-4" viewBox="0 0 24 24">
@@ -745,49 +745,52 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
                   <span>{authBusy ? 'Google लॉगिन सुरू आहे...' : 'Google खात्याने लॉगिन / सुरू करा'}</span>
                 </button>
 
-                {/* Simple 3-step visual flow */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 text-left">
-                  <div className="p-2.5 rounded-xl bg-white/90 border border-slate-200/80 text-[11px]">
-                    <div className="font-black text-indigo-700">१. Google लॉगिन</div>
-                    <div className="text-slate-600">एक क्लिक, पासवर्ड नाही</div>
+                {/* Simple 3-step studio flow */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-200 dark:border-slate-800 text-left">
+                  <div className="text-xs space-y-0.5">
+                    <div className="font-mono text-[10px] font-bold text-amber-600 dark:text-amber-400">01</div>
+                    <div className="font-bold text-slate-900 dark:text-white">Google लॉगिन</div>
+                    <div className="text-slate-500 dark:text-slate-400 text-[11px]">एक क्लिक, पासवर्ड नाही</div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-white/90 border border-slate-200/80 text-[11px]">
-                    <div className="font-black text-indigo-700">२. केंद्राची माहिती</div>
-                    <div className="text-slate-600">केंद्राचे व संचालकाचे नाव</div>
+                  <div className="text-xs space-y-0.5">
+                    <div className="font-mono text-[10px] font-bold text-amber-600 dark:text-amber-400">02</div>
+                    <div className="font-bold text-slate-900 dark:text-white">केंद्राची माहिती</div>
+                    <div className="text-slate-500 dark:text-slate-400 text-[11px]">केंद्राचे व संचालकाचे नाव</div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-white/90 border border-slate-200/80 text-[11px]">
-                    <div className="font-black text-emerald-700">३. प्लॅन व पेमेंट</div>
-                    <div className="text-slate-600">लगेच सक्रिय व ऑटो-सेव्ह</div>
+                  <div className="text-xs space-y-0.5">
+                    <div className="font-mono text-[10px] font-bold text-emerald-600 dark:text-emerald-400">03</div>
+                    <div className="font-bold text-slate-900 dark:text-white">प्लॅन व पेमेंट</div>
+                    <div className="text-slate-500 dark:text-slate-400 text-[11px]">लगेच सक्रिय व ऑटो-सेव्ह</div>
                   </div>
                 </div>
               </div>
 
               {/* Preview Plans while logged out */}
-              <div className="pt-2 space-y-2.5">
-                <p className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+              <div className="space-y-3">
+                <p className="text-xs font-extrabold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                   <Crown className="w-4 h-4 text-amber-500" />
-                  <span>उपलब्ध सबस्क्रिप्शन प्लॅन्स (MixPay ऑटो-ॲक्टिव्हेशन):</span>
+                  <span>उपलब्ध सबस्क्रिप्शन प्लॅन्स (ऑटो-ॲक्टिव्हेशन)</span>
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {PLAN_META.map((p) => (
                     <div
                       key={p.id}
-                      className={`p-3 rounded-xl border text-center relative ${
+                      className={`p-4 rounded-xl border text-center relative transition-colors ${
                         p.id === 'yearly'
-                          ? 'bg-amber-50 border-amber-400'
-                          : 'bg-slate-50 border-slate-200'
+                          ? 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-400 dark:border-amber-500'
+                          : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800'
                       }`}
                     >
                       {p.badge && (
-                        <span className="absolute -top-2 left-1/2 -translate-x-1/2 bg-amber-500 text-slate-950 text-[9px] font-black px-2 py-0.5 rounded-full">
+                        <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-amber-400 text-slate-950 text-[9.5px] font-black px-2.5 py-0.5 rounded-full">
                           {p.badge}
                         </span>
                       )}
-                      <div className="text-[11px] font-bold text-slate-600">{p.label}</div>
-                      <div className="text-lg font-black text-slate-900 font-mono">
+                      <div className="text-xs font-bold text-slate-600 dark:text-slate-300">{p.label}</div>
+                      <div className="text-2xl font-black text-slate-900 dark:text-white font-mono tabular-nums mt-1">
                         ₹{getPlanPrice(p.id)}
                       </div>
-                      <div className="text-[10px] text-slate-500">{p.duration}</div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{p.duration}</div>
                     </div>
                   ))}
                 </div>

@@ -35,9 +35,12 @@ export const TermsAndAboutModal: React.FC<TermsAndAboutModalProps> = ({
 
   if (!isOpen) return null;
 
-  const centerName = adminSettings.branding.centerName || 'माऊली डिजिटल सेवा केंद्र';
-  const centerAddress = adminSettings.branding.centerAddress || 'मु.पो. पठावे दिगर, ता. बागलाण, जि. नाशिक - ४२३३०१';
-  const centerContact = adminSettings.branding.centerContact || '७०८३०३४६०७';
+  const rawName = (adminSettings.branding.centerName || '').trim();
+  const rawAddr = (adminSettings.branding.centerAddress || '').trim();
+  const centerName = !rawName || /माऊली डिजिटल|माउली डिजिटल|पठावे दिगर|पाथवे दिगर/i.test(rawName) ? 'mauliservices.in' : rawName;
+  const centerAddress = !rawAddr || /मु\.?\s*पो\.?|पठावे दिगर|पाथवे दिगर/i.test(rawAddr) ? 'mauliservices.in' : rawAddr;
+  const rawContact = (adminSettings.branding.centerContact || '').trim();
+  const centerContact = /७०८३०३४६०७|7083034607/.test(rawContact) ? '' : rawContact;
   const websiteUrl = 'https://mauliservices.in';
 
   return (
@@ -189,7 +192,9 @@ export const TermsAndAboutModal: React.FC<TermsAndAboutModalProps> = ({
                   </div>
                   <div>
                     <h4 className="font-black text-base text-amber-300">MAULISERVICES.IN</h4>
-                    <p className="text-xs text-slate-300">{centerName}</p>
+                    {centerName.toLowerCase() !== 'mauliservices.in' && (
+                      <p className="text-xs text-slate-300">{centerName}</p>
+                    )}
                   </div>
                 </div>
                 <p className="text-xs text-slate-200 leading-relaxed pt-1">
@@ -217,9 +222,11 @@ export const TermsAndAboutModal: React.FC<TermsAndAboutModalProps> = ({
                     <Phone className="w-4 h-4 text-emerald-500" />
                     <span>संपर्क माहिती (Contact Us)</span>
                   </div>
-                  <p className="text-slate-700 dark:text-slate-200 text-[11px] font-mono font-bold">
-                    फोन / WhatsApp: {centerContact}
-                  </p>
+                  {centerContact && (
+                    <p className="text-slate-700 dark:text-slate-200 text-[11px] font-mono font-bold">
+                      फोन / WhatsApp: {centerContact}
+                    </p>
+                  )}
                   <p className="text-slate-700 dark:text-slate-200 text-[11px] font-mono font-bold flex items-center gap-1">
                     <Mail className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
                     <a href="mailto:prashantbhoye098@gmail.com" className="underline">

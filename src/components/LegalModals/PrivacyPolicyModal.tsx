@@ -15,9 +15,12 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({
 }) => {
   if (!isOpen) return null;
 
-  const centerName = adminSettings.branding.centerName || 'माऊली डिजिटल सेवा केंद्र';
-  const centerAddress = adminSettings.branding.centerAddress || 'मु.पो. पठावे दिगर, ता. बागलाण, जि. नाशिक - ४२३३०१';
-  const centerContact = adminSettings.branding.centerContact || '७०८३०३४६०७';
+  const rawName = (adminSettings.branding.centerName || '').trim();
+  const rawAddr = (adminSettings.branding.centerAddress || '').trim();
+  const centerName = !rawName || /माऊली डिजिटल|माउली डिजिटल|पठावे दिगर|पाथवे दिगर/i.test(rawName) ? 'mauliservices.in' : rawName;
+  const centerAddress = !rawAddr || /मु\.?\s*पो\.?|पठावे दिगर|पाथवे दिगर/i.test(rawAddr) ? 'mauliservices.in' : rawAddr;
+  const rawContact = (adminSettings.branding.centerContact || '').trim();
+  const centerContact = /७०८३०३४६०७|7083034607/.test(rawContact) ? '' : rawContact;
   const websiteUrl = 'https://mauliservices.in';
 
   return (
@@ -171,7 +174,9 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({
               <div><b>संस्था:</b> {centerName} (संचालक: प्रशांत वाळू भोये)</div>
               <div><b>पत्ता:</b> {centerAddress}</div>
               <div><b>ईमेल:</b> <a href="mailto:prashantbhoye098@gmail.com" className="font-mono font-bold text-slate-900 dark:text-white underline">prashantbhoye098@gmail.com</a></div>
-              <div><b>मोबाईल / WhatsApp:</b> <span className="font-mono font-bold text-slate-900 dark:text-white">{centerContact}</span></div>
+              {centerContact && (
+                <div><b>मोबाईल / WhatsApp:</b> <span className="font-mono font-bold text-slate-900 dark:text-white">{centerContact}</span></div>
+              )}
             </div>
           </div>
         </div>

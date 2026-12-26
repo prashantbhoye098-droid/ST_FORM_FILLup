@@ -273,7 +273,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <div className="bg-slate-100 p-4 border-t border-slate-200 flex justify-between items-center text-xs text-slate-600">
           <div className="flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            <span>माऊली डिजिटल सेवा केंद्र पठावे दिगर</span>
+            <span>mauliservices.in</span>
           </div>
           <button
             type="button"
