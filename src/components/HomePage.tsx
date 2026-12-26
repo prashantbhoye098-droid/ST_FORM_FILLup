@@ -136,7 +136,7 @@ const POPULAR_TOOLS: FeaturedToolItem[] = [
   { id: 'pvc-crop', name: 'PVC Auto Crop', sub: 'आधार / पॅन स्मार्ट कार्ड', keywords: 'pvc card aadhar pan voter', feeKey: 'pvcCropFee', tone: 'blue' },
   { id: 'passport', name: 'Passport Photo', sub: '4×6 व A4 फोटो शीट', keywords: 'passport photo sheet print', feeKey: 'passportFee', tone: 'emerald' },
   { id: 'bg-remover', name: 'Remove BG', sub: 'फोटो बॅकग्राउंड काढा', keywords: 'remove bg background eraser', feeKey: 'bgRemoverFee', tone: 'emerald' },
-  { id: 'pdf-compress', name: 'Compress PDF', sub: '50–100 KB साईझ कमी', keywords: 'compress pdf reduce kb mahadbt', feeKey: 'pdfCompressFee', tone: 'orange' },
+  { id: 'pdf-compress', name: 'Compress PDF (Pro+)', sub: '20KB–10MB · Keeps Text', keywords: 'compress pdf keeps text reduce resize kb mb 20kb 50kb 100kb 200kb 500kb 1mb 2mb 5mb 10mb mahadbt', feeKey: 'pdfCompressFee', tone: 'orange' },
   { id: 'jpg-to-pdf', name: 'JPG To PDF', sub: 'फोटोंची एकत्र A4 PDF', keywords: 'jpg png image to pdf', feeKey: 'jpgToPdfFee', tone: 'orange' },
   { id: 'pdf-merge-split', name: 'Merge & Split PDF', sub: 'जोडा, वेगळे करा, फिरवा', keywords: 'merge split delete rotate pdf', feeKey: 'pdfMergeSplitFee', tone: 'orange' },
   { id: 'photo-resizer', name: 'Photo Crop & Resize', sub: 'Pixels व अचूक KB', keywords: 'photo crop resize kb', feeKey: 'photoResizerFee', tone: 'sky' },

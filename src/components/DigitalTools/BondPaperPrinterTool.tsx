@@ -132,6 +132,8 @@ export const BondPaperPrinterTool: React.FC = () => {
   const [showGuideBox, setShowGuideBox] = useState<boolean>(true);
   const [printGuideOnPaper, setPrintGuideOnPaper] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
+  const [isPreparingPrint, setIsPreparingPrint] = useState<boolean>(false);
+  const [printNotice, setPrintNotice] = useState<string>('');
 
   useEffect(() => {
     try {
@@ -171,8 +173,256 @@ export const BondPaperPrinterTool: React.FC = () => {
     applyPreset(tpl.bondType);
   };
 
+  const escapeHtml = (str: string) =>
+    String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
   const handlePrint = () => {
-    window.print();
+    setIsPreparingPrint(true);
+    setPrintNotice('');
+    try {
+      // Remove any previous hidden print frame
+      const oldFrame = document.getElementById('mauli-bond-print-frame');
+      if (oldFrame) oldFrame.remove();
+
+      const iframe = document.createElement('iframe');
+      iframe.id = 'mauli-bond-print-frame';
+      iframe.setAttribute('aria-hidden', 'true');
+      iframe.style.position = 'fixed';
+      iframe.style.right = '0';
+      iframe.style.bottom = '0';
+      iframe.style.width = '210mm';
+      iframe.style.height = '297mm';
+      iframe.style.opacity = '0';
+      iframe.style.pointerEvents = 'none';
+      iframe.style.border = '0';
+      iframe.style.zIndex = '-1';
+      document.body.appendChild(iframe);
+
+      const frameDoc = iframe.contentDocument || iframe.contentWindow?.document;
+      if (!frameDoc || !iframe.contentWindow) {
+        iframe.remove();
+        setIsPreparingPrint(false);
+        setPrintNotice('प्रिंट विंडो उघडता आली नाही. कृपया ब्राउझर रिफ्रेश करून पुन्हा प्रयत्न करा.');
+        return;
+      }
+
+      const activeMeta = BOND_PRESETS.find((p) => p.id === selectedPreset) || BOND_PRESETS[0];
+      const safeFont = fontFamily.replace(/[^a-zA-Z0-9\s-]/g, '') || 'Noto Serif Devanagari';
+      const fontHref =
+        'https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Mukta:wght@400;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Noto+Serif+Devanagari:wght@400;600;700;800&family=Tiro+Devanagari+Marathi:ital@0;1&display=swap';
+
+      const guideHtml = printGuideOnPaper
+        ? `<div class="stamp-guide">
+            <div class="guide-title">${escapeHtml(activeMeta.label)} — राखीव कोरी जागा (${topMarginMm} mm)</div>
+            <div class="guide-sub">चाचणी प्रिंट रेषा • खऱ्या स्टॅम्प पेपरवर ही रेषा बंद ठेवा</div>
+          </div>`
+        : `<div class="stamp-spacer"></div>`;
+
+      const headingHtml = heading.trim()
+        ? `<h1 class="bond-heading">${escapeHtml(heading)}</h1>`
+        : '';
+
+      const signHtml = showSignBlock
+        ? `<div class="sign-row">
+            <div class="place-date">
+              <div><strong>ठिकाण:</strong> ${escapeHtml(footerPlace)}</div>
+              <div><strong>दिनांक:</strong> ${escapeHtml(footerDate)}</div>
+            </div>
+            <div class="sign-box">
+              <div class="sign-line"></div>
+              <div class="sign-label">प्रतिज्ञाकर्त्याची / लिहून देणाराची सही</div>
+            </div>
+          </div>`
+        : '';
+
+      const witnessHtml = showWitnesses
+        ? `<div class="witness-grid">
+            <div class="witness-col">
+              <div class="witness-title">साक्षीदार क्र. १:</div>
+              <div>नाव: __________________________</div>
+              <div>सही: __________________________</div>
+            </div>
+            <div class="witness-col">
+              <div class="witness-title">साक्षीदार क्र. २:</div>
+              <div>नाव: __________________________</div>
+              <div>सही: __________________________</div>
+            </div>
+          </div>`
+        : '';
+
+      const html = `<!doctype html>
+<html lang="mr">
+<head>
+  <meta charset="utf-8" />
+  <title>${escapeHtml(heading || 'बॉण्ड पेपर प्रिंट')}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="${fontHref}" rel="stylesheet" />
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 0mm;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 210mm;
+      background: #ffffff;
+      color: #000000;
+      font-family: '${safeFont}', 'Noto Serif Devanagari', 'Mangal', serif;
+    }
+    .sheet {
+      width: 210mm;
+      min-height: 297mm;
+      background: #ffffff;
+    }
+    .stamp-spacer {
+      width: 100%;
+      height: ${topMarginMm}mm;
+    }
+    .stamp-guide {
+      width: 100%;
+      height: ${topMarginMm}mm;
+      border-bottom: 1.5pt dashed #b45309;
+      background: #fffbeb;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 4mm;
+    }
+    .guide-title {
+      font-size: 10pt;
+      font-weight: 800;
+      color: #78350f;
+    }
+    .guide-sub {
+      font-size: 8.5pt;
+      color: #92400e;
+      margin-top: 2mm;
+    }
+    .bond-body {
+      padding-top: 4mm;
+      padding-left: ${leftMarginMm}mm;
+      padding-right: ${rightMarginMm}mm;
+      padding-bottom: ${bottomMarginMm}mm;
+      font-size: ${fontSizePt}pt;
+      line-height: ${lineHeight};
+      color: #000000;
+    }
+    .bond-heading {
+      text-align: center;
+      font-weight: 800;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+      font-size: ${fontSizePt + 2}pt;
+      margin: 0 0 5mm 0;
+    }
+    .bond-text {
+      white-space: pre-wrap;
+      text-align: justify;
+    }
+    .sign-row {
+      margin-top: 12mm;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10mm;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .place-date div {
+      margin-top: 1.5mm;
+    }
+    .sign-box {
+      text-align: center;
+      min-width: 58mm;
+    }
+    .sign-line {
+      border-bottom: 1pt solid #000000;
+      height: 12mm;
+      margin-bottom: 1.5mm;
+    }
+    .sign-label {
+      font-weight: 700;
+      font-size: ${Math.max(9.5, fontSizePt - 0.5)}pt;
+    }
+    .witness-grid {
+      margin-top: 10mm;
+      padding-top: 4mm;
+      border-top: 0.75pt solid #94a3b8;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10mm;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .witness-col div {
+      margin-top: 1.5mm;
+    }
+    .witness-title {
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    ${guideHtml}
+    <div class="bond-body">
+      ${headingHtml}
+      <div class="bond-text">${escapeHtml(bodyText)}</div>
+      ${signHtml}
+      ${witnessHtml}
+    </div>
+  </div>
+</body>
+</html>`;
+
+      frameDoc.open();
+      frameDoc.write(html);
+      frameDoc.close();
+
+      let triggered = false;
+      const triggerPrint = () => {
+        if (triggered) return;
+        triggered = true;
+        try {
+          iframe.contentWindow?.focus();
+          iframe.contentWindow?.print();
+          setPrintNotice('प्रिंट सेटिंग्जमध्ये Paper: A4 आणि Margins: None / Scale: 100% ठेवा.');
+        } catch {
+          setPrintNotice('प्रिंट विंडो उघडताना अडचण आली. कृपया पुन्हा प्रयत्न करा.');
+        } finally {
+          setIsPreparingPrint(false);
+          window.setTimeout(() => iframe.remove(), 60000);
+        }
+      };
+
+      const win = iframe.contentWindow as Window & { document: Document };
+      const fontsReady = (win.document as Document & { fonts?: { ready?: Promise<unknown> } }).fonts?.ready;
+      if (fontsReady) {
+        Promise.race([
+          fontsReady,
+          new Promise((resolve) => window.setTimeout(resolve, 1400))
+        ]).finally(() => window.setTimeout(triggerPrint, 120));
+      } else {
+        window.setTimeout(triggerPrint, 500);
+      }
+    } catch {
+      setIsPreparingPrint(false);
+      setPrintNotice('प्रिंट तयार करताना त्रुटी आली. कृपया पुन्हा प्रयत्न करा.');
+    }
   };
 
   const handleCopy = () => {
@@ -213,13 +463,33 @@ export const BondPaperPrinterTool: React.FC = () => {
           <button
             type="button"
             onClick={handlePrint}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 text-xs font-extrabold shadow-sm cursor-pointer"
+            disabled={isPreparingPrint}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 disabled:cursor-wait text-stone-950 text-xs font-extrabold shadow-sm cursor-pointer"
           >
             <Printer className="w-4 h-4" />
-            <span>{printGuideOnPaper ? 'चाचणी प्रिंट (रेषांसह)' : 'बॉण्डवर थेट प्रिंट'}</span>
+            <span>
+              {isPreparingPrint
+                ? 'प्रिंट तयार होत आहे...'
+                : printGuideOnPaper
+                ? 'चाचणी प्रिंट (रेषांसह)'
+                : 'बॉण्डवर थेट प्रिंट'}
+            </span>
           </button>
         </div>
       </div>
+
+      {printNotice && (
+        <div className="no-print rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-700 px-4 py-2.5 text-xs font-semibold text-amber-950 dark:text-amber-200 flex items-center justify-between gap-3">
+          <span>{printNotice}</span>
+          <button
+            type="button"
+            onClick={() => setPrintNotice('')}
+            className="text-[11px] font-bold text-amber-800 dark:text-amber-300 hover:underline shrink-0 cursor-pointer"
+          >
+            बंद करा
+          </button>
+        </div>
+      )}
 
       {/* Main Split Layout */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">

@@ -566,34 +566,6 @@ export const ToolLogoIcon: React.FC<ToolLogoProps> = ({ toolId, className = 'w-1
           <text x="38" y="41" textAnchor="middle" fill="#ffffff" fontSize="7.5" fontWeight="900">T-101</text>
         </svg>
       );
-    case 'pdf-compress-text':
-    case 'pdf-compress-20kb':
-    case 'pdf-compress-50kb':
-    case 'pdf-compress-100kb':
-    case 'pdf-compress-200kb':
-    case 'pdf-compress-500kb':
-    case 'pdf-compress-1mb':
-    case 'pdf-compress-2mb':
-    case 'pdf-compress-5mb': {
-      const tag =
-        toolId === 'pdf-compress-text' ? 'TXT' :
-        toolId === 'pdf-compress-20kb' ? '20K' :
-        toolId === 'pdf-compress-50kb' ? '50K' :
-        toolId === 'pdf-compress-100kb' ? '100K' :
-        toolId === 'pdf-compress-200kb' ? '200K' :
-        toolId === 'pdf-compress-500kb' ? '500K' :
-        toolId === 'pdf-compress-1mb' ? '1MB' :
-        toolId === 'pdf-compress-2mb' ? '2MB' : '5MB';
-      return (
-        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
-          <path d="M13 6 H35 L44 15 V48 H13 Z" fill="#fef2f2" stroke={S} strokeWidth="2.2" strokeLinejoin="round" />
-          <path d="M35 6 V15 H44" fill="#fca5a5" stroke={S} strokeWidth="1.8" />
-          <path d="M28 17 V25 M23 21 L28 26 L33 21" fill="none" stroke="#dc2626" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
-          <rect x="15" y="31" width="26" height="12" rx="3" fill={toolId === 'pdf-compress-text' ? '#4f46e5' : '#059669'} stroke={S} strokeWidth="1.6" />
-          <text x="28" y="40" textAnchor="middle" fill="#fff" fontSize="8" fontWeight="900">{tag}</text>
-        </svg>
-      );
-    }
     case 'pdf-merge-compress':
       return <DualDocIcon leftLabel="MRG" leftColor="#ef4444" rightLabel="KB" rightColor="#059669" />;
     case 'word-to-pdf':

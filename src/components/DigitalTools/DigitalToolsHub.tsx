@@ -97,15 +97,6 @@ export type DigitalToolType =
   | 'daily-cashbook'
   | 'gov-complaint-pack'
   | 'envelope-token-printer'
-  | 'pdf-compress-text'
-  | 'pdf-compress-20kb'
-  | 'pdf-compress-50kb'
-  | 'pdf-compress-100kb'
-  | 'pdf-compress-200kb'
-  | 'pdf-compress-500kb'
-  | 'pdf-compress-1mb'
-  | 'pdf-compress-2mb'
-  | 'pdf-compress-5mb'
   | 'pdf-merge-compress'
   | 'word-to-pdf'
   | 'excel-to-pdf'
@@ -263,16 +254,7 @@ const TOOLS_CATALOG: ToolDefinition[] = [
   { id: 'poster-maker', section: 'creative', name: 'Shop Poster Maker', sub: 'दुकानाचे प्रमोशन व WhatsApp पोस्टर', keywords: 'shop poster promotion banner maker', feeKey: 'creativeStudioFee' },
 
   // Smart PDF Tools — Pro+ Suite
-  { id: 'pdf-compress', section: 'pdf', name: 'Compress PDF (Pro+)', sub: '20KB ते 10MB अचूक टार्गेट स्लायडर', keywords: 'compress pdf reduce resize kb mb 20kb 25kb 30kb 40kb 50kb 100kb 150kb 200kb 250kb 300kb 400kb 500kb 1mb 2mb 3mb 4mb 5mb 10mb mahadbt', feeKey: 'pdfCompressFee' },
-  { id: 'pdf-compress-text', section: 'pdf', name: 'Compress PDF (Keeps Text)', sub: 'शब्द सिलेक्टेबल ठेवून लहान करा', keywords: 'compress pdf keeps text selectable lossless optimize', feeKey: 'pdfCompressFee' },
-  { id: 'pdf-compress-20kb', section: 'pdf', name: 'Compress PDF to 20KB', sub: 'सही / ID स्कॅन 20KB खाली', keywords: 'compress pdf to 20kb 25kb 30kb 40kb under', feeKey: 'pdfCompressFee' },
-  { id: 'pdf-compress-50kb', section: 'pdf', name: 'Compress PDF to 50KB', sub: 'सरकारी अर्जासाठी 50KB खाली', keywords: 'compress pdf to 50kb under mahadbt', feeKey: 'pdfCompressFee' },
-  { id: 'pdf-compress-100kb', section: 'pdf', name: 'Compress PDF to 100KB', sub: 'नोकरी / प्रवेश फॉर्मसाठी 100KB', keywords: 'compress pdf to 100kb 150kb under job', feeKey: 'pdfCompressFee' },
-  { id: 'pdf-compress-200kb', section: 'pdf', name: 'Compress PDF to 200KB', sub: 'सर्वाधिक वापरली जाणारी 200KB मर्यादा', keywords: 'compress pdf to 200kb 250kb 300kb under', feeKey: 'pdfCompressFee' },
-  { id: 'pdf-compress-500kb', section: 'pdf', name: 'Compress PDF to 500KB', sub: 'ई-मेल व ऑनलाईन फॉर्मसाठी 500KB', keywords: 'compress pdf to 500kb 400kb under email', feeKey: 'pdfCompressFee' },
-  { id: 'pdf-compress-1mb', section: 'pdf', name: 'Compress PDF to 1MB', sub: 'मोठी PDF 1MB खाली करा', keywords: 'compress pdf to 1mb resize mb', feeKey: 'pdfCompressFee' },
-  { id: 'pdf-compress-2mb', section: 'pdf', name: 'Compress PDF to 2MB', sub: 'क्वालिटी न घालवता 2MB/3MB', keywords: 'compress pdf to 2mb 3mb 4mb resize mb', feeKey: 'pdfCompressFee' },
-  { id: 'pdf-compress-5mb', section: 'pdf', name: 'Compress PDF to 5MB / 10MB', sub: 'प्रचंड मोठ्या PDF 5MB/10MB खाली', keywords: 'compress pdf to 5mb 10mb large pdf', feeKey: 'pdfCompressFee' },
+  { id: 'pdf-compress', section: 'pdf', name: 'Compress PDF (Pro+)', sub: '20KB ते 10MB + Keeps Text सर्व एकाच टूलमध्ये', keywords: 'compress pdf keeps text reduce resize kb mb 20kb 25kb 30kb 40kb 50kb 100kb 150kb 200kb 250kb 300kb 400kb 500kb 1mb 2mb 3mb 4mb 5mb 10mb mahadbt', feeKey: 'pdfCompressFee' },
   { id: 'pdf-increase', section: 'pdf', name: 'Increase PDF Size (KB→MB)', sub: '100KB, 500KB, 1MB सुरक्षित वाढवा', keywords: 'increase pdf size kb mb bigger', feeKey: 'pdfIncreaseFee' },
   { id: 'pdf-merge-split', section: 'pdf', name: 'Merge & Split PDF (Pro+)', sub: 'मर्ज, रेंज स्प्लिट, रोटेट व ZIP', keywords: 'merge split extract pages rotate zip pdf', feeKey: 'pdfMergeSplitFee' },
   { id: 'pdf-merge-compress', section: 'pdf', name: 'Merge & Compress PDF', sub: 'एकत्र जोडा आणि अचूक KB मध्ये आणा', keywords: 'merge and compress pdf combine shrink size', feeKey: 'pdfMergeSplitFee' },
@@ -440,15 +422,6 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
       case 'poster-maker':
         return <CreativeDocsStudio mode={activeTool as CreativeDocMode} />;
       case 'pdf-compress': return <PdfCompressorTool />;
-      case 'pdf-compress-text': return <PdfCompressorTool initialMode="keeps-text" />;
-      case 'pdf-compress-20kb': return <PdfCompressorTool initialTargetKb={20} />;
-      case 'pdf-compress-50kb': return <PdfCompressorTool initialTargetKb={50} />;
-      case 'pdf-compress-100kb': return <PdfCompressorTool initialTargetKb={100} />;
-      case 'pdf-compress-200kb': return <PdfCompressorTool initialTargetKb={200} />;
-      case 'pdf-compress-500kb': return <PdfCompressorTool initialTargetKb={500} />;
-      case 'pdf-compress-1mb': return <PdfCompressorTool initialTargetKb={1024} />;
-      case 'pdf-compress-2mb': return <PdfCompressorTool initialTargetKb={2048} />;
-      case 'pdf-compress-5mb': return <PdfCompressorTool initialTargetKb={5120} />;
       case 'pdf-increase': return <PdfIncreaserTool />;
       case 'pdf-merge-split': return <PdfMergeSplitTool initialMode="merge" />;
       case 'pdf-merge-compress': return <PdfMergeSplitTool initialMode="merge-compress" />;
