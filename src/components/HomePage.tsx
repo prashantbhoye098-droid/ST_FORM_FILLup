@@ -108,7 +108,7 @@ const POPULAR_TOOLS: FeaturedToolItem[] = [
     name: 'Farmer ID Card Studio',
     sub: 'AgriStack PDF → Pro PVC कार्ड',
     keywords: 'farmer id card agristack shetkari gat khata pdf pvc kisan',
-    feeKey: 'pvcCropFee'
+    feeKey: 'farmerIdCardFee'
   },
   {
     id: 'doc-scanner',

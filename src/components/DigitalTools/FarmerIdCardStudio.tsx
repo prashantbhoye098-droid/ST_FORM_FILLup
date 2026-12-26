@@ -16,6 +16,7 @@ import {
   ImagePlus,
   Layers,
   Loader2,
+  Lock,
   MapPin,
   Phone,
   Plus,
@@ -560,7 +561,67 @@ const AgriStackStyleMark: React.FC = () => (
   </div>
 );
 
-export const FarmerIdCardStudio: React.FC = () => {
+export interface FarmerIdCardStudioProps {
+  fee?: number;
+  isUnlocked?: boolean;
+  onRequirePayment?: () => void;
+}
+
+const CardPaymentWatermark: React.FC<{ fee: number }> = ({ fee }) => (
+  <div
+    className="pointer-events-none select-none"
+    style={{
+      position: 'absolute',
+      inset: 0,
+      zIndex: 40,
+      overflow: 'hidden',
+      borderRadius: 'inherit',
+      display: 'flex',
+      flexDirection: 'column',
+      justifyContent: 'space-around',
+      backgroundColor: 'rgba(15, 23, 42, 0.08)',
+    }}
+    aria-hidden="true"
+  >
+    {[0, 1, 2, 3].map((row) => (
+      <div
+        key={row}
+        style={{
+          display: 'flex',
+          justifyContent: 'space-around',
+          alignItems: 'center',
+          transform: 'rotate(-24deg) scale(1.22)',
+          whiteSpace: 'nowrap',
+          gap: '22px',
+        }}
+      >
+        {[0, 1, 2].map((col) => (
+          <span
+            key={col}
+            style={{
+              fontFamily: "'Mukta', 'Plus Jakarta Sans', sans-serif",
+              fontSize: row === 1 || row === 2 ? '15px' : '12px',
+              fontWeight: 900,
+              letterSpacing: '0.06em',
+              color: 'rgba(185, 28, 28, 0.42)',
+              textShadow: '0 1px 2px rgba(255,255,255,0.65)',
+              textTransform: 'uppercase',
+            }}
+          >
+            {col === 1 ? `SAMPLE • पेमेंट बाकी ₹${fee}` : 'mauliservices.in • PREVIEW'}
+          </span>
+        ))}
+      </div>
+    ))}
+  </div>
+);
+
+export const FarmerIdCardStudio: React.FC<FarmerIdCardStudioProps> = ({
+  fee = 0,
+  isUnlocked = true,
+  onRequirePayment,
+}) => {
+  const isPaymentLocked = Boolean(fee > 0 && !isUnlocked);
   const [farmer, setFarmer] = useState<EditableFarmerState>(EMPTY_STATE);
   const [photoDataUrl, setPhotoDataUrl] = useState<string>('');
   const [sourceCanvasRefData, setSourceCanvasRefData] = useState<{
@@ -959,6 +1020,10 @@ export const FarmerIdCardStudio: React.FC = () => {
   const safeSlug = (farmer.farmerId || farmer.nameEn || 'farmer_id').replace(/[^A-Za-z0-9_-]+/g, '_');
 
   const exportSinglePng = async (side: 'front' | 'back') => {
+    if (isPaymentLocked) {
+      onRequirePayment?.();
+      return;
+    }
     setIsExporting(side);
     setParseError('');
     try {
@@ -978,6 +1043,10 @@ export const FarmerIdCardStudio: React.FC = () => {
   };
 
   const exportDualPng = async () => {
+    if (isPaymentLocked) {
+      onRequirePayment?.();
+      return;
+    }
     setIsExporting('dual');
     setParseError('');
     try {
@@ -1014,6 +1083,10 @@ export const FarmerIdCardStudio: React.FC = () => {
   };
 
   const exportPrintA4Pdf = async () => {
+    if (isPaymentLocked) {
+      onRequirePayment?.();
+      return;
+    }
     setIsExporting('pdf');
     setParseError('');
     try {
@@ -3572,16 +3645,25 @@ export const FarmerIdCardStudio: React.FC = () => {
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
                     <span>Front Side · पुढील बाजू (85.6mm × 54mm)</span>
                   </div>
-                  <div style={{ width: `${Math.round(CARD_W * previewScale)}px`, height: `${Math.round(CARD_H * previewScale)}px` }} className="relative">
+                  <div
+                    onContextMenu={(e) => {
+                      if (isPaymentLocked) e.preventDefault();
+                    }}
+                    style={{ width: `${Math.round(CARD_W * previewScale)}px`, height: `${Math.round(CARD_H * previewScale)}px` }}
+                    className="relative"
+                  >
                     <div
                       style={{
                         transform: `scale(${previewScale})`,
                         transformOrigin: 'top left',
                         borderRadius: templateId === 'studio-pro' ? '18px' : templateId === 'agristack-classic' || templateId === 'baliraja-bailgadi' ? '14px' : '10px',
                         boxShadow: '0 22px 48px -18px rgba(15, 23, 42, 0.38)',
+                        position: 'relative',
+                        overflow: 'hidden',
                       }}
                     >
                       {renderFrontCard()}
+                      {isPaymentLocked && <CardPaymentWatermark fee={fee} />}
                     </div>
                   </div>
                 </div>
@@ -3593,16 +3675,25 @@ export const FarmerIdCardStudio: React.FC = () => {
                     <Layers className="w-3.5 h-3.5 text-amber-600" />
                     <span>Back Side · मागील बाजू (पत्ता व शेतजमीन तपशील)</span>
                   </div>
-                  <div style={{ width: `${Math.round(CARD_W * previewScale)}px`, height: `${Math.round(CARD_H * previewScale)}px` }} className="relative">
+                  <div
+                    onContextMenu={(e) => {
+                      if (isPaymentLocked) e.preventDefault();
+                    }}
+                    style={{ width: `${Math.round(CARD_W * previewScale)}px`, height: `${Math.round(CARD_H * previewScale)}px` }}
+                    className="relative"
+                  >
                     <div
                       style={{
                         transform: `scale(${previewScale})`,
                         transformOrigin: 'top left',
                         borderRadius: templateId === 'studio-pro' ? '18px' : templateId === 'agristack-classic' || templateId === 'baliraja-bailgadi' ? '14px' : '10px',
                         boxShadow: '0 22px 48px -18px rgba(15, 23, 42, 0.38)',
+                        position: 'relative',
+                        overflow: 'hidden',
                       }}
                     >
                       {renderBackCard()}
+                      {isPaymentLocked && <CardPaymentWatermark fee={fee} />}
                     </div>
                   </div>
                 </div>
@@ -3610,56 +3701,101 @@ export const FarmerIdCardStudio: React.FC = () => {
             </div>
           </div>
 
-          {/* High-DPI Print & Export Deck */}
-          <div className="rounded-2xl bg-slate-950 text-white border border-slate-800 p-4 flex flex-wrap items-center justify-between gap-3 shadow-lg">
-            <div>
-              <div className="text-xs font-extrabold text-amber-300 flex items-center gap-1.5">
-                <Printer className="w-4 h-4" />
-                <span>HD PVC Print Export (600 DPI क्रिस्प क्वालिटी)</span>
+          {/* High-DPI Print & Export Deck (Watermark-locked until payment completes) */}
+          {isPaymentLocked ? (
+            <div className="rounded-2xl bg-gradient-to-r from-slate-950 via-amber-950/90 to-slate-950 text-white border border-amber-500/50 p-4 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+              <div className="space-y-0.5">
+                <div className="text-xs sm:text-sm font-extrabold text-amber-300 flex items-center gap-1.5">
+                  <Lock className="w-4 h-4 shrink-0" />
+                  <span>वॉटरमार्कमुक्त डाउनलोड व प्रिंट लॉक आहे (₹{fee})</span>
+                </div>
+                <p className="text-[11px] text-slate-200">
+                  तुमचे कार्ड येथे तपासून घ्या. पेमेंट होताच वॉटरमार्क लगेच निघून A4 Print PDF आणि HD PNG डाउनलोड अनलॉक होईल!
+                </p>
               </div>
-              <p className="text-[11px] text-slate-300 mt-0.5">
-                A4 PDF मध्ये अचूक 85.6mm × 54mm कटिंग गाईडसह दोनही बाजू — PVC ट्रे किंवा लॅमिनेशनसाठी रेडी!
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onRequirePayment?.()}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs cursor-pointer transition-colors shadow-md"
+                >
+                  <Lock className="w-4 h-4" />
+                  <span>₹{fee} पे करून अनलॉक करा</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onRequirePayment?.()}
+                  className="inline-flex items-center gap-1 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 font-bold text-xs cursor-pointer"
+                >
+                  <Lock className="w-3.5 h-3.5 text-amber-300" />
+                  <span>A4 PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onRequirePayment?.()}
+                  className="inline-flex items-center gap-1 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 font-bold text-xs cursor-pointer"
+                >
+                  <Lock className="w-3.5 h-3.5 text-amber-300" />
+                  <span>PNG</span>
+                </button>
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={exportPrintA4Pdf}
-                disabled={Boolean(isExporting)}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs cursor-pointer transition-colors disabled:opacity-60"
-              >
-                {isExporting === 'pdf' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />}
-                <span>A4 Print PDF</span>
-              </button>
-              <button
-                type="button"
-                onClick={exportDualPng}
-                disabled={Boolean(isExporting)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs cursor-pointer transition-colors disabled:opacity-60"
-              >
-                {isExporting === 'dual' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-                <span>Front+Back PNG</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => exportSinglePng('front')}
-                disabled={Boolean(isExporting)}
-                className="inline-flex items-center gap-1 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs cursor-pointer transition-colors disabled:opacity-60"
-              >
-                {isExporting === 'front' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-                <span>Front</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => exportSinglePng('back')}
-                disabled={Boolean(isExporting)}
-                className="inline-flex items-center gap-1 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs cursor-pointer transition-colors disabled:opacity-60"
-              >
-                {isExporting === 'back' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-                <span>Back</span>
-              </button>
+          ) : (
+            <div className="rounded-2xl bg-slate-950 text-white border border-slate-800 p-4 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+              <div>
+                <div className="text-xs font-extrabold text-amber-300 flex items-center gap-1.5">
+                  <Printer className="w-4 h-4" />
+                  <span>HD PVC Print Export (600 DPI क्रिस्प क्वालिटी)</span>
+                  {fee > 0 && (
+                    <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
+                      अनलॉक झाले
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-300 mt-0.5">
+                  A4 PDF मध्ये अचूक 85.6mm × 54mm कटिंग गाईडसह दोनही बाजू — PVC ट्रे किंवा लॅमिनेशनसाठी रेडी!
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={exportPrintA4Pdf}
+                  disabled={Boolean(isExporting)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs cursor-pointer transition-colors disabled:opacity-60"
+                >
+                  {isExporting === 'pdf' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />}
+                  <span>A4 Print PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={exportDualPng}
+                  disabled={Boolean(isExporting)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs cursor-pointer transition-colors disabled:opacity-60"
+                >
+                  {isExporting === 'dual' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                  <span>Front+Back PNG</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => exportSinglePng('front')}
+                  disabled={Boolean(isExporting)}
+                  className="inline-flex items-center gap-1 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs cursor-pointer transition-colors disabled:opacity-60"
+                >
+                  {isExporting === 'front' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                  <span>Front</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => exportSinglePng('back')}
+                  disabled={Boolean(isExporting)}
+                  className="inline-flex items-center gap-1 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs cursor-pointer transition-colors disabled:opacity-60"
+                >
+                  {isExporting === 'back' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                  <span>Back</span>
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

@@ -237,7 +237,7 @@ const SECTION_META: Record<
 
 const TOOLS_CATALOG: ToolDefinition[] = [
   // Essential & Seva
-  { id: 'farmer-id', section: 'seva', name: 'Farmer ID Card Studio', sub: 'AgriStack PDF → Pro PVC कार्ड', keywords: 'farmer id card agristack pdf shetkari gat khata area aadhaar pvc kisan', feeKey: 'pvcCropFee' },
+  { id: 'farmer-id', section: 'seva', name: 'Farmer ID Card Studio', sub: 'AgriStack PDF → Pro PVC कार्ड', keywords: 'farmer id card agristack pdf shetkari gat khata area aadhaar pvc kisan', feeKey: 'farmerIdCardFee' },
   { id: 'doc-scanner', section: 'seva', name: 'AI Document Crop / Scanner', sub: 'ऑटो सरळ, ID Front-Back व A4', keywords: 'ai document crop scanner camscanner xerox aadhaar id front back a4 straighten deskew', feeKey: 'docScannerFee' },
   { id: 'pvc-crop', section: 'seva', name: 'PVC Auto Crop', sub: 'Front व Back स्मार्ट कार्ड', keywords: 'pvc auto crop aadhar pan voter id card', feeKey: 'pvcCropFee' },
   { id: 'passport', section: 'seva', name: 'Passport Photo', sub: '4×6 व A4 फोटो शीट', keywords: 'passport photo sheet print', feeKey: 'passportFee' },
@@ -527,7 +527,8 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
 
   const currentToolMeta = TOOLS_CATALOG.find((item) => item.id === activeTool) || TOOLS_CATALOG[0];
   const currentToolFee = getToolFee(currentToolMeta);
-  const isCurrentToolLocked = !allToolsUnlocked && currentToolFee > 0 && !unlockedTools[activeTool];
+  const isCurrentToolLocked =
+    activeTool !== 'farmer-id' && !allToolsUnlocked && currentToolFee > 0 && !unlockedTools[activeTool];
   const isCurrentPinned = favoriteIds.includes(activeTool);
 
   const paletteTools = useMemo(
@@ -589,7 +590,19 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
 
   const renderActiveTool = () => {
     switch (activeTool) {
-      case 'farmer-id': return <FarmerIdCardStudio />;
+      case 'farmer-id': {
+        const fidFee = getToolFee(TOOLS_CATALOG.find((t) => t.id === 'farmer-id')!);
+        const fidUnlocked = allToolsUnlocked || fidFee <= 0 || Boolean(unlockedTools['farmer-id']);
+        return (
+          <FarmerIdCardStudio
+            fee={fidFee}
+            isUnlocked={fidUnlocked}
+            onRequirePayment={() =>
+              onRequestToolPayment?.('farmer-id', 'Farmer ID Card Studio', fidFee)
+            }
+          />
+        );
+      }
       case 'pvc-crop': return <PvcCardMakerTool />;
       case 'passport': return <PassportPhotoMakerTool />;
       case 'photo-sig-joiner': return <PhotoSignatureJoinerTool />;

@@ -799,6 +799,7 @@ function sanitizePublicSettings(raw) {
       toolFeesEnabled: isBool(p.toolFeesEnabled, true),
       toolFees: {
         pvcCropFee: clampNum(tf.pvcCropFee, 0, 50000, 0),
+        farmerIdCardFee: clampNum(tf.farmerIdCardFee, 0, 50000, 0),
         passportFee: clampNum(tf.passportFee, 0, 50000, 0),
         bgRemoverFee: clampNum(tf.bgRemoverFee, 0, 50000, 0),
         photoResizerFee: clampNum(tf.photoResizerFee, 0, 50000, 0),

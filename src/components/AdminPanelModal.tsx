@@ -1913,6 +1913,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                           {(
                             [
+                              { key: 'farmerIdCardFee', label: 'Farmer ID कार्ड स्टुडिओ', sub: 'बळीराजा PVC व A4 (वॉटरमार्क लॉक)' },
                               { key: 'pvcCropFee', label: 'PVC स्मार्ट कार्ड व ID क्रॉप', sub: 'Front व Back क्रॉप' },
                               { key: 'passportFee', label: 'पासपोर्ट फोटो मेकर', sub: '4×6 व A4 शीट' },
                               { key: 'photoSigJoinerFee', label: 'फोटो व सही जॉईनर (DOP)', sub: 'नाव-तारीख व सही' },
@@ -1933,6 +1934,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                           ).map((item) => {
                             const currentFees = draft.payment.toolFees || {
                               pvcCropFee: 0,
+                              farmerIdCardFee: 0,
                               passportFee: 0,
                               bgRemoverFee: 0,
                               photoResizerFee: 0,
@@ -1982,6 +1984,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                                           toolFees: {
                                             ...(prev.payment.toolFees || {
                                               pvcCropFee: 0,
+                                              farmerIdCardFee: 0,
                                               passportFee: 0,
                                               bgRemoverFee: 0,
                                               photoResizerFee: 0,
