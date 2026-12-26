@@ -525,13 +525,15 @@ export const PaidAccessGateModal: React.FC<PaidAccessGateModalProps> = ({
                 <div className="pt-2 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
                   <span>नवीन केंद्र आहात? <button type="button" onClick={() => setActiveTab('register')} className="text-amber-700 font-bold underline cursor-pointer">येथे नोंदणी करा</button></span>
                   <a
-                    href={`https://wa.me/919822000000?text=${encodeURIComponent('नमस्कार माऊली डिजिटल सेवा केंद्र, मला पोर्टल लॉगिनसाठी पासवर्ड हवा आहे.')}`}
+                    href={`https://web.whatsapp.com/send?phone=919284464660&text=${encodeURIComponent(
+                      `नमस्कार माऊली डिजिटल सेवा केंद्र,\nमला पोर्टल लॉगिनसाठी नोंदणी ID व पासवर्ड हवा आहे.\n${loginIdOrMobile.trim() ? `ID / मोबाईल / ईमेल: ${loginIdOrMobile.trim()}\n` : ''}कृपया मदत कराल का?`
+                    )}`}
                     target="_blank"
-                    rel="noreferrer"
-                    className="text-slate-600 hover:text-slate-900 flex items-center gap-1"
+                    rel="noopener noreferrer"
+                    className="text-emerald-700 font-bold hover:text-emerald-900 flex items-center gap-1"
                   >
-                    <HelpCircle className="w-3.5 h-3.5 text-amber-600" />
-                    <span>पासवर्ड विसरलात? WhatsApp सपोर्ट</span>
+                    <HelpCircle className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>ID/पासवर्ड विसरलात? WhatsApp Web (9284464660)</span>
                   </a>
                 </div>
               </form>

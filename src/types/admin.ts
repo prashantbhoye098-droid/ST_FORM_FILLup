@@ -277,7 +277,7 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
     centerName: 'माऊली डिजिटल सेवा केंद्र',
     centerAddress: 'मु.पो. पठावे दिगर, ता. बागलाण, जि. नाशिक - ४२३३०१',
     centerContact: '७०८३०३४६०७',
-    supportWhatsapp: '७०८३०३४६०७',
+    supportWhatsapp: '9284464660',
     centerLogoUrl: '',
     asskLogoOption: 'official_assk',
     customAsskLogoUrl: ''

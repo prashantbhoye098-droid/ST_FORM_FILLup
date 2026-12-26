@@ -101,7 +101,41 @@ function mapAuthError(err: any): string {
   if (code === 'auth/popup-closed-by-user') {
     return 'लॉगिन पॉपअप बंद केले गेले. कृपया पुन्हा प्रयत्न करा.';
   }
-  return err?.message || 'काहीतरी चूक झाली. कृपया पुन्हा प्रयत्न करा.';
+  const baseMsg = err?.message || 'काहीतरी चूक झाली. कृपया पुन्हा प्रयत्न करा.';
+  return code ? `${baseMsg} (${code})` : baseMsg;
+}
+
+const ADMIN_WHATSAPP_NUMBER = '919284464660';
+const ADMIN_WHATSAPP_DISPLAY = '9284464660';
+
+function toAsciiDigits(raw: string): string {
+  const devanagariMap: Record<string, string> = {
+    '०': '0',
+    '१': '1',
+    '२': '2',
+    '३': '3',
+    '४': '4',
+    '५': '5',
+    '६': '6',
+    '७': '7',
+    '८': '8',
+    '९': '9'
+  };
+  return String(raw || '')
+    .replace(/[०-९]/g, (ch) => devanagariMap[ch] || ch)
+    .replace(/\D/g, '');
+}
+
+function buildWhatsappWebUrl(phone: string, message: string): string {
+  const digits = toAsciiDigits(phone);
+  const full = digits.length === 10 ? `91${digits}` : digits.length >= 11 ? digits : ADMIN_WHATSAPP_NUMBER;
+  return `https://web.whatsapp.com/send?phone=${full}&text=${encodeURIComponent(message)}`;
+}
+
+function buildWhatsappAppUrl(phone: string, message: string): string {
+  const digits = toAsciiDigits(phone);
+  const full = digits.length === 10 ? `91${digits}` : digits.length >= 11 ? digits : ADMIN_WHATSAPP_NUMBER;
+  return `https://wa.me/${full}?text=${encodeURIComponent(message)}`;
 }
 
 const RECENT_EMAILS_STORAGE_KEY = 'mauli_recent_customer_emails';
@@ -429,6 +463,9 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
     if (email.trim()) {
       setResetEmail(email.trim());
     }
+    if (regName.trim() && !recoverName.trim()) {
+      setRecoverName(regName.trim());
+    }
     setCopiedRecoverMsg(false);
   };
 
@@ -482,30 +519,59 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
     }
   };
 
-  const cleanSupportPhone = (() => {
-    const digits = String(adminSettings.branding.supportWhatsapp || '').replace(/\D/g, '');
-    if (digits.length === 10) return `91${digits}`;
-    if (digits.length >= 11) return digits;
-    return '';
-  })();
+  // Always deliver Admin ID/Password & recovery requests to 9284464660 via WhatsApp Web
+  const adminSupportPhone = ADMIN_WHATSAPP_NUMBER;
 
-  const emailRecoveryMessage = [
-    'नमस्कार, मला माझा MAULISERVICES.IN खात्याचा नोंदणीकृत ईमेल आयडी आठवत नाही.',
-    recoverName.trim() ? `नाव: ${recoverName.trim()}` : '',
-    recoverMobile.trim() ? `मोबाईल नंबर: ${recoverMobile.trim()}` : '',
-    recoverCenter.trim() ? `केंद्राचे नाव: ${recoverCenter.trim()}` : '',
-    'कृपया माझा नोंदणीकृत ईमेल आयडी तपासून सांगाल का?'
-  ]
-    .filter(Boolean)
-    .join('\n');
+  const effectiveRecoverName = (
+    recoverName ||
+    ownerName ||
+    authUser?.displayName ||
+    regName ||
+    ''
+  ).trim();
+  const effectiveRecoverEmail = (
+    authUser?.email ||
+    resetEmail ||
+    email ||
+    ''
+  ).trim();
+  const effectiveRecoverMobile = (recoverMobile || mobile || '').trim();
+  const effectiveRecoverCenter = (recoverCenter || centerName || '').trim();
 
-  const emailRecoveryWhatsappUrl = cleanSupportPhone
-    ? `https://wa.me/${cleanSupportPhone}?text=${encodeURIComponent(emailRecoveryMessage)}`
-    : '';
+  const buildAdminWhatsappMessage = (topic: 'forgot_password' | 'forgot_email' | 'need_credentials') => {
+    const header =
+      topic === 'forgot_password'
+        ? 'नमस्कार ॲडमीन, मला पासवर्ड रीसेट / नवीन लॉगिन पासवर्ड हवा आहे.'
+        : topic === 'forgot_email'
+        ? 'नमस्कार ॲडमीन, मला माझा MAULISERVICES.IN खात्याचा नोंदणीकृत ईमेल आयडी व लॉगिन माहिती हवी आहे.'
+        : 'नमस्कार ॲडमीन, मला MAULISERVICES.IN पोर्टलसाठी नोंदणी ID व पासवर्ड हवा आहे.';
 
-  const handleCopyRecoveryMsg = async () => {
+    return [
+      header,
+      effectiveRecoverName ? `नाव: ${effectiveRecoverName}` : '',
+      effectiveRecoverEmail ? `ईमेल आयडी: ${effectiveRecoverEmail}` : '',
+      effectiveRecoverMobile ? `मोबाईल नंबर: ${effectiveRecoverMobile}` : '',
+      effectiveRecoverCenter ? `केंद्राचे नाव: ${effectiveRecoverCenter}` : '',
+      'कृपया माझे खाते तपासून लॉगिन ID व पासवर्ड पाठवा.'
+    ]
+      .filter(Boolean)
+      .join('\n');
+  };
+
+  const forgotPasswordWhatsappMsg = buildAdminWhatsappMessage('forgot_password');
+  const forgotEmailWhatsappMsg = buildAdminWhatsappMessage('forgot_email');
+  const dashboardCredsWhatsappMsg = buildAdminWhatsappMessage('need_credentials');
+
+  const forgotPasswordWaWebUrl = buildWhatsappWebUrl(adminSupportPhone, forgotPasswordWhatsappMsg);
+  const forgotPasswordWaAppUrl = buildWhatsappAppUrl(adminSupportPhone, forgotPasswordWhatsappMsg);
+  const forgotEmailWaWebUrl = buildWhatsappWebUrl(adminSupportPhone, forgotEmailWhatsappMsg);
+  const forgotEmailWaAppUrl = buildWhatsappAppUrl(adminSupportPhone, forgotEmailWhatsappMsg);
+  const dashboardCredsWaWebUrl = buildWhatsappWebUrl(adminSupportPhone, dashboardCredsWhatsappMsg);
+  const dashboardCredsWaAppUrl = buildWhatsappAppUrl(adminSupportPhone, dashboardCredsWhatsappMsg);
+
+  const handleCopyMessage = async (msg: string) => {
     try {
-      await navigator.clipboard.writeText(emailRecoveryMessage);
+      await navigator.clipboard.writeText(msg);
       setCopiedRecoverMsg(true);
       window.setTimeout(() => setCopiedRecoverMsg(false), 2500);
     } catch {
@@ -819,6 +885,52 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
                         .
                       </p>
                     </div>
+
+                    {/* Direct WhatsApp Web Admin Support (9284464660) */}
+                    <div className="p-3.5 rounded-2xl border border-emerald-200 bg-emerald-50/60 space-y-2.5">
+                      <div>
+                        <h5 className="font-black text-xs text-emerald-950">
+                          लिंक येत नाही का? ॲडमीनकडून थेट ID / पासवर्ड मागा
+                        </h5>
+                        <p className="text-[11px] text-slate-700 mt-0.5">
+                          तुमचे नाव व ईमेल आयडी टाका आणि थेट <b>WhatsApp Web ({ADMIN_WHATSAPP_DISPLAY})</b> वर मेसेज पाठवा.
+                        </p>
+                      </div>
+                      <input
+                        type="text"
+                        value={recoverName}
+                        onChange={(e) => setRecoverName(e.target.value)}
+                        placeholder="तुमचे पूर्ण नाव"
+                        className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900"
+                      />
+                      <div className="flex flex-wrap gap-2">
+                        <a
+                          href={forgotPasswordWaWebUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-xs"
+                        >
+                          <MessageCircle className="w-4 h-4" />
+                          <span>WhatsApp Web वरून पाठवा ({ADMIN_WHATSAPP_DISPLAY})</span>
+                        </a>
+                        <a
+                          href={forgotPasswordWaAppUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl bg-white hover:bg-emerald-50 border border-emerald-300 text-emerald-800 font-bold text-xs"
+                        >
+                          <span>WhatsApp App</span>
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyMessage(forgotPasswordWhatsappMsg)}
+                          className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-bold text-xs cursor-pointer"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>{copiedRecoverMsg ? 'कॉपी झाले!' : 'कॉपी'}</span>
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 ) : (
                   <div className="space-y-4">
@@ -892,14 +1004,14 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
                       )}
                     </div>
 
-                    {/* Option 3: Ask Admin via WhatsApp */}
+                    {/* Option 3: Ask Admin via WhatsApp Web (9284464660) */}
                     <div className="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 space-y-3">
                       <div>
                         <h4 className="font-black text-sm text-emerald-950">
-                          ३. ॲडमीनकडून नोंदणीकृत ईमेल विचारा (WhatsApp मदत)
+                          ३. ॲडमीनकडून नोंदणीकृत ईमेल / ID व पासवर्ड मागा (WhatsApp Web)
                         </h4>
                         <p className="text-xs text-slate-700 mt-0.5">
-                          तुमचे नाव व नोंदणीकृत मोबाईल नंबर भरून थेट मेसेज पाठवा.
+                          तुमचे नाव, ईमेल (आठवत असल्यास) व मोबाईल नंबर भरून थेट <b>{ADMIN_WHATSAPP_DISPLAY}</b> वर WhatsApp Web मधून मेसेज पाठवा.
                         </p>
                       </div>
 
@@ -920,29 +1032,44 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
                           className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono text-slate-900"
                         />
                       </div>
-                      <input
-                        type="text"
-                        value={recoverCenter}
-                        onChange={(e) => setRecoverCenter(e.target.value)}
-                        placeholder="केंद्राचे नाव (ऐच्छिक)"
-                        className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900"
-                      />
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <input
+                          type="email"
+                          value={resetEmail}
+                          onChange={(e) => setResetEmail(e.target.value)}
+                          placeholder="ईमेल आयडी (आठवत असल्यास)"
+                          className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900"
+                        />
+                        <input
+                          type="text"
+                          value={recoverCenter}
+                          onChange={(e) => setRecoverCenter(e.target.value)}
+                          placeholder="केंद्राचे नाव (ऐच्छिक)"
+                          className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900"
+                        />
+                      </div>
 
                       <div className="flex flex-wrap gap-2">
-                        {emailRecoveryWhatsappUrl && (
-                          <a
-                            href={emailRecoveryWhatsappUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-xs"
-                          >
-                            <MessageCircle className="w-4 h-4" />
-                            <span>WhatsApp वरून ईमेल विचारा</span>
-                          </a>
-                        )}
+                        <a
+                          href={forgotEmailWaWebUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-xs"
+                        >
+                          <MessageCircle className="w-4 h-4" />
+                          <span>WhatsApp Web वरून पाठवा ({ADMIN_WHATSAPP_DISPLAY})</span>
+                        </a>
+                        <a
+                          href={forgotEmailWaAppUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center justify-center gap-1 px-3 py-2.5 rounded-xl bg-white hover:bg-emerald-50 border border-emerald-300 text-emerald-800 font-bold text-xs"
+                        >
+                          <span>WhatsApp App</span>
+                        </a>
                         <button
                           type="button"
-                          onClick={() => void handleCopyRecoveryMsg()}
+                          onClick={() => void handleCopyMessage(forgotEmailWhatsappMsg)}
                           className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-bold text-xs cursor-pointer"
                         >
                           <Copy className="w-3.5 h-3.5" />
@@ -1273,6 +1400,38 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
                   <span>{dashResetMsg}</span>
                 </div>
               )}
+
+              {/* Direct WhatsApp Web Request for Admin Registration ID & Password */}
+              <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="text-xs font-black text-emerald-950 flex items-center gap-1.5">
+                    <MessageCircle className="w-4 h-4 text-emerald-700 shrink-0" />
+                    <span>ॲडमीनकडून नोंदणी ID व पासवर्ड हवा आहे का?</span>
+                  </div>
+                  <p className="text-[11px] text-emerald-900">
+                    तुमचे नाव (<b>{effectiveRecoverName || 'नोंदणीकृत ग्राहक'}</b>) व ईमेल आयडी (<b>{authUser.email}</b>) सह थेट <b>WhatsApp Web ({ADMIN_WHATSAPP_DISPLAY})</b> वर मेसेज पाठवा.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <a
+                    href={dashboardCredsWaWebUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-xs"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    <span>WhatsApp Web वरून पाठवा</span>
+                  </a>
+                  <a
+                    href={dashboardCredsWaAppUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center px-2.5 py-2 rounded-xl bg-white hover:bg-emerald-50 border border-emerald-300 text-emerald-800 font-bold text-xs"
+                  >
+                    App
+                  </a>
+                </div>
+              </div>
 
               {activationSuccess && (
                 <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-emerald-100 border border-emerald-300 text-emerald-950 text-xs font-bold">
