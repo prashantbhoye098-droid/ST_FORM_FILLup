@@ -180,10 +180,12 @@ function clearSavedSubMixpayStorage() {
     sessionStorage.removeItem('last_mixpay_tx_id');
     sessionStorage.removeItem('last_mixpay_sub_plan');
     sessionStorage.removeItem('last_mixpay_sub_amount');
+    sessionStorage.removeItem('last_mixpay_sub_url');
     localStorage.removeItem('last_mixpay_ref');
     localStorage.removeItem('last_mixpay_tx_id');
     localStorage.removeItem('last_mixpay_sub_plan');
     localStorage.removeItem('last_mixpay_sub_amount');
+    localStorage.removeItem('last_mixpay_sub_url');
   } catch {
     // ignore
   }
@@ -241,9 +243,32 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
     transactionId?: string;
     plan: SubscriptionPlanId;
     amount: number;
+    redirectOriginWarning?: string;
   } | null>(null);
   const [payError, setPayError] = useState('');
   const [activationSuccess, setActivationSuccess] = useState('');
+  const [redirectWarningOrigin, setRedirectWarningOrigin] = useState('');
+
+  const resolvedUserEmail = (
+    authUser?.email ||
+    account?.email ||
+    authUser?.providerData?.find((p) => p?.email)?.email ||
+    ''
+  ).trim();
+
+  const resolvedDisplayName = (
+    ownerName ||
+    account?.ownerName ||
+    authUser?.displayName ||
+    resolvedUserEmail ||
+    'केंद्र संचालक'
+  ).trim();
+
+  const avatarInitials = (() => {
+    const parts = resolvedDisplayName.replace(/[^a-zA-Z\u0900-\u097F\s]/g, '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    return (resolvedDisplayName[0] || 'M').toUpperCase();
+  })();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -252,15 +277,15 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
     setMobile(account?.mobile || '');
     setVillage(account?.village || '');
     setRecentEmails(loadRecentEmails());
-    if (authUser?.email) {
-      setRecentEmails(saveRecentEmail(authUser.email));
+    if (resolvedUserEmail) {
+      setRecentEmails(saveRecentEmail(resolvedUserEmail));
     }
     setAuthError('');
     setAuthNotice('');
     setPayError('');
     setProfileSavedMsg('');
     setDashResetMsg('');
-  }, [isOpen, account, authUser]);
+  }, [isOpen, account, authUser, resolvedUserEmail]);
 
   useEffect(() => {
     if (resetCooldown <= 0) return;
@@ -378,9 +403,18 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
   // Restore pending subscription payment after returning from redirect
   useEffect(() => {
     if (!isOpen || !authUser || !initialPendingOrder) return;
+    let savedUrl = '';
+    try {
+      savedUrl =
+        sessionStorage.getItem('last_mixpay_sub_url') ||
+        localStorage.getItem('last_mixpay_sub_url') ||
+        '';
+    } catch {
+      savedUrl = '';
+    }
     setPendingOrder({
       ...initialPendingOrder,
-      paymentUrl: ''
+      paymentUrl: savedUrl
     });
     void checkAndActivateOrder(initialPendingOrder, true);
   }, [isOpen, authUser, initialPendingOrder, checkAndActivateOrder]);
@@ -503,14 +537,14 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
   };
 
   const handleDashboardPasswordReset = async () => {
-    if (!authUser?.email) return;
+    if (!resolvedUserEmail) return;
     setDashResetBusy(true);
     setPayError('');
     setDashResetMsg('');
     try {
-      await resetCustomerPassword(authUser.email);
+      await resetCustomerPassword(resolvedUserEmail);
       setDashResetMsg(
-        `पासवर्ड बदलण्याची लिंक ${authUser.email} वर पाठवली आहे. Inbox / Spam फोल्डर तपासा.`
+        `पासवर्ड बदलण्याची लिंक ${resolvedUserEmail} वर पाठवली आहे. Inbox / Spam फोल्डर तपासा.`
       );
     } catch (err) {
       setPayError(mapAuthError(err));
@@ -525,12 +559,13 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
   const effectiveRecoverName = (
     recoverName ||
     ownerName ||
+    account?.ownerName ||
     authUser?.displayName ||
     regName ||
     ''
   ).trim();
   const effectiveRecoverEmail = (
-    authUser?.email ||
+    resolvedUserEmail ||
     resetEmail ||
     email ||
     ''
@@ -601,6 +636,18 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
     }
   };
 
+  const handleCancelPendingOrder = () => {
+    try {
+      window.MixPayCheckout?.close?.();
+    } catch {
+      // ignore
+    }
+    clearSavedSubMixpayStorage();
+    setPendingOrder(null);
+    setRedirectWarningOrigin('');
+    onClearPendingOrder?.();
+  };
+
   const handleStartMixpaySubscription = async () => {
     if (!authUser) return;
     if (isSuspended) {
@@ -610,6 +657,7 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
     setIsCreatingOrder(true);
     setPayError('');
     setActivationSuccess('');
+    setRedirectWarningOrigin('');
 
     try {
       // Save profile first so it's stored even if user redirects away
@@ -634,7 +682,7 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
           returnUrl: `${window.location.origin}${window.location.pathname}`,
           customer: {
             name: ownerName || authUser.displayName || undefined,
-            email: authUser.email || undefined,
+            email: resolvedUserEmail || undefined,
             phone: mobile || undefined
           }
         })
@@ -645,12 +693,21 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
         return;
       }
 
+      const redirectNotAllowed = data.redirectWarning === 'REDIRECT_NOT_ALLOWED';
+      const warnOrigin = redirectNotAllowed
+        ? String(data.redirectOrigin || window.location.origin)
+        : '';
+      if (warnOrigin) {
+        setRedirectWarningOrigin(warnOrigin);
+      }
+
       const newOrder = {
         reference: String(data.reference),
         paymentUrl: String(data.paymentUrl || ''),
         transactionId: data.transactionId ? String(data.transactionId) : undefined,
         plan: selectedPlan,
-        amount: planPrice
+        amount: planPrice,
+        redirectOriginWarning: warnOrigin || undefined
       };
       setPendingOrder(newOrder);
 
@@ -658,6 +715,9 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
         sessionStorage.setItem('last_mixpay_ref', newOrder.reference);
         sessionStorage.setItem('last_mixpay_sub_plan', selectedPlan);
         sessionStorage.setItem('last_mixpay_sub_amount', String(planPrice));
+        if (newOrder.paymentUrl) {
+          sessionStorage.setItem('last_mixpay_sub_url', newOrder.paymentUrl);
+        }
         if (newOrder.transactionId) {
           sessionStorage.setItem('last_mixpay_tx_id', newOrder.transactionId);
         }
@@ -667,6 +727,9 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
         );
         localStorage.setItem('last_mixpay_sub_plan', selectedPlan);
         localStorage.setItem('last_mixpay_sub_amount', String(planPrice));
+        if (newOrder.paymentUrl) {
+          localStorage.setItem('last_mixpay_sub_url', newOrder.paymentUrl);
+        }
         if (newOrder.transactionId) {
           localStorage.setItem('last_mixpay_tx_id', newOrder.transactionId);
         }
@@ -674,9 +737,12 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
         // ignore storage restrictions
       }
 
+      // 1) Preferred: Embedded MixPay Checkout modal (user never leaves mauliservices.in!)
+      let openedEmbedded = false;
       if (data.checkoutSession?.id && data.checkoutSession?.token && data.checkoutSession?.frameUrl) {
-        const sdkReady = await ensureMixpayCheckoutLoaded(2500);
+        const sdkReady = await ensureMixpayCheckoutLoaded(3000);
         if (sdkReady && typeof window.MixPayCheckout?.open === 'function') {
+          openedEmbedded = true;
           window.MixPayCheckout.open({
             session: data.checkoutSession,
             fallbackUrl: newOrder.paymentUrl || undefined,
@@ -691,6 +757,12 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
             }
           });
         }
+      }
+
+      // 2) Fallback when embedded modal isn't available:
+      // If AmPay accepted returnUrl, auto-redirect in the SAME tab so it returns right back to this website!
+      if (!openedEmbedded && newOrder.paymentUrl && data.redirectUrlAccepted) {
+        window.location.assign(newOrder.paymentUrl);
       }
     } catch {
       setPayError('सर्व्हरशी संपर्क होऊ शकला नाही. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा.');
@@ -1316,68 +1388,87 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
             </div>
             )
           ) : (
-            /* Logged-in Customer Dashboard */
-            <div className="space-y-5">
-              {/* Account & Status Banner */}
+            /* Logged-in Customer Dashboard — Clean Pro SaaS Layout */
+            <div className="space-y-4">
+              {/* 1. Account Summary Header Card */}
               <div
-                className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 ${
                   isSuspended
-                    ? 'bg-rose-50 border-rose-300'
+                    ? 'bg-rose-50/70 border-rose-200'
                     : isActive
-                    ? 'bg-emerald-50 border-emerald-300'
-                    : 'bg-slate-50 border-slate-200'
+                    ? 'bg-gradient-to-r from-emerald-50 to-teal-50/60 border-emerald-200'
+                    : 'bg-slate-50/90 border-slate-200'
                 }`}
               >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-black text-sm text-slate-900">
-                      {ownerName || authUser.displayName || authUser.email}
-                    </span>
-                    <span
-                      className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${
-                        isSuspended
-                          ? 'bg-rose-100 text-rose-800 border-rose-300'
-                          : isActive
-                          ? 'bg-emerald-600 text-white border-emerald-600'
-                          : 'bg-slate-200 text-slate-700 border-slate-300'
-                      }`}
-                    >
-                      {isSuspended
-                        ? 'स्थगित (Suspended)'
-                        : isActive
-                        ? '★ प्रो प्लॅन सक्रिय'
-                        : 'मोफत खाते'}
-                    </span>
-                  </div>
-                  <div className="text-xs text-slate-600 flex items-center gap-1.5">
-                    <Mail className="w-3.5 h-3.5" />
-                    <span>{authUser.email}</span>
-                  </div>
-                  {isActive && account && (
-                    <div className="text-xs font-bold text-emerald-800 flex flex-wrap items-center gap-2 pt-0.5">
-                      <span>
-                        वैधता:{' '}
-                        {account.plan === 'lifetime'
-                          ? 'कायमस्वरूपी (Lifetime)'
-                          : new Date(account.expiresAt).toLocaleDateString('mr-IN')}
-                      </span>
-                      {daysLeft !== null && (
-                        <span className="inline-flex items-center gap-1 text-[11px] bg-white px-2 py-0.5 rounded-full border border-emerald-200">
-                          <Clock className="w-3 h-3" />
-                          {daysLeft <= 0 ? 'आज संपणार' : `${daysLeft} दिवस बाकी`}
-                        </span>
-                      )}
+                <div className="flex items-center gap-3 min-w-0">
+                  {authUser.photoURL ? (
+                    <img
+                      src={authUser.photoURL}
+                      alt={resolvedDisplayName}
+                      className="w-11 h-11 rounded-full object-cover border-2 border-white shadow-xs shrink-0"
+                    />
+                  ) : (
+                    <div className="w-11 h-11 rounded-full bg-gradient-to-br from-slate-900 to-indigo-800 text-white font-black text-sm flex items-center justify-center shadow-xs shrink-0">
+                      {avatarInitials}
                     </div>
                   )}
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-black text-sm sm:text-base text-slate-900 truncate max-w-[220px]">
+                        {resolvedDisplayName}
+                      </span>
+                      <span
+                        className={`text-[10px] font-black px-2 py-0.5 rounded-full border whitespace-nowrap ${
+                          isSuspended
+                            ? 'bg-rose-100 text-rose-800 border-rose-300'
+                            : isActive
+                            ? 'bg-emerald-600 text-white border-emerald-600'
+                            : 'bg-white text-slate-700 border-slate-300'
+                        }`}
+                      >
+                        {isSuspended
+                          ? 'स्थगित (Suspended)'
+                          : isActive
+                          ? '★ प्रो प्लॅन सक्रिय'
+                          : 'मोफत खाते'}
+                      </span>
+                    </div>
+                    {resolvedUserEmail ? (
+                      <div className="text-xs text-slate-600 flex items-center gap-1.5 truncate">
+                        <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span className="truncate">{resolvedUserEmail}</span>
+                      </div>
+                    ) : (
+                      <div className="text-[11px] text-slate-500">
+                        लॉगिन खाते सक्रिय आहे
+                      </div>
+                    )}
+                    {isActive && account && (
+                      <div className="text-[11px] font-bold text-emerald-800 flex flex-wrap items-center gap-2 pt-0.5">
+                        <span>
+                          वैधता:{' '}
+                          {account.plan === 'lifetime'
+                            ? 'कायमस्वरूपी'
+                            : new Date(account.expiresAt).toLocaleDateString('mr-IN')}
+                        </span>
+                        {daysLeft !== null && (
+                          <span className="inline-flex items-center gap-1 bg-white/90 px-2 py-0.5 rounded-full border border-emerald-200">
+                            <Clock className="w-3 h-3" />
+                            {daysLeft <= 0 ? 'आज संपणार' : `${daysLeft} दिवस बाकी`}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
-                  {authUser.email && (
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {resolvedUserEmail && (
                     <button
                       type="button"
                       disabled={dashResetBusy}
                       onClick={() => void handleDashboardPasswordReset()}
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold cursor-pointer disabled:opacity-60"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold cursor-pointer transition-colors disabled:opacity-60"
                     >
                       <KeyRound className="w-3.5 h-3.5" />
                       <span>{dashResetBusy ? 'पाठवत आहे...' : 'पासवर्ड बदला'}</span>
@@ -1386,7 +1477,7 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleLogout()}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer transition-colors"
                   >
                     <LogOut className="w-3.5 h-3.5" />
                     <span>लॉगआउट</span>
@@ -1400,38 +1491,6 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
                   <span>{dashResetMsg}</span>
                 </div>
               )}
-
-              {/* Direct WhatsApp Web Request for Admin Registration ID & Password */}
-              <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="space-y-0.5">
-                  <div className="text-xs font-black text-emerald-950 flex items-center gap-1.5">
-                    <MessageCircle className="w-4 h-4 text-emerald-700 shrink-0" />
-                    <span>ॲडमीनकडून नोंदणी ID व पासवर्ड हवा आहे का?</span>
-                  </div>
-                  <p className="text-[11px] text-emerald-900">
-                    तुमचे नाव (<b>{effectiveRecoverName || 'नोंदणीकृत ग्राहक'}</b>) व ईमेल आयडी (<b>{authUser.email}</b>) सह थेट <b>WhatsApp Web ({ADMIN_WHATSAPP_DISPLAY})</b> वर मेसेज पाठवा.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <a
-                    href={dashboardCredsWaWebUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-xs"
-                  >
-                    <MessageCircle className="w-3.5 h-3.5" />
-                    <span>WhatsApp Web वरून पाठवा</span>
-                  </a>
-                  <a
-                    href={dashboardCredsWaAppUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center px-2.5 py-2 rounded-xl bg-white hover:bg-emerald-50 border border-emerald-300 text-emerald-800 font-bold text-xs"
-                  >
-                    App
-                  </a>
-                </div>
-              </div>
 
               {activationSuccess && (
                 <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-emerald-100 border border-emerald-300 text-emerald-950 text-xs font-bold">
@@ -1447,76 +1506,132 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
                 </div>
               )}
 
-              {/* Pending MixPay Payment Status */}
+              {/* 2. Pending MixPay Payment Verification Card (with Cancel / Dismiss + AmPay redirect note) */}
               {pendingOrder && (
-                <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 space-y-2.5 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-black text-amber-950 flex items-center gap-1.5">
-                      <RefreshCw className={`w-4 h-4 ${isCheckingStatus ? 'animate-spin' : ''}`} />
-                      <span>पेमेंट पडताळणी सुरू आहे (₹{pendingOrder.amount})</span>
-                    </span>
+                <div className="p-4 rounded-2xl bg-amber-50/90 border border-amber-300 shadow-2xs space-y-3 text-xs">
+                  <div className="flex flex-wrap items-start justify-between gap-2.5">
+                    <div className="space-y-0.5">
+                      <div className="font-black text-amber-950 flex items-center gap-2 text-sm">
+                        <RefreshCw className={`w-4 h-4 text-amber-700 shrink-0 ${isCheckingStatus ? 'animate-spin' : ''}`} />
+                        <span>पेमेंट पडताळणी सुरू आहे — ₹{pendingOrder.amount}</span>
+                      </div>
+                      <p className="text-[11px] text-amber-900/90">
+                        पेमेंट पूर्ण होताच तुमचे खाते <b>आपोआप सक्रिय</b> होईल. हे पेज उघडे ठेवा.
+                        <span className="ml-1.5 font-mono text-[10px] text-amber-800/80">
+                          Ref: {pendingOrder.reference}
+                        </span>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleCancelPendingOrder}
+                      className="text-[11px] font-bold text-slate-600 hover:text-rose-700 px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-rose-200 cursor-pointer transition-colors"
+                    >
+                      रद्द करा
+                    </button>
+                  </div>
+
+                  {(redirectWarningOrigin || pendingOrder.redirectOriginWarning) && (
+                    <div className="p-2.5 rounded-xl bg-slate-900 text-slate-100 text-[11px] leading-relaxed">
+                      <span className="font-black text-amber-300">सूचना (ऑटो-रिटर्न सेटअप): </span>
+                      पेमेंटनंतर थेट या साईटवर परत येण्यासाठी AmPay डॅशबोर्डमध्ये{' '}
+                      <b>Setup → Redirect URLs</b> आणि <b>Embedded checkout</b> मध्ये{' '}
+                      <span className="font-mono font-bold text-emerald-300">
+                        {redirectWarningOrigin || pendingOrder.redirectOriginWarning}
+                      </span>{' '}
+                      ही लिंक जोडा. (तोपर्यंत ही टॅब उघडी ठेवा — पेमेंट होताच प्लॅन आपोआप सुरू होईल!)
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {pendingOrder.paymentUrl && (
+                      <a
+                        href={pendingOrder.paymentUrl}
+                        target={redirectWarningOrigin || pendingOrder.redirectOriginWarning ? '_blank' : '_self'}
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs shadow-2xs transition-colors"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>पेमेंट पेज उघडा (₹{pendingOrder.amount})</span>
+                      </a>
+                    )}
                     <button
                       type="button"
                       onClick={() => void checkAndActivateOrder(pendingOrder, true)}
                       disabled={isCheckingStatus}
-                      className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-black cursor-pointer disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-amber-100 border border-amber-300 text-amber-950 font-black text-xs cursor-pointer disabled:opacity-60 transition-colors"
                     >
-                      पुन्हा तपासा
+                      <RefreshCw className={`w-3.5 h-3.5 ${isCheckingStatus ? 'animate-spin' : ''}`} />
+                      <span>स्थिती तपासा</span>
                     </button>
                   </div>
-                  <p className="text-amber-900">
-                    पेमेंट पूर्ण होताच तुमचे सबस्क्रिप्शन <b>आपोआप सक्रिय</b> होईल.
-                  </p>
-                  {pendingOrder.paymentUrl && (
-                    <a
-                      href={pendingOrder.paymentUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      <span>पेमेंट पेज पुन्हा उघडा</span>
-                    </a>
-                  )}
                 </div>
               )}
 
-              {/* Subscription Plan Picker & MixPay Auto Checkout */}
-              <div className="space-y-3 p-4 rounded-2xl border border-slate-200 bg-slate-50/70">
-                <div className="flex items-center justify-between gap-2">
-                  <h4 className="font-black text-sm text-slate-900 flex items-center gap-1.5">
-                    <Crown className="w-4 h-4 text-amber-500" />
-                    <span>{isActive ? 'प्लॅन वाढवा / रिन्यू करा' : 'सबस्क्रिप्शन प्लॅन निवडा'}</span>
-                  </h4>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
-                    पेमेंट झाल्यावर आपोआप सुरू
+              {/* 3. Subscription Plan Picker & MixPay Auto Checkout */}
+              <div className="space-y-3.5 p-4 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-2xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="font-black text-sm sm:text-base text-slate-900 flex items-center gap-1.5">
+                      <Crown className="w-4 h-4 text-amber-500" />
+                      <span>{isActive ? 'प्लॅन वाढवा / रिन्यू करा' : 'सबस्क्रिप्शन प्लॅन निवडा'}</span>
+                    </h4>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      सर्व प्लॅन्समध्ये वॉटरमार्कशिवाय अमर्याद प्रिंट/PDF व सर्व प्रो डिजिटल टूल्स समाविष्ट
+                    </p>
+                  </div>
+                  <span className="text-[10px] font-black px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    ⚡ पेमेंटनंतर आपोआप सुरू
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
                   {PLAN_META.map((p) => {
                     const selected = selectedPlan === p.id;
+                    const price = getPlanPrice(p.id);
+                    const monthlyEq =
+                      p.id === 'quarterly'
+                        ? Math.round(price / 3)
+                        : p.id === 'yearly'
+                        ? Math.round(price / 12)
+                        : price;
                     return (
                       <button
                         key={p.id}
                         type="button"
                         onClick={() => setSelectedPlan(p.id)}
-                        className={`p-3 rounded-xl border-2 text-center relative transition-all cursor-pointer ${
+                        className={`p-3.5 rounded-2xl border-2 text-left relative transition-all cursor-pointer flex flex-col justify-between ${
                           selected
-                            ? 'border-amber-500 bg-amber-50 ring-2 ring-amber-400/30 shadow-xs'
-                            : 'border-slate-200 bg-white hover:border-slate-300'
+                            ? 'border-emerald-600 bg-emerald-50/50 shadow-sm ring-2 ring-emerald-500/15'
+                            : 'border-slate-200 bg-slate-50/60 hover:border-slate-300 hover:bg-white'
                         }`}
                       >
                         {p.badge && (
-                          <span className="absolute -top-2 left-1/2 -translate-x-1/2 bg-amber-500 text-slate-950 text-[9px] font-black px-1.5 py-0.5 rounded-full">
+                          <span className="absolute -top-2.5 right-3 bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950 text-[9px] font-black px-2 py-0.5 rounded-full shadow-2xs">
                             {p.badge}
                           </span>
                         )}
-                        <div className="text-[11px] font-bold text-slate-700">{p.label}</div>
-                        <div className="text-lg font-black text-slate-900 font-mono">
-                          ₹{getPlanPrice(p.id)}
+                        <div className="flex items-center justify-between">
+                          <span className={`text-xs font-black ${selected ? 'text-emerald-950' : 'text-slate-700'}`}>
+                            {p.label}
+                          </span>
+                          <span
+                            className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
+                              selected ? 'border-emerald-600 bg-emerald-600' : 'border-slate-300 bg-white'
+                            }`}
+                          >
+                            {selected && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                          </span>
                         </div>
-                        <div className="text-[10px] text-slate-500">{p.duration}</div>
+                        <div className="mt-2.5 flex items-baseline gap-1">
+                          <span className="text-2xl font-black text-slate-900 font-mono tracking-tight">
+                            ₹{price}
+                          </span>
+                          <span className="text-[11px] font-semibold text-slate-500">/ {p.duration}</span>
+                        </div>
+                        <div className={`mt-1 text-[10px] font-bold ${p.id === 'yearly' ? 'text-emerald-700' : 'text-slate-500'}`}>
+                          {p.id === 'monthly' ? 'महिन्याचा प्लॅन' : `फक्त ~₹${monthlyEq} / महिना`}
+                        </div>
                       </button>
                     );
                   })}
@@ -1526,22 +1641,26 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
                   type="button"
                   disabled={isCreatingOrder || isSuspended || !mixpayEnabled}
                   onClick={() => void handleStartMixpaySubscription()}
-                  className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                  className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-sm shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                 >
                   <Zap className="w-4 h-4" />
                   <span>
                     {isCreatingOrder
-                      ? 'पेमेंट तयार होत आहे...'
+                      ? 'सुरक्षित पेमेंट तयार होत आहे...'
                       : !mixpayEnabled
                       ? 'ऑटो पेमेंट (MixPay) सध्या बंद आहे'
-                      : `MixPay ने ₹${planPrice} भरा व लगेच सुरू करा`}
+                      : `₹${planPrice} भरा व लगेच सुरू करा (MixPay UPI)`}
                   </span>
                 </button>
 
-                <div className="flex flex-wrap items-center justify-center gap-3 text-[11px] text-slate-600 font-semibold">
+                <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[11px] text-slate-600 font-semibold">
                   <span className="inline-flex items-center gap-1">
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                    वॉटरमार्कशिवाय अमर्याद प्रिंट/PDF
+                    सुरक्षित UPI / QR पेमेंट
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                    वॉटरमार्कशिवाय अमर्याद PDF
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
@@ -1550,15 +1669,23 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
                 </div>
               </div>
 
-              {/* Editable Center Profile */}
-              <form onSubmit={handleSaveProfile} className="space-y-3 p-4 rounded-2xl border border-slate-200 bg-white">
-                <h4 className="font-extrabold text-xs text-slate-800 uppercase tracking-wider">
-                  केंद्राची माहिती (प्रोफाईल)
-                </h4>
+              {/* 4. Editable Center Profile */}
+              <form onSubmit={handleSaveProfile} className="space-y-3 p-4 rounded-2xl border border-slate-200 bg-slate-50/70">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-black text-xs text-slate-800 tracking-wide">
+                    केंद्राची माहिती (प्रोफाईल)
+                  </h4>
+                  {profileSavedMsg && (
+                    <span className="text-[11px] font-bold text-emerald-700 flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      {profileSavedMsg}
+                    </span>
+                  )}
+                </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
                       केंद्राचे नाव
                     </label>
                     <div className="relative">
@@ -1567,13 +1694,13 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
                         value={centerName}
                         onChange={(e) => setCenterName(e.target.value)}
                         placeholder="उदा. समर्थ डिजिटल सेवा केंद्र"
-                        className="w-full bg-slate-50 border border-slate-300 rounded-lg pl-8 pr-2.5 py-2 text-xs text-slate-900"
+                        className="w-full bg-white border border-slate-300 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900/10 focus:border-slate-500"
                       />
                       <Building2 className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
                     </div>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
                       चालकाचे नाव
                     </label>
                     <div className="relative">
@@ -1582,13 +1709,13 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
                         value={ownerName}
                         onChange={(e) => setOwnerName(e.target.value)}
                         placeholder="पूर्ण नाव"
-                        className="w-full bg-slate-50 border border-slate-300 rounded-lg pl-8 pr-2.5 py-2 text-xs text-slate-900"
+                        className="w-full bg-white border border-slate-300 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900/10 focus:border-slate-500"
                       />
                       <UserIcon className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
                     </div>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
                       मोबाईल / WhatsApp नंबर
                     </label>
                     <div className="relative">
@@ -1598,13 +1725,13 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
                         value={mobile}
                         onChange={(e) => setMobile(e.target.value.replace(/\D/g, ''))}
                         placeholder="१० अंकी नंबर"
-                        className="w-full bg-slate-50 border border-slate-300 rounded-lg pl-8 pr-2.5 py-2 text-xs font-mono text-slate-900"
+                        className="w-full bg-white border border-slate-300 rounded-xl pl-8 pr-3 py-2 text-xs font-mono text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900/10 focus:border-slate-500"
                       />
                       <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
                     </div>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
                       गाव / शहर
                     </label>
                     <div className="relative">
@@ -1613,31 +1740,51 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
                         value={village}
                         onChange={(e) => setVillage(e.target.value)}
                         placeholder="उदा. नाशिक"
-                        className="w-full bg-slate-50 border border-slate-300 rounded-lg pl-8 pr-2.5 py-2 text-xs text-slate-900"
+                        className="w-full bg-white border border-slate-300 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900/10 focus:border-slate-500"
                       />
                       <MapPin className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  {profileSavedMsg ? (
-                    <span className="text-xs font-bold text-emerald-700 flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      {profileSavedMsg}
-                    </span>
-                  ) : (
-                    <span />
-                  )}
+                <div className="flex justify-end pt-1">
                   <button
                     type="submit"
                     disabled={profileSaving}
-                    className="px-4 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                    className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black cursor-pointer disabled:opacity-60 transition-colors"
                   >
                     {profileSaving ? 'सेव्ह होत आहे...' : 'माहिती सेव्ह करा'}
                   </button>
                 </div>
               </form>
+
+              {/* 5. Clean Compact WhatsApp Web Support Strip */}
+              <div className="px-3.5 py-2.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2 text-xs text-emerald-950 min-w-0">
+                  <MessageCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span className="truncate">
+                    <b>नोंदणी ID / पासवर्ड मदत हवी का?</b> ({ADMIN_WHATSAPP_DISPLAY})
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <a
+                    href={dashboardCredsWaWebUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[11px] transition-colors"
+                  >
+                    <span>WhatsApp Web</span>
+                  </a>
+                  <a
+                    href={dashboardCredsWaAppUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center px-2.5 py-1.5 rounded-lg bg-white hover:bg-emerald-50 border border-emerald-300 text-emerald-800 font-bold text-[11px] transition-colors"
+                  >
+                    App
+                  </a>
+                </div>
+              </div>
             </div>
           )}
         </div>
