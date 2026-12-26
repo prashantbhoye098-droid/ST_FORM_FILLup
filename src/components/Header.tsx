@@ -21,7 +21,7 @@ import {
   FileText,
   Crown,
   Palette,
-  FileUp
+  Briefcase
 } from 'lucide-react';
 import { AccentTheme, ACCENT_THEMES, ThemeMode } from '../utils/theme';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -32,7 +32,7 @@ interface HeaderProps {
   onGoHome: () => void;
   onOpenToolsHub: () => void;
   onOpenForms: () => void;
-  onOpenSmartForm?: () => void;
+  onOpenSevaDesk?: () => void;
   onPrintAll: () => void;
   onLoadDemo: () => void;
   onReset: () => void;
@@ -61,7 +61,7 @@ export const Header: React.FC<HeaderProps> = ({
   onGoHome,
   onOpenToolsHub,
   onOpenForms,
-  onOpenSmartForm,
+  onOpenSevaDesk,
   onPrintAll,
   onLoadDemo,
   onReset,
@@ -192,14 +192,14 @@ export const Header: React.FC<HeaderProps> = ({
               >
                 {t.header.forms}
               </button>
-              {onOpenSmartForm && (
+              {onOpenSevaDesk && (
                 <button
                   type="button"
-                  onClick={onOpenSmartForm}
+                  onClick={onOpenSevaDesk}
                   className="py-1 cursor-pointer text-amber-300/95 hover:text-amber-200 transition-colors inline-flex items-center gap-1 whitespace-nowrap"
                 >
-                  <FileUp className="w-3.5 h-3.5" />
-                  <span>नवीन फॉर्म</span>
+                  <Briefcase className="w-3.5 h-3.5" />
+                  <span>सेवा डेस्क</span>
                 </button>
               )}
               {onOpenGuides && (
@@ -549,14 +549,14 @@ export const Header: React.FC<HeaderProps> = ({
               <FileText className="w-4 h-4 text-emerald-400" />
               <span>{t.header.mobileForms}</span>
             </button>
-            {onOpenSmartForm && (
+            {onOpenSevaDesk && (
               <button
                 type="button"
-                onClick={() => handleMobileAction(onOpenSmartForm)}
+                onClick={() => handleMobileAction(onOpenSevaDesk)}
                 className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-slate-950 bg-amber-400 hover:bg-amber-300 text-left cursor-pointer"
               >
-                <FileUp className="w-4 h-4" />
-                <span>नवीन फॉर्म अपलोड (PDF / Word)</span>
+                <Briefcase className="w-4 h-4" />
+                <span>सेवा डेस्क (हिशोब, दरपत्रक, चेकलिस्ट)</span>
               </button>
             )}
             {onOpenGuides && (

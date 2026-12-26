@@ -157,44 +157,65 @@ export async function runAiDetectDoc(
   }
 }
 
-export type CustomFormFieldType = 'text' | 'textarea' | 'date' | 'number' | 'select' | 'checkbox';
-
-export interface CustomFormField {
-  id: string;
-  label: string;
-  type: CustomFormFieldType;
-  placeholder?: string;
-  options?: string[];
-  required?: boolean;
+export interface FarmerLandRow {
+  state: string;
+  district: string;
+  subDistrict: string;
+  village: string;
+  gatNo: string;
+  khataNo: string;
+  ownerName: string;
+  ownerType: string;
+  shareType: string;
+  totalArea: string;
+  assignedArea: string;
 }
 
-export interface CustomFormSection {
-  heading: string;
-  bodyText: string;
+export interface ParsedFarmerData {
+  isFarmerForm: boolean;
+  farmerId: string;
+  enrollmentNo: string;
+  nameEn: string;
+  nameMr: string;
+  gender: string;
+  caste: string;
+  dob: string;
+  age: string;
+  identifierNameEn: string;
+  identifierNameMr: string;
+  mobile: string;
+  email: string;
+  aadhaar: string;
+  addressEn: string;
+  addressMr: string;
+  farmerType: string;
+  occupation: string;
+  registrationDate: string;
+  totalAreaHectare: string;
+  totalLands: string;
+  lands: FarmerLandRow[];
+  photoBox: {
+    found: boolean;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  };
 }
 
-export interface ParsedFormTemplate {
-  title: string;
-  subtitle: string;
-  category: string;
-  headerNote: string;
-  sections: CustomFormSection[];
-  fields: CustomFormField[];
-  footerNote: string;
-  signatureLabel: string;
-}
-
-export async function runAiParseForm(payload: {
-  fileName?: string;
-  extractedText?: string;
-  imageBase64?: string;
-  mimeType?: string;
-}): Promise<ParsedFormTemplate> {
-  const data = await postAiJson<{ ok: boolean; template: ParsedFormTemplate }>(
-    '/api/ai/parse-form',
-    payload
-  );
-  return data.template;
+export async function runAiParseFarmerPdf(
+  imageBase64: string,
+  mimeType = 'image/jpeg',
+  datePageBase64?: string,
+  datePageMimeType = 'image/jpeg'
+): Promise<ParsedFarmerData> {
+  const data = await postAiJson<{ ok: boolean; result: ParsedFarmerData }>('/api/ai/parse-farmer-pdf', {
+    imageBase64,
+    mimeType,
+    datePageBase64,
+    datePageMimeType,
+  });
+  return data.result;
 }
 
 /** Downscales a data URL image so it stays crisp for OCR/vision while comfortably under 4MB JSON limit. */

@@ -3,13 +3,18 @@ import {
   ArrowRight,
   ArrowUpRight,
   BookOpen,
+  Briefcase,
+  Calculator,
+  ClipboardList,
   FileText,
-  FileUp,
   Lock,
+  MessageSquareText,
+  Receipt,
   Palette,
   Search,
   ShieldCheck,
   Smartphone,
+  Sprout,
   Wrench
 } from 'lucide-react';
 import { AdminSettings } from '../types/admin';
@@ -61,7 +66,7 @@ interface HomePageProps {
   ) => void;
   onOpenSpecificTool: (toolId: DigitalToolType) => void;
   onOpenForm: (category: FormCategory) => void;
-  onOpenSmartForm?: () => void;
+  onOpenSevaDesk?: (tab?: 'ledger' | 'ratecard' | 'checklist' | 'calculators') => void;
   onOpenGuides: () => void;
   onOpenGuideById?: (guideId: string) => void;
 }
@@ -98,6 +103,13 @@ const DEPT_META: Record<
 };
 
 const POPULAR_TOOLS: FeaturedToolItem[] = [
+  {
+    id: 'farmer-id',
+    name: 'Farmer ID Card Studio',
+    sub: 'AgriStack PDF → Pro PVC कार्ड',
+    keywords: 'farmer id card agristack shetkari gat khata pdf pvc kisan',
+    feeKey: 'pvcCropFee'
+  },
   {
     id: 'doc-scanner',
     name: 'AI Document Scanner',
@@ -265,7 +277,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onOpenToolsHub,
   onOpenSpecificTool,
   onOpenForm,
-  onOpenSmartForm,
+  onOpenSevaDesk,
   onOpenGuides,
   onOpenGuideById
 }) => {
@@ -432,7 +444,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 {t.home.heroKicker}
               </p>
 
-              <h1 className="font-editorial text-[clamp(2.2rem,4.4vw,3.65rem)] font-bold leading-[1.12] tracking-tight text-white [text-wrap:balance]">
+              <h1 className="font-editorial text-[clamp(2rem,4vw,3.35rem)] font-extrabold leading-[1.26] tracking-normal text-white [text-wrap:balance]">
                 {t.home.heroTitle}
               </h1>
 
@@ -526,14 +538,24 @@ export const HomePage: React.FC<HomePageProps> = ({
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 )}
-                {onOpenSmartForm && (
+                {toolsEnabled && (
                   <button
                     type="button"
-                    onClick={onOpenSmartForm}
+                    onClick={() => onOpenSpecificTool('farmer-id')}
+                    className="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl bg-emerald-500/90 hover:bg-emerald-400 text-slate-950 text-sm font-extrabold transition-colors cursor-pointer whitespace-nowrap shadow-md"
+                  >
+                    <Sprout className="w-4 h-4" />
+                    <span>फार्मर ID कार्ड</span>
+                  </button>
+                )}
+                {onOpenSevaDesk && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenSevaDesk('ledger')}
                     className="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-sm font-bold transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <FileUp className="w-4 h-4 text-amber-300" />
-                    <span>नवीन फॉर्म अपलोड</span>
+                    <Briefcase className="w-4 h-4 text-amber-300" />
+                    <span>सेवा डेस्क प्रो</span>
                   </button>
                 )}
                 {formCards.length > 0 && (
@@ -840,6 +862,85 @@ export const HomePage: React.FC<HomePageProps> = ({
         </section>
       )}
 
+      {/* 6B. SEVA DESK PRO — DAILY CENTER UTILITIES */}
+      {onOpenSevaDesk && (
+        <section className="max-w-[1280px] mx-auto w-full px-4 sm:px-6 lg:px-8 py-12 sm:py-14">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
+            <div>
+              <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+                नवीन केंद्र स्टुडिओ सुविधा
+              </p>
+              <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mt-0.5">
+                सेवा डेस्क प्रो — दैनंदिन कामासाठी मोफत टूल्स
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenSevaDesk('ledger')}
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-900 dark:text-amber-300 hover:underline cursor-pointer self-start sm:self-auto whitespace-nowrap"
+            >
+              <span>संपूर्ण सेवा डेस्क उघडा</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              {
+                tab: 'ledger' as const,
+                title: 'काम रजिस्टर व पावती',
+                desc: 'दैनिक ग्राहकांची नोंद, बाकी हिशोब, Excel डाउनलोड आणि तात्काळ पावती प्रिंट.',
+                icon: Receipt
+              },
+              {
+                tab: 'ratecard' as const,
+                title: 'दरपत्रक पोस्टर प्रिंट',
+                desc: 'तुमच्या केंद्राच्या नावासह सेवा शुल्क यादी बनवून A4 लॅमिनेशन पोस्टर प्रिंट करा.',
+                icon: ClipboardList
+              },
+              {
+                tab: 'checklist' as const,
+                title: 'कागदपत्र चेकलिस्ट',
+                desc: 'ST/OBC, उत्पन्न, पॅन, लाडकी बहीण कागदपत्रांची यादी एका क्लिकमध्ये WhatsApp वर पाठवा.',
+                icon: MessageSquareText
+              },
+              {
+                tab: 'calculators' as const,
+                title: 'वय व ७/१२ क्षेत्रफळ',
+                desc: 'नोकरी अर्जासाठी अचूक वय आणि हेक्टर, एकर, गुंठा, चौ.फूट झटपट मोजमाप.',
+                icon: Calculator
+              }
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.tab}
+                  type="button"
+                  onClick={() => onOpenSevaDesk(item.tab)}
+                  className="group text-left p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-amber-400 dark:hover:border-amber-500 transition-colors cursor-pointer flex flex-col justify-between gap-4"
+                >
+                  <div className="space-y-2.5">
+                    <div className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-amber-400 text-amber-400 dark:text-slate-950 flex items-center justify-center">
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <h3 className="font-bold text-sm sm:text-[15px] text-slate-900 dark:text-white leading-snug">
+                      {item.title}
+                    </h3>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                      {item.desc}
+                    </p>
+                  </div>
+                  <div className="inline-flex items-center gap-1 text-xs font-bold text-slate-900 dark:text-amber-300 group-hover:translate-x-0.5 transition-transform">
+                    <span>उघडा</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* 7. DEPARTMENT-FILTERED OFFICIAL FORMS DIRECTORY */}
       {formCards.length > 0 && (
         <section
@@ -857,14 +958,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                 </h2>
               </div>
               <div className="flex flex-wrap items-center gap-4 self-start sm:self-auto">
-                {onOpenSmartForm && (
+                {onOpenSevaDesk && (
                   <button
                     type="button"
-                    onClick={onOpenSmartForm}
+                    onClick={() => onOpenSevaDesk('checklist')}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg brand-btn text-xs font-bold cursor-pointer whitespace-nowrap"
                   >
-                    <FileUp className="w-3.5 h-3.5" />
-                    <span>नवीन फॉर्म अपलोड करा (PDF / Word)</span>
+                    <MessageSquareText className="w-3.5 h-3.5" />
+                    <span>कागदपत्र चेकलिस्ट (WhatsApp)</span>
                   </button>
                 )}
                 <button

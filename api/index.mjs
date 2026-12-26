@@ -2101,14 +2101,14 @@ export default async function handler(req, res) {
       }
     }
 
-    // 17. POST /api/ai/parse-form (Convert uploaded PDF/Word/Image/Text form into fillable typed A4 template)
-    if (pathname === '/api/ai/parse-form') {
+    // 17. POST /api/ai/parse-farmer-pdf (Extract Maharashtra AgriStack Farmer Registration Form + photo box)
+    if (pathname === '/api/ai/parse-farmer-pdf') {
       if (method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
-      if (!enforceAiRateLimit(req, res, 'parse-form', 12, 60)) return;
+      if (!enforceAiRateLimit(req, res, 'parse-farmer-pdf', 20, 120)) return;
       const ai = getGeminiClient();
       if (!ai) {
         return sendJson(res, 503, {
-          error: 'AI फॉर्म विश्लेषक सर्व्हरवर सक्रिय नाही. कृपया सर्व्हर Environment मध्ये GEMINI_API_KEY सेट करा.',
+          error: 'AI Farmer PDF वाचक सेवा सर्व्हरवर सक्रिय नाही. कृपया सर्व्हर Environment मध्ये GEMINI_API_KEY सेट करा.',
         });
       }
       let body = {};
@@ -2120,48 +2120,48 @@ export default async function handler(req, res) {
           error: tooLarge ? 'फाईल खूप मोठी आहे (कमाल 6MB).' : 'Invalid JSON body',
         });
       }
-
-      const fileName = clampStr(body.fileName || '', 120).trim();
-      const extractedText = clampStr(body.extractedText || '', 14000).trim();
-      const hasImage = typeof body.imageBase64 === 'string' && body.imageBase64.trim().length > 0;
-      const parsedMedia = hasImage
-        ? parseDataUrlOrBase64(body.imageBase64, body.mimeType || 'image/jpeg')
+      const parsedMedia = parseDataUrlOrBase64(body.imageBase64, body.mimeType || 'image/jpeg');
+      if (!parsedMedia) {
+        return sendJson(res, 400, { error: 'कृपया वैध Farmer Registration PDF किंवा JPG/PNG फोटो पाठवा.' });
+      }
+      const datePageMedia = body.datePageBase64
+        ? parseDataUrlOrBase64(body.datePageBase64, body.datePageMimeType || 'image/jpeg')
         : null;
 
-      if (!parsedMedia && !extractedText) {
-        return sendJson(res, 400, {
-          error: 'कृपया वैध PDF, Word (.docx), मजकूर किंवा फॉर्मचा फोटो अपलोड करा.',
-        });
-      }
-
-      const inputParts = [];
-      if (parsedMedia) {
-        inputParts.push({
+      const inputParts = [
+        {
           type: parsedMedia.mimeType === 'application/pdf' ? 'document' : 'image',
           mime_type: parsedMedia.mimeType,
           data: parsedMedia.base64Data,
+        },
+      ];
+      if (datePageMedia && datePageMedia.mimeType !== 'application/pdf') {
+        inputParts.push({
+          type: 'image',
+          mime_type: datePageMedia.mimeType,
+          data: datePageMedia.base64Data,
         });
       }
-      const textPromptLines = [
-        'Analyze this uploaded form document and convert it into a clean, fillable, A4-printable digital form template.',
-        fileName ? `Source file name: ${fileName}` : '',
-        extractedText ? `Extracted document text:\n---\n${extractedText}\n---` : '',
-        'Preserve the ORIGINAL language (Marathi/Devanagari, Hindi, or English).',
-        'Extract ALL blanks, dotted lines, boxes, tables, and user-fillable entries as clean typed fields with short ASCII snake_case ids (e.g. applicant_name, mobile_no, village, date_of_birth, reason).',
-        'For formal paragraphs/declaration/affidavit text, include them inside sections[] and use {{field_id}} placeholders wherever user input belongs inline.',
-        'Include up to 30 concise fields and up to 6 clean sections.',
-        'Output strictly JSON matching the schema.',
-      ]
-        .filter(Boolean)
-        .join('\n');
-      inputParts.push({ type: 'text', text: textPromptLines });
+      inputParts.push({
+        type: 'text',
+        text:
+          'Extract ALL farmer registration details from this Maharashtra AgriStack / Indian Farmer Registration Form accurately (both English and Marathi Devanagari script exactly as printed). ' +
+          'CRITICAL RULES:\n' +
+          '1. For `farmerId`, read the exact Farmer ID number digits (NOT the Farmer enrollment number).\n' +
+          '2. For `aadhaar`, ONLY return digits if an Aadhaar number is visibly printed in the form; otherwise return empty string "". NEVER guess or invent Aadhaar digits.\n' +
+          '3. For `lands`, extract EVERY row of the Land Ownership Details table carefully: `gatNo` = S No. / Survey / Gat number, `khataNo` = S/S no. / Sub-division / Khata number, `totalArea` = Extent Total Area (trim trailing commas/spaces), `assignedArea` = Extent Assigned Area (trim trailing commas/spaces).\n' +
+          '4. Fix line-wrapped words cleanly (e.g. "MAHARAS HTRA" -> "MAHARASHTRA").\n' +
+          '5. Locate the rectangular `Farmer Photograph` portrait on Page 1 and return `photoBox` on a 0 to 1000 integer scale: `x` (left edge), `y` (top edge), `w` (width), `h` (height). Set `found: false` if no photograph is visible.\n' +
+          '6. If a second page image is attached, read the `Date:` printed on it into `registrationDate` (DD/MM/YYYY).\n' +
+          'Output strictly JSON matching the schema.',
+      });
 
       try {
         const interaction = await ai.interactions.create({
           model: GEMINI_MODEL,
           input: inputParts,
           system_instruction:
-            'You are a precision Indian government & office form digitizer specializing in Marathi (Devanagari), Hindi, and English PDF, Word, and scanned paper forms. Convert blank lines/boxes into well-typed editable form fields and keep formal official body paragraphs crisp and ready to print on A4 paper. Never fabricate personal data.',
+            'You are a precision data extractor for Maharashtra AgriStack Farmer Registration Forms (Marathi Devanagari + English). Extract exact printed values without hallucinating missing fields (keep missing fields empty string ""). Return tight bounding box coordinates (0-1000) for the Farmer Photograph.',
           generation_config: { thinking_level: 'low' },
           response_format: {
             type: 'text',
@@ -2169,89 +2169,149 @@ export default async function handler(req, res) {
             schema: {
               type: 'object',
               properties: {
-                title: { type: 'string', description: 'Exact official form title' },
-                subtitle: { type: 'string', description: 'Department, office name, or form number' },
-                category: { type: 'string', description: 'Short category like महसूल / कृषी / ग्रामपंचायत / कार्यालयीन / शैक्षणिक' },
-                headerNote: { type: 'string', description: 'Optional top reference note like प्रति, मा. तहसीलदार साहेब...' },
-                sections: {
+                isFarmerForm: { type: 'boolean' },
+                farmerId: { type: 'string' },
+                enrollmentNo: { type: 'string' },
+                nameEn: { type: 'string' },
+                nameMr: { type: 'string' },
+                gender: { type: 'string' },
+                caste: { type: 'string' },
+                dob: { type: 'string' },
+                age: { type: 'string' },
+                identifierNameEn: { type: 'string' },
+                identifierNameMr: { type: 'string' },
+                mobile: { type: 'string' },
+                email: { type: 'string' },
+                aadhaar: { type: 'string' },
+                addressEn: { type: 'string' },
+                addressMr: { type: 'string' },
+                farmerType: { type: 'string' },
+                occupation: { type: 'string' },
+                registrationDate: { type: 'string' },
+                totalAreaHectare: { type: 'string' },
+                totalLands: { type: 'string' },
+                lands: {
                   type: 'array',
                   items: {
                     type: 'object',
                     properties: {
-                      heading: { type: 'string' },
-                      bodyText: { type: 'string', description: 'Formal body text; may embed {{field_id}} placeholders' },
+                      state: { type: 'string' },
+                      district: { type: 'string' },
+                      subDistrict: { type: 'string' },
+                      village: { type: 'string' },
+                      gatNo: { type: 'string' },
+                      khataNo: { type: 'string' },
+                      ownerName: { type: 'string' },
+                      ownerType: { type: 'string' },
+                      shareType: { type: 'string' },
+                      totalArea: { type: 'string' },
+                      assignedArea: { type: 'string' },
                     },
-                    required: ['heading', 'bodyText'],
+                    required: ['district', 'subDistrict', 'village', 'gatNo', 'khataNo', 'ownerName', 'ownerType', 'totalArea', 'assignedArea'],
                   },
                 },
-                fields: {
-                  type: 'array',
-                  items: {
-                    type: 'object',
-                    properties: {
-                      id: { type: 'string', description: 'Unique snake_case ASCII field key' },
-                      label: { type: 'string', description: 'Clear user-facing field label in source language' },
-                      type: { type: 'string', description: 'One of: text, textarea, date, number, select, checkbox' },
-                      placeholder: { type: 'string' },
-                      options: { type: 'array', items: { type: 'string' } },
-                      required: { type: 'boolean' },
-                    },
-                    required: ['id', 'label', 'type'],
+                photoBox: {
+                  type: 'object',
+                  properties: {
+                    found: { type: 'boolean' },
+                    x: { type: 'number' },
+                    y: { type: 'number' },
+                    w: { type: 'number' },
+                    h: { type: 'number' },
                   },
+                  required: ['found', 'x', 'y', 'w', 'h'],
                 },
-                footerNote: { type: 'string', description: 'Optional bottom declaration note or attachments checklist' },
-                signatureLabel: { type: 'string', description: 'Signature block label like अर्जदाराची स्वाक्षरी' },
               },
-              required: ['title', 'subtitle', 'category', 'headerNote', 'sections', 'fields', 'footerNote', 'signatureLabel'],
+              required: [
+                'isFarmerForm',
+                'farmerId',
+                'enrollmentNo',
+                'nameEn',
+                'nameMr',
+                'gender',
+                'caste',
+                'dob',
+                'age',
+                'identifierNameEn',
+                'identifierNameMr',
+                'mobile',
+                'email',
+                'aadhaar',
+                'addressEn',
+                'addressMr',
+                'farmerType',
+                'occupation',
+                'registrationDate',
+                'totalAreaHectare',
+                'totalLands',
+                'lands',
+                'photoBox',
+              ],
             },
           },
           store: false,
         });
 
         const raw = JSON.parse((interaction.output_text || '{}').trim());
-        const allowedTypes = new Set(['text', 'textarea', 'date', 'number', 'select', 'checkbox']);
-        const seenIds = new Set();
-        const fields = Array.isArray(raw?.fields)
-          ? raw.fields.slice(0, 40).map((f, idx) => {
-              let id = String(f?.id || `field_${idx + 1}`)
-                .toLowerCase()
-                .replace(/[^a-z0-9_]/g, '_')
-                .replace(/^_+|_+$/g, '') || `field_${idx + 1}`;
-              if (seenIds.has(id)) id = `${id}_${idx + 1}`;
-              seenIds.add(id);
-              const fType = allowedTypes.has(String(f?.type)) ? String(f.type) : 'text';
-              const options = Array.isArray(f?.options)
-                ? f.options.map((o) => clampStr(o, 60).trim()).filter(Boolean).slice(0, 12)
-                : undefined;
-              return {
-                id,
-                label: clampStr(f?.label || `माहिती ${idx + 1}`, 120).trim(),
-                type: fType,
-                placeholder: clampStr(f?.placeholder || '', 120).trim(),
-                options: fType === 'select' && options?.length ? options : undefined,
-                required: Boolean(f?.required),
-              };
-            })
-          : [];
-
-        const sections = Array.isArray(raw?.sections)
-          ? raw.sections.slice(0, 10).map((s) => ({
-              heading: clampStr(s?.heading || '', 160).trim(),
-              bodyText: clampStr(s?.bodyText || '', 4000).trim(),
+        const cleanArea = (val) => String(val ?? '').replace(/[,\s]+$/g, '').trim();
+        const lands = Array.isArray(raw?.lands)
+          ? raw.lands.slice(0, 25).map((row) => ({
+              state: clampStr(String(row?.state || 'MAHARASHTRA').replace(/\s+/g, ''), 40),
+              district: clampStr(row?.district, 60).trim(),
+              subDistrict: clampStr(row?.subDistrict, 60).trim(),
+              village: clampStr(row?.village, 80).trim(),
+              gatNo: clampStr(row?.gatNo, 40).trim(),
+              khataNo: clampStr(row?.khataNo, 40).trim(),
+              ownerName: clampStr(row?.ownerName, 120).trim(),
+              ownerType: clampStr(row?.ownerType, 30).trim(),
+              shareType: clampStr(row?.shareType, 30).trim(),
+              totalArea: clampStr(cleanArea(row?.totalArea), 30),
+              assignedArea: clampStr(cleanArea(row?.assignedArea), 30),
             }))
           : [];
 
+        const rawBox = raw?.photoBox;
+        const bx = Number(rawBox?.x ?? 0);
+        const by = Number(rawBox?.y ?? 0);
+        const bw = Number(rawBox?.w ?? 0);
+        const bh = Number(rawBox?.h ?? 0);
+        const photoBox =
+          rawBox?.found && bw > 15 && bh > 20 && bx >= 0 && by >= 0 && bx < 980 && by < 980
+            ? {
+                found: true,
+                x: Math.max(0, Math.min(1, bx / 1000)),
+                y: Math.max(0, Math.min(1, by / 1000)),
+                w: Math.max(0.02, Math.min(1 - bx / 1000, bw / 1000)),
+                h: Math.max(0.02, Math.min(1 - by / 1000, bh / 1000)),
+              }
+            : { found: false, x: 0, y: 0, w: 0, h: 0 };
+
         return sendJson(res, 200, {
           ok: true,
-          template: {
-            title: clampStr(raw?.title || fileName || 'नवीन डिजिटल फॉर्म', 180).trim(),
-            subtitle: clampStr(raw?.subtitle || '', 220).trim(),
-            category: clampStr(raw?.category || 'कस्टम फॉर्म', 60).trim(),
-            headerNote: clampStr(raw?.headerNote || '', 600).trim(),
-            sections,
-            fields,
-            footerNote: clampStr(raw?.footerNote || '', 1000).trim(),
-            signatureLabel: clampStr(raw?.signatureLabel || 'अर्जदाराची स्वाक्षरी', 80).trim(),
+          result: {
+            isFarmerForm: Boolean(raw?.isFarmerForm),
+            farmerId: clampStr(raw?.farmerId, 40).replace(/\s+/g, '').trim(),
+            enrollmentNo: clampStr(raw?.enrollmentNo, 60).trim(),
+            nameEn: clampStr(raw?.nameEn, 120).trim(),
+            nameMr: clampStr(raw?.nameMr, 120).trim(),
+            gender: clampStr(raw?.gender, 20).trim(),
+            caste: clampStr(raw?.caste, 30).trim(),
+            dob: clampStr(raw?.dob, 30).trim(),
+            age: clampStr(raw?.age, 10).trim(),
+            identifierNameEn: clampStr(raw?.identifierNameEn, 120).trim(),
+            identifierNameMr: clampStr(raw?.identifierNameMr, 120).trim(),
+            mobile: clampStr(String(raw?.mobile || '').replace(/\D+/g, ''), 15),
+            email: clampStr(raw?.email, 120).trim(),
+            aadhaar: clampStr(String(raw?.aadhaar || '').replace(/\D+/g, ''), 12),
+            addressEn: clampStr(raw?.addressEn, 240).trim(),
+            addressMr: clampStr(raw?.addressMr, 240).trim(),
+            farmerType: clampStr(raw?.farmerType, 40).trim(),
+            occupation: clampStr(raw?.occupation, 100).trim(),
+            registrationDate: clampStr(raw?.registrationDate, 30).trim(),
+            totalAreaHectare: clampStr(cleanArea(raw?.totalAreaHectare), 30),
+            totalLands: clampStr(raw?.totalLands || String(lands.length || ''), 10),
+            lands,
+            photoBox,
           },
           model: GEMINI_MODEL,
         });

@@ -51,8 +51,10 @@ import { PdfSignEditStudio, PdfSignEditMode } from './PdfSignEditStudio';
 import { PdfOrganizeProStudio, PdfOrganizeProMode } from './PdfOrganizeProStudio';
 import { PdfConvertProStudio, PdfConvertProMode } from './PdfConvertProStudio';
 import { ShippingLabelCropperTool, ShippingPlatform } from './ShippingLabelCropperTool';
+import { FarmerIdCardStudio } from './FarmerIdCardStudio';
 
 export type DigitalToolType =
+  | 'farmer-id'
   | 'pvc-crop'
   | 'passport'
   | 'photo-sig-joiner'
@@ -235,6 +237,7 @@ const SECTION_META: Record<
 
 const TOOLS_CATALOG: ToolDefinition[] = [
   // Essential & Seva
+  { id: 'farmer-id', section: 'seva', name: 'Farmer ID Card Studio', sub: 'AgriStack PDF → Pro PVC कार्ड', keywords: 'farmer id card agristack pdf shetkari gat khata area aadhaar pvc kisan', feeKey: 'pvcCropFee' },
   { id: 'doc-scanner', section: 'seva', name: 'AI Document Crop / Scanner', sub: 'ऑटो सरळ, ID Front-Back व A4', keywords: 'ai document crop scanner camscanner xerox aadhaar id front back a4 straighten deskew', feeKey: 'docScannerFee' },
   { id: 'pvc-crop', section: 'seva', name: 'PVC Auto Crop', sub: 'Front व Back स्मार्ट कार्ड', keywords: 'pvc auto crop aadhar pan voter id card', feeKey: 'pvcCropFee' },
   { id: 'passport', section: 'seva', name: 'Passport Photo', sub: '4×6 व A4 फोटो शीट', keywords: 'passport photo sheet print', feeKey: 'passportFee' },
@@ -344,9 +347,10 @@ const CATEGORY_TABS: Array<{ id: ToolCategory; label: string }> = [
 
 const FAVORITES_STORAGE_KEY = 'mauli_favorite_tools_v1';
 const RECENT_STORAGE_KEY = 'mauli_recent_tools_v1';
-const DEFAULT_FAVORITES: DigitalToolType[] = ['doc-scanner', 'pvc-crop', 'pdf-compress', 'passport'];
+const DEFAULT_FAVORITES: DigitalToolType[] = ['farmer-id', 'doc-scanner', 'pvc-crop', 'pdf-compress'];
 
 const NEXT_STEP_MAP: Partial<Record<DigitalToolType, DigitalToolType[]>> = {
+  'farmer-id': ['pvc-crop', 'doc-scanner', 'bill-receipt-maker'],
   'doc-scanner': ['pdf-compress', 'jpg-to-pdf', 'pvc-crop'],
   'pvc-crop': ['doc-scanner', 'passport', 'bill-receipt-maker'],
   passport: ['bg-remover', 'photo-sig-joiner', 'photo-print-sheet'],
@@ -585,6 +589,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
 
   const renderActiveTool = () => {
     switch (activeTool) {
+      case 'farmer-id': return <FarmerIdCardStudio />;
       case 'pvc-crop': return <PvcCardMakerTool />;
       case 'passport': return <PassportPhotoMakerTool />;
       case 'photo-sig-joiner': return <PhotoSignatureJoinerTool />;

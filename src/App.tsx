@@ -58,7 +58,7 @@ import { SchemeGuidesModal } from './components/LegalModals/SchemeGuidesModal';
 import { FormPdfDownloadModal } from './components/FormPdfDownloadModal';
 import { FormRequestModal } from './components/FormRequestModal';
 import { CustomerPortalModal } from './components/CustomerPortalModal';
-import { SmartFormStudioModal } from './components/SmartFormStudioModal';
+import { SevaDeskProModal, SevaDeskTab } from './components/SevaDeskProModal';
 import { AdSenseBanner } from './components/AdSenseBanner';
 import { Footer } from './components/Footer';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -116,7 +116,7 @@ import {
   Columns2,
   Wrench,
   CheckCircle2,
-  FileUp
+  Briefcase
 } from 'lucide-react';
 
 const LOCAL_STORAGE_FORM_KEY = 'st_caste_form_data_draft_v4';
@@ -374,7 +374,8 @@ export default function App() {
   const [termsDefaultTab, setTermsDefaultTab] = useState<'terms' | 'disclaimer' | 'about'>('terms');
   const [isSchemeGuidesModalOpen, setIsSchemeGuidesModalOpen] = useState(false);
   const [isFormRequestModalOpen, setIsFormRequestModalOpen] = useState(false);
-  const [isSmartFormOpen, setIsSmartFormOpen] = useState(false);
+  const [isSevaDeskOpen, setIsSevaDeskOpen] = useState(false);
+  const [sevaDeskInitialTab, setSevaDeskInitialTab] = useState<SevaDeskTab>('ledger');
   const [isCustomerPortalOpen, setIsCustomerPortalOpen] = useState(false);
   const [customerAccount, setCustomerAccount] = useState<CustomerAccountRecord | null>(null);
   const [isCustomerSubVerified, setIsCustomerSubVerified] = useState(false);
@@ -1450,7 +1451,10 @@ export default function App() {
             }
             handleCategoryChange('ST_CASTE');
           }}
-          onOpenSmartForm={() => setIsSmartFormOpen(true)}
+          onOpenSevaDesk={() => {
+            setSevaDeskInitialTab('ledger');
+            setIsSevaDeskOpen(true);
+          }}
           onPrintAll={() => handlePrintRequest(true)}
           onLoadDemo={handleLoadDemo}
           onReset={handleReset}
@@ -1532,7 +1536,10 @@ export default function App() {
               onOpenToolsHub={(section, search) => handleOpenToolsHub(section || 'all', search || '')}
               onOpenSpecificTool={handleOpenSpecificTool}
               onOpenForm={handleCategoryChange}
-              onOpenSmartForm={() => setIsSmartFormOpen(true)}
+              onOpenSevaDesk={(tab) => {
+                setSevaDeskInitialTab(tab || 'ledger');
+                setIsSevaDeskOpen(true);
+              }}
               onOpenGuides={() => {
                 setSelectedGuideId(undefined);
                 setIsSchemeGuidesModalOpen(true);
@@ -1673,12 +1680,15 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setIsSmartFormOpen(true)}
+                  onClick={() => {
+                    setSevaDeskInitialTab('ledger');
+                    setIsSevaDeskOpen(true);
+                  }}
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap"
-                  title="कोणताही नवीन PDF / Word / फोटो फॉर्म अपलोड करून टाइप करा"
+                  title="काम रजिस्टर, पावती, दरपत्रक, चेकलिस्ट व कॅल्क्युलेटर"
                 >
-                  <FileUp className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">नवीन फॉर्म अपलोड</span>
+                  <Briefcase className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">सेवा डेस्क प्रो</span>
                 </button>
                 <button
                   type="button"
@@ -2517,9 +2527,10 @@ export default function App() {
         onClose={() => setIsFormRequestModalOpen(false)}
       />
 
-      <SmartFormStudioModal
-        isOpen={isSmartFormOpen}
-        onClose={() => setIsSmartFormOpen(false)}
+      <SevaDeskProModal
+        isOpen={isSevaDeskOpen}
+        onClose={() => setIsSevaDeskOpen(false)}
+        initialTab={sevaDeskInitialTab}
       />
 
       <CustomerPortalModal

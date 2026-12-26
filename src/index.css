@@ -124,7 +124,10 @@
 }
 
 .font-editorial {
-  font-family: 'Eczar', 'Tiro Devanagari Marathi', 'Noto Serif Devanagari', Georgia, serif;
+  font-family: 'Mukta', 'Noto Sans Devanagari', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  letter-spacing: 0.005em;
+  line-height: 1.3;
+  text-rendering: optimizeLegibility;
 }
 
 .studio-dot-grid {
@@ -392,11 +395,11 @@
     background: #ffffff !important;
   }
 
-  body.printing-custom-form .print-document-root {
+  body.printing-seva-desk .print-document-root {
     display: none !important;
   }
 
-  body.printing-custom-form .custom-form-print-portal {
+  body.printing-seva-desk .seva-print-portal {
     display: block !important;
     width: 100% !important;
     margin: 0 !important;
@@ -405,6 +408,6 @@
   }
 }
 
-.custom-form-print-portal {
+.seva-print-portal {
   display: none;
 }
