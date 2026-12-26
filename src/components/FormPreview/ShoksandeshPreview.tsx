@@ -96,27 +96,23 @@ const ShoksandeshCard: React.FC<{ data: ShoksandeshData }> = ({ data }) => {
       </div>
 
       {/* Photo + Deceased Info */}
-      <div className="flex flex-col items-center text-center gap-1">
-        <div
-          className={`${photoBoxSize} border-2 border-black p-0.5 bg-white flex items-center justify-center overflow-hidden shrink-0`}
-        >
-          {data.photoUrl ? (
+      <div className={`flex flex-col items-center text-center ${data.photoUrl ? 'gap-1' : isSix ? 'gap-1.5 my-1' : isFour ? 'gap-2 my-1.5' : isTwo ? 'gap-2.5 my-2' : 'gap-4 my-3'}`}>
+        {data.photoUrl && (
+          <div
+            className={`${photoBoxSize} border-2 border-black p-0.5 bg-white flex items-center justify-center overflow-hidden shrink-0`}
+          >
             <img
               src={data.photoUrl}
               alt="फोटो"
               className="w-full h-full object-cover"
               style={{ filter: photoFilter }}
             />
-          ) : (
-            <div className="w-full h-full border border-dashed border-slate-500 flex items-center justify-center text-[9px] text-slate-500 font-bold text-center px-1">
-              फोटो
-            </div>
-          )}
-        </div>
+          </div>
+        )}
 
         <div className={`${bodySize} font-bold`}>{data.introLine}</div>
         <div
-          className={`${nameSize} font-black leading-tight px-2 py-0.5 border-y border-black w-full`}
+          className={`${nameSize} font-black leading-tight px-2 ${data.photoUrl ? 'py-0.5' : isSix ? 'py-1' : 'py-1.5'} border-y border-black w-full`}
           style={{ fontFamily: `"${data.headingFontFamily}", "Rozha One", serif` }}
         >
           {data.deceasedName || 'कै. ______________________'}

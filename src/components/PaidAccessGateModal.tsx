@@ -637,7 +637,7 @@ export const PaidAccessGateModal: React.FC<PaidAccessGateModalProps> = ({
                     <span>२. सबस्क्रिप्शन प्लॅन निवडा</span>
                   </h4>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     {/* Monthly */}
                     <div
                       onClick={() => setRegPlan('monthly')}
@@ -681,20 +681,6 @@ export const PaidAccessGateModal: React.FC<PaidAccessGateModalProps> = ({
                       <div className="text-[11px] font-black text-amber-900">वार्षिक</div>
                       <div className="text-base font-black text-amber-700 font-mono">₹{planPrices.yearly}</div>
                       <div className="text-[10px] text-slate-600 mt-0.5 font-bold">१ वर्ष (३६५ दिवस)</div>
-                    </div>
-
-                    {/* Lifetime */}
-                    <div
-                      onClick={() => setRegPlan('lifetime')}
-                      className={`p-3 rounded-xl border-2 transition-all cursor-pointer text-center ${
-                        regPlan === 'lifetime'
-                          ? 'border-purple-500 bg-purple-50 ring-2 ring-purple-400/30'
-                          : 'border-slate-200 bg-white hover:border-slate-300'
-                      }`}
-                    >
-                      <div className="text-[11px] font-bold text-purple-900">लाइफटाईम</div>
-                      <div className="text-base font-black text-purple-700 font-mono">₹{planPrices.lifetime}</div>
-                      <div className="text-[10px] text-purple-600 mt-0.5">कायमस्वरूपी</div>
                     </div>
                   </div>
                 </div>

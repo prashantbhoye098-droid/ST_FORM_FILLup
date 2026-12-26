@@ -29,6 +29,16 @@ import { AiTranslatorTool } from './AiTranslatorTool';
 import { GovDraftSuiteTool } from './GovDraftSuiteTool';
 import { BillReceiptMakerTool, RateCardMakerTool } from './BusinessBillingTools';
 import { SmartCalculatorsTool, FormChecklistValidatorTool, MarathiTypingTool } from './SmartUtilitiesSuite';
+import { InvitationMakerTool } from './InvitationMakerTool';
+import { SignatureCleanerTool } from './SignatureCleanerTool';
+import { BondPaperPrinterTool } from './BondPaperPrinterTool';
+import { DailyCashbookTool } from './DailyCashbookTool';
+import { GovComplaintPackTool } from './GovComplaintPackTool';
+import { EnvelopeTokenPrinterTool } from './EnvelopeTokenPrinterTool';
+import { PdfSignEditStudio, PdfSignEditMode } from './PdfSignEditStudio';
+import { PdfOrganizeProStudio, PdfOrganizeProMode } from './PdfOrganizeProStudio';
+import { PdfConvertProStudio, PdfConvertProMode } from './PdfConvertProStudio';
+import { ShippingLabelCropperTool, ShippingPlatform } from './ShippingLabelCropperTool';
 
 export type DigitalToolType =
   | 'pvc-crop'
@@ -80,7 +90,51 @@ export type DigitalToolType =
   | 'rate-card-maker'
   | 'smart-calculators'
   | 'form-checklist-validator'
-  | 'marathi-typing-tool';
+  | 'marathi-typing-tool'
+  | 'invitation-maker'
+  | 'signature-cleaner'
+  | 'bond-paper-printer'
+  | 'daily-cashbook'
+  | 'gov-complaint-pack'
+  | 'envelope-token-printer'
+  | 'pdf-compress-text'
+  | 'pdf-compress-20kb'
+  | 'pdf-compress-50kb'
+  | 'pdf-compress-100kb'
+  | 'pdf-compress-200kb'
+  | 'pdf-compress-500kb'
+  | 'pdf-compress-1mb'
+  | 'pdf-compress-2mb'
+  | 'pdf-compress-5mb'
+  | 'pdf-merge-compress'
+  | 'word-to-pdf'
+  | 'excel-to-pdf'
+  | 'pdf-to-excel'
+  | 'pdf-ocr'
+  | 'ppt-to-pdf'
+  | 'ppt-viewer'
+  | 'epub-to-pdf'
+  | 'pdf-to-epub'
+  | 'pdf-edit'
+  | 'pdf-sign'
+  | 'pdf-fill-form'
+  | 'pdf-add-image'
+  | 'pdf-highlight'
+  | 'pdf-redact'
+  | 'pdf-verify-sign'
+  | 'pdf-rearrange'
+  | 'pdf-delete-pages'
+  | 'pdf-rotate-pages'
+  | 'pdf-page-size'
+  | 'pdf-n-up'
+  | 'pdf-bates'
+  | 'pdf-contrast'
+  | 'pdf-bw'
+  | 'pdf-word-count'
+  | 'pdf-crop-image'
+  | 'meesho-label-crop'
+  | 'flipkart-label-crop'
+  | 'amazon-label-crop';
 
 type ToolSection = 'seva' | 'photo' | 'creative' | 'pdf' | 'image' | 'utility';
 type ToolCategory = 'all' | ToolSection;
@@ -187,6 +241,10 @@ const TOOLS_CATALOG: ToolDefinition[] = [
   { id: 'gov-draft-suite', section: 'seva', name: 'सरकारी मसुदे (Domicile/EWS)', sub: 'रहिवासी, NCL, भाडेकरार व ७/१२', keywords: 'domicile ews ncl non creamy layer rent agreement farmer satbara pikvima varas', feeKey: 'creativeStudioFee' },
   { id: 'bill-receipt-maker', section: 'seva', name: 'Bill / पावती मेकर', sub: 'GST / Non-GST ग्राहक बिल PDF', keywords: 'bill receipt invoice gst paavti shop csc', feeKey: 'creativeStudioFee' },
   { id: 'rate-card-maker', section: 'seva', name: 'सेवा दरपत्रक पोस्टर', sub: 'दुकानाचे A4 रेट कार्ड PNG', keywords: 'rate card poster darpatrak shop price list', feeKey: 'creativeStudioFee' },
+  { id: 'bond-paper-printer', section: 'seva', name: 'बॉण्ड पेपर प्रिंट सेटअप', sub: '₹१०० / ₹५०० / ई-स्टॅम्प कॅलिब्रेशन', keywords: 'bond stamp paper 100 500 e-stamp affidavit print setup calibration', feeKey: 'creativeStudioFee' },
+  { id: 'daily-cashbook', section: 'seva', name: 'स्मार्ट दैनिक कॅशबुक', sub: 'उत्पन्न, खर्च, उधारी वही व WhatsApp', keywords: 'daily cashbook udhar khata ledger account hisob whatsapp', feeKey: 'utilitiesFee' },
+  { id: 'gov-complaint-pack', section: 'seva', name: 'RTI व तक्रार अर्ज संच', sub: 'RTI, पोलीस गहाळ, वीजबिल व बँक KYC', keywords: 'rti complaint police missing lost document msedcl vijbil bank kyc', feeKey: 'creativeStudioFee' },
+  { id: 'envelope-token-printer', section: 'seva', name: 'टपाल पाकीट व टोकन स्लिप', sub: 'DL/A5 लेबल व ग्राहक जॉब पावती', keywords: 'envelope label post token job slip receipt customer', feeKey: 'creativeStudioFee' },
 
   // Photo Print Tools
   { id: 'bg-remover', section: 'photo', name: 'Remove BG', sub: 'White / Blue / Transparent', keywords: 'remove bg background eraser', feeKey: 'bgRemoverFee' },
@@ -194,29 +252,69 @@ const TOOLS_CATALOG: ToolDefinition[] = [
   { id: 'notary-photo', section: 'photo', name: 'Notary Photo Maker', sub: 'गोल नोटरी स्टॅम्प व तारीख', keywords: 'notary photo maker stamp attested', feeKey: 'photoPrintFee' },
   { id: 'joint-photo', section: 'photo', name: 'Joint Photo Maker', sub: 'पती-पत्नी / कुटुंब २-फोटो', keywords: 'joint photo maker couple family kyc pf', feeKey: 'photoPrintFee' },
   { id: 'photo-sig-joiner', section: 'photo', name: 'Photo & Signature Join', sub: 'नाव-तारीख DOP व सही', keywords: 'photo signature dop name date joiner', feeKey: 'photoSigJoinerFee' },
+  { id: 'signature-cleaner', section: 'photo', name: 'स्वाक्षरी व ठसा क्लीनर', sub: 'Transparent PNG व PAN/SSC KB', keywords: 'signature thumb cleaner transparent png pan mahadbt ssc police bharati sahi', feeKey: 'photoSigJoinerFee' },
 
   // Creative Design Studio
+  { id: 'invitation-maker', section: 'creative', name: 'रंगीत निमंत्रण पत्रिका', sub: 'लग्न, वाढदिवस, बारसे व वास्तूशांती', keywords: 'lagna patrika invitation card wedding birthday engagement naming vastu satyanarayan marathi colorful', feeKey: 'creativeStudioFee' },
   { id: 'resume-maker', section: 'creative', name: 'Pro Resume Maker', sub: '२-कॉलम ATS-फ्रेंडली CV PDF', keywords: 'resume cv maker biodata job', feeKey: 'creativeStudioFee' },
   { id: 'marriage-biodata', section: 'creative', name: 'Marriage Biodata', sub: 'फोटो व बॉर्डरसह विवाह परिचय', keywords: 'marriage biodata maker vivah marathi', feeKey: 'creativeStudioFee' },
   { id: 'id-card-maker', section: 'creative', name: 'Pro ID Maker', sub: 'CR80 PVC ओळखपत्र तयार', keywords: 'pro id card maker school employee', feeKey: 'creativeStudioFee' },
   { id: 'application-maker', section: 'creative', name: 'Application Maker', sub: 'तयार मराठी शासकीय अर्ज', keywords: 'application maker arj leave bank ration', feeKey: 'creativeStudioFee' },
   { id: 'poster-maker', section: 'creative', name: 'Shop Poster Maker', sub: 'दुकानाचे प्रमोशन व WhatsApp पोस्टर', keywords: 'shop poster promotion banner maker', feeKey: 'creativeStudioFee' },
 
-  // Smart PDF Tools
-  { id: 'jpg-to-pdf', section: 'pdf', name: 'JPG To PDF', sub: 'फोटो एकत्र करून A4 PDF', keywords: 'jpg png image to pdf convert', feeKey: 'jpgToPdfFee' },
-  { id: 'pdf-to-jpg', section: 'pdf', name: 'PDF To JPG', sub: 'पाने हाय-क्वालिटी इमेज करा', keywords: 'pdf to jpg image png convert', feeKey: 'pdfToJpgFee' },
-  { id: 'pdf-merge-split', section: 'pdf', name: 'Merge, Split & Delete PDF', sub: 'जोडा, वेगळे करा, फिरवा', keywords: 'merge split delete organize rotate pdf page', feeKey: 'pdfMergeSplitFee' },
-  { id: 'pdf-compress', section: 'pdf', name: 'Compress PDF', sub: '50–100 KB पर्यंत कमी करा', keywords: 'compress pdf reduce kb mahadbt', feeKey: 'pdfCompressFee' },
-  { id: 'pdf-increase', section: 'pdf', name: 'PDF Size Increaser', sub: 'आवश्यक किमान KB वाढवा', keywords: 'increase pdf size kb', feeKey: 'pdfIncreaseFee' },
-  { id: 'pdf-merge-image', section: 'pdf', name: 'Merge PDF & Image', sub: 'PDF आणि फोटो एकत्र जोडा', keywords: 'merge pdf image combine', feeKey: 'pdfProFee' },
-  { id: 'pdf-crop', section: 'pdf', name: 'Crop PDF Page', sub: 'बाहेरील मार्जिन कट करा', keywords: 'crop pdf page trim margin', feeKey: 'pdfProFee' },
-  { id: 'pdf-page-number', section: 'pdf', name: 'Add Page Number', sub: 'सुबक पान क्रमांक जोडा', keywords: 'add page number pdf', feeKey: 'pdfProFee' },
-  { id: 'pdf-watermark', section: 'pdf', name: 'Add Watermark', sub: 'मराठी/इंग्रजी वॉटरमार्क', keywords: 'add watermark stamp pdf', feeKey: 'pdfProFee' },
+  // Smart PDF Tools — Pro+ Suite
+  { id: 'pdf-compress', section: 'pdf', name: 'Compress PDF (Pro+)', sub: '20KB ते 10MB अचूक टार्गेट स्लायडर', keywords: 'compress pdf reduce resize kb mb 20kb 25kb 30kb 40kb 50kb 100kb 150kb 200kb 250kb 300kb 400kb 500kb 1mb 2mb 3mb 4mb 5mb 10mb mahadbt', feeKey: 'pdfCompressFee' },
+  { id: 'pdf-compress-text', section: 'pdf', name: 'Compress PDF (Keeps Text)', sub: 'शब्द सिलेक्टेबल ठेवून लहान करा', keywords: 'compress pdf keeps text selectable lossless optimize', feeKey: 'pdfCompressFee' },
+  { id: 'pdf-compress-20kb', section: 'pdf', name: 'Compress PDF to 20KB', sub: 'सही / ID स्कॅन 20KB खाली', keywords: 'compress pdf to 20kb 25kb 30kb 40kb under', feeKey: 'pdfCompressFee' },
+  { id: 'pdf-compress-50kb', section: 'pdf', name: 'Compress PDF to 50KB', sub: 'सरकारी अर्जासाठी 50KB खाली', keywords: 'compress pdf to 50kb under mahadbt', feeKey: 'pdfCompressFee' },
+  { id: 'pdf-compress-100kb', section: 'pdf', name: 'Compress PDF to 100KB', sub: 'नोकरी / प्रवेश फॉर्मसाठी 100KB', keywords: 'compress pdf to 100kb 150kb under job', feeKey: 'pdfCompressFee' },
+  { id: 'pdf-compress-200kb', section: 'pdf', name: 'Compress PDF to 200KB', sub: 'सर्वाधिक वापरली जाणारी 200KB मर्यादा', keywords: 'compress pdf to 200kb 250kb 300kb under', feeKey: 'pdfCompressFee' },
+  { id: 'pdf-compress-500kb', section: 'pdf', name: 'Compress PDF to 500KB', sub: 'ई-मेल व ऑनलाईन फॉर्मसाठी 500KB', keywords: 'compress pdf to 500kb 400kb under email', feeKey: 'pdfCompressFee' },
+  { id: 'pdf-compress-1mb', section: 'pdf', name: 'Compress PDF to 1MB', sub: 'मोठी PDF 1MB खाली करा', keywords: 'compress pdf to 1mb resize mb', feeKey: 'pdfCompressFee' },
+  { id: 'pdf-compress-2mb', section: 'pdf', name: 'Compress PDF to 2MB', sub: 'क्वालिटी न घालवता 2MB/3MB', keywords: 'compress pdf to 2mb 3mb 4mb resize mb', feeKey: 'pdfCompressFee' },
+  { id: 'pdf-compress-5mb', section: 'pdf', name: 'Compress PDF to 5MB / 10MB', sub: 'प्रचंड मोठ्या PDF 5MB/10MB खाली', keywords: 'compress pdf to 5mb 10mb large pdf', feeKey: 'pdfCompressFee' },
+  { id: 'pdf-increase', section: 'pdf', name: 'Increase PDF Size (KB→MB)', sub: '100KB, 500KB, 1MB सुरक्षित वाढवा', keywords: 'increase pdf size kb mb bigger', feeKey: 'pdfIncreaseFee' },
+  { id: 'pdf-merge-split', section: 'pdf', name: 'Merge & Split PDF (Pro+)', sub: 'मर्ज, रेंज स्प्लिट, रोटेट व ZIP', keywords: 'merge split extract pages rotate zip pdf', feeKey: 'pdfMergeSplitFee' },
+  { id: 'pdf-merge-compress', section: 'pdf', name: 'Merge & Compress PDF', sub: 'एकत्र जोडा आणि अचूक KB मध्ये आणा', keywords: 'merge and compress pdf combine shrink size', feeKey: 'pdfMergeSplitFee' },
+  { id: 'pdf-merge-image', section: 'pdf', name: 'Merge PDF & Image', sub: 'PDF आणि फोटो एकत्र जोडा', keywords: 'merge pdf image combine jpg', feeKey: 'pdfProFee' },
+  { id: 'jpg-to-pdf', section: 'pdf', name: 'Image / JPG to PDF', sub: 'फोटो एकत्र करून A4 PDF', keywords: 'jpg png image to pdf convert', feeKey: 'jpgToPdfFee' },
+  { id: 'pdf-to-jpg', section: 'pdf', name: 'PDF to JPG / PNG (Pro+)', sub: 'HD DPI, रेंज व सर्व पाने ZIP', keywords: 'pdf to jpg image png convert zip dpi', feeKey: 'pdfToJpgFee' },
+  { id: 'word-to-pdf', section: 'pdf', name: 'Word to PDF (.docx)', sub: 'ऑफलाईन स्वच्छ Word → PDF', keywords: 'word docx doc odt rtf to pdf convert', feeKey: 'pdfProFee' },
+  { id: 'excel-to-pdf', section: 'pdf', name: 'Excel to PDF (.xlsx)', sub: 'सर्व कॉलम एका पानावर बसवून PDF', keywords: 'excel xlsx xls csv to pdf convert', feeKey: 'pdfProFee' },
+  { id: 'pdf-to-excel', section: 'pdf', name: 'PDF to Excel (.xlsx)', sub: 'PDF तक्ते थेट Excel मध्ये काढा', keywords: 'pdf to excel xlsx csv table extract', feeKey: 'pdfProFee' },
+  { id: 'pdf-to-text', section: 'pdf', name: 'PDF to Text / Word', sub: '.TXT व Word (.doc) काढा', keywords: 'pdf to text word doc extract editable', feeKey: 'pdfProFee' },
+  { id: 'text-to-pdf', section: 'pdf', name: 'Text to PDF', sub: 'मराठी युनिकोड ते A4 PDF', keywords: 'text csv md to pdf unicode', feeKey: 'pdfProFee' },
+  { id: 'ppt-to-pdf', section: 'pdf', name: 'PowerPoint to PDF', sub: '.pptx स्लाईड्स थेट PDF करा', keywords: 'powerpoint ppt pptx to pdf slides', feeKey: 'pdfProFee' },
+  { id: 'ppt-viewer', section: 'pdf', name: 'PPT Viewer (ऑनलाईन)', sub: 'PowerPoint शिवाय स्लाईड्स पहा', keywords: 'ppt pptx viewer present slides online', feeKey: 'pdfProFee' },
+  { id: 'epub-to-pdf', section: 'pdf', name: 'EPUB to PDF', sub: 'ई-बुक प्रिंटयोग्य PDF करा', keywords: 'epub to pdf ebook convert', feeKey: 'pdfProFee' },
+  { id: 'pdf-to-epub', section: 'pdf', name: 'PDF to EPUB', sub: 'PDF पासून .EPUB ई-बुक बनवा', keywords: 'pdf to epub ebook reader convert', feeKey: 'pdfProFee' },
+  { id: 'pdf-ocr', section: 'pdf', name: 'OCR PDF (मराठी/हिंदी/ENG)', sub: 'स्कॅन PDF मधील अक्षरे वाचा', keywords: 'ocr pdf scanned searchable marathi hindi english text', feeKey: 'pdfProFee' },
+  { id: 'pdf-word-count', section: 'pdf', name: 'Count Words in PDF', sub: 'शब्द, अक्षरे व वाचन वेळ मोजा', keywords: 'count words characters pdf stats', feeKey: 'pdfProFee' },
+  { id: 'pdf-edit', section: 'pdf', name: 'Edit PDF Online (Pro+)', sub: 'मजकूर, सही, फोटो, हायलाईट व रिडॅक्ट', keywords: 'edit pdf online editor text image annotate', feeKey: 'pdfProFee' },
+  { id: 'pdf-sign', section: 'pdf', name: 'Sign PDF (स्वाक्षरी)', sub: 'ड्रॉ, टाईप किंवा अपलोड करून सही', keywords: 'sign pdf signature draw type stamp', feeKey: 'pdfProFee' },
+  { id: 'pdf-fill-form', section: 'pdf', name: 'Fill PDF Form', sub: 'मजकूर, ✓ टिक, तारीख व सही भरा', keywords: 'fill pdf form checkbox tick text date', feeKey: 'pdfProFee' },
+  { id: 'pdf-add-image', section: 'pdf', name: 'Add Image / Stamp to PDF', sub: 'फोटो, लोगो किंवा शिक्का बसवा', keywords: 'add image logo stamp opacity pdf', feeKey: 'pdfProFee' },
+  { id: 'pdf-highlight', section: 'pdf', name: 'PDF Highlighter', sub: 'आवडत्या रंगात मजकूर हायलाईट करा', keywords: 'pdf highlighter color mark text', feeKey: 'pdfProFee' },
+  { id: 'pdf-redact', section: 'pdf', name: 'PDF Redactor', sub: 'गोपनीय भाग कायमचा काळा करा', keywords: 'pdf redact black out remove sensitive permanent', feeKey: 'pdfProFee' },
+  { id: 'pdf-watermark', section: 'pdf', name: 'PDF Watermark', sub: 'मराठी/इंग्रजी वॉटरमार्क स्टॅम्प', keywords: 'add watermark stamp pdf preview', feeKey: 'pdfProFee' },
+  { id: 'pdf-verify-sign', section: 'pdf', name: 'Verify Signed PDF', sub: 'स्वाक्षरी चिन्ह व SHA-256 तपासा', keywords: 'verify signed pdf signature hash integrity', feeKey: 'pdfProFee' },
+  { id: 'pdf-contrast', section: 'pdf', name: 'PDF Contrast Editor', sub: 'फिकट स्कॅन उजळवा व गडद करा', keywords: 'pdf contrast brighten sharpen faded scan', feeKey: 'pdfProFee' },
+  { id: 'pdf-bw', section: 'pdf', name: 'PDF to Black & White', sub: 'ग्रेस्केल किंवा शुद्ध B&W झेरॉक्स', keywords: 'pdf black and white grayscale bw xerox', feeKey: 'pdfProFee' },
+  { id: 'pdf-rearrange', section: 'pdf', name: 'Rearrange PDF Pages', sub: 'पानांचा क्रम बदला व सेव्ह करा', keywords: 'rearrange reorder organize pdf pages', feeKey: 'pdfProFee' },
+  { id: 'pdf-delete-pages', section: 'pdf', name: 'Delete PDF Pages', sub: 'नको असलेली पाने काढून टाका', keywords: 'delete remove pdf pages', feeKey: 'pdfProFee' },
+  { id: 'pdf-rotate-pages', section: 'pdf', name: 'Rotate PDF Pages', sub: 'एकच किंवा सर्व पाने 90° फिरवा', keywords: 'rotate turn pdf pages 90 180', feeKey: 'pdfProFee' },
+  { id: 'pdf-crop', section: 'pdf', name: 'Crop PDF Page', sub: 'बाहेरील मार्जिन कट करा', keywords: 'crop pdf page trim margin single', feeKey: 'pdfProFee' },
+  { id: 'pdf-crop-image', section: 'pdf', name: 'Crop Image from PDF', sub: 'पानातून फोटो कट करून PNG घ्या', keywords: 'crop image picture from pdf cut png', feeKey: 'pdfProFee' },
+  { id: 'pdf-page-size', section: 'pdf', name: 'Change PDF Page Size', sub: 'A4, Letter, Legal, A3 किंवा A5', keywords: 'change pdf page size a4 letter legal a3 a5', feeKey: 'pdfProFee' },
+  { id: 'pdf-n-up', section: 'pdf', name: 'Multiple Pages Per Sheet', sub: '2, 4, 6 किंवा 9 पाने एका शीटवर', keywords: 'multiple pages per sheet 2 pages n-up print', feeKey: 'pdfProFee' },
+  { id: 'pdf-page-number', section: 'pdf', name: 'Add Page Number', sub: 'सुबक पान क्रमांक जोडा', keywords: 'add page number pdf style position', feeKey: 'pdfProFee' },
+  { id: 'pdf-bates', section: 'pdf', name: 'Bates Numbering PDF', sub: 'कोर्ट व लीगल कामासाठी Bates क्र.', keywords: 'bates numbering pdf legal prefix start number', feeKey: 'pdfProFee' },
   { id: 'pdf-extract-images', section: 'pdf', name: 'Extract PDF Images', sub: 'सर्व पाने ZIP मध्ये काढा', keywords: 'extract pdf images zip', feeKey: 'pdfProFee' },
-  { id: 'pdf-to-text', section: 'pdf', name: 'PDF to Text / Word', sub: '.TXT व Word (.doc) काढा', keywords: 'pdf to text word doc extract', feeKey: 'pdfProFee' },
-  { id: 'text-to-pdf', section: 'pdf', name: 'Text / CSV to PDF', sub: 'मराठी युनिकोड ते A4 PDF', keywords: 'text csv md to pdf unicode', feeKey: 'pdfProFee' },
   { id: 'pdf-unlock', section: 'pdf', name: 'Unlock PDF', sub: 'पासवर्डने लॉक PDF उघडा', keywords: 'unlock pdf remove password aadhar', feeKey: 'pdfProFee' },
-  { id: 'pdf-protect', section: 'pdf', name: 'Protect PDF', sub: 'रीड-ओन्ली फ्लॅटन सुरक्षा', keywords: 'protect pdf flatten secure', feeKey: 'pdfProFee' },
+  { id: 'pdf-protect', section: 'pdf', name: 'Protect PDF', sub: 'रीड-ओन्ली फ्लॅटन सुरक्षा', keywords: 'protect pdf password flatten secure', feeKey: 'pdfProFee' },
+  { id: 'meesho-label-crop', section: 'pdf', name: 'Meesho Label Cropper', sub: '4×6 थर्मल किंवा A4 वर ४ लेबल्स', keywords: 'meesho shipping label cropper thermal 4x6 a4', feeKey: 'pdfProFee' },
+  { id: 'flipkart-label-crop', section: 'pdf', name: 'Flipkart Label Cropper', sub: 'अमर्यादित साईज Flipkart लेबल्स', keywords: 'flipkart shipping label cropper thermal 4x6 a4', feeKey: 'pdfProFee' },
+  { id: 'amazon-label-crop', section: 'pdf', name: 'Amazon Label Cropper', sub: 'Easy/Self Ship 4×6 + इनव्हॉईस वगळा', keywords: 'amazon easy ship self ship label cropper 4x6 invoice', feeKey: 'pdfProFee' },
 
   // Image Tools
   { id: 'img-compress', section: 'image', name: 'Compress Image (बॅच)', sub: 'JPG/PNG/WEBP + ZIP', keywords: 'compress image jpg png jpeg webp batch', feeKey: 'imageProFee' },
@@ -342,10 +440,51 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
       case 'poster-maker':
         return <CreativeDocsStudio mode={activeTool as CreativeDocMode} />;
       case 'pdf-compress': return <PdfCompressorTool />;
+      case 'pdf-compress-text': return <PdfCompressorTool initialMode="keeps-text" />;
+      case 'pdf-compress-20kb': return <PdfCompressorTool initialTargetKb={20} />;
+      case 'pdf-compress-50kb': return <PdfCompressorTool initialTargetKb={50} />;
+      case 'pdf-compress-100kb': return <PdfCompressorTool initialTargetKb={100} />;
+      case 'pdf-compress-200kb': return <PdfCompressorTool initialTargetKb={200} />;
+      case 'pdf-compress-500kb': return <PdfCompressorTool initialTargetKb={500} />;
+      case 'pdf-compress-1mb': return <PdfCompressorTool initialTargetKb={1024} />;
+      case 'pdf-compress-2mb': return <PdfCompressorTool initialTargetKb={2048} />;
+      case 'pdf-compress-5mb': return <PdfCompressorTool initialTargetKb={5120} />;
       case 'pdf-increase': return <PdfIncreaserTool />;
-      case 'pdf-merge-split': return <PdfMergeSplitTool />;
+      case 'pdf-merge-split': return <PdfMergeSplitTool initialMode="merge" />;
+      case 'pdf-merge-compress': return <PdfMergeSplitTool initialMode="merge-compress" />;
       case 'pdf-to-jpg': return <PdfToJpgTool />;
       case 'jpg-to-pdf': return <JpgToPdfTool />;
+      case 'pdf-edit':
+      case 'pdf-sign':
+      case 'pdf-fill-form':
+      case 'pdf-add-image':
+      case 'pdf-highlight':
+      case 'pdf-redact':
+      case 'pdf-verify-sign':
+        return <PdfSignEditStudio mode={activeTool as PdfSignEditMode} />;
+      case 'pdf-rearrange':
+      case 'pdf-delete-pages':
+      case 'pdf-rotate-pages':
+      case 'pdf-page-size':
+      case 'pdf-n-up':
+      case 'pdf-bates':
+      case 'pdf-contrast':
+      case 'pdf-bw':
+      case 'pdf-word-count':
+      case 'pdf-crop-image':
+        return <PdfOrganizeProStudio mode={activeTool as PdfOrganizeProMode} />;
+      case 'word-to-pdf':
+      case 'excel-to-pdf':
+      case 'pdf-to-excel':
+      case 'pdf-ocr':
+      case 'ppt-to-pdf':
+      case 'ppt-viewer':
+      case 'epub-to-pdf':
+      case 'pdf-to-epub':
+        return <PdfConvertProStudio mode={activeTool as PdfConvertProMode} />;
+      case 'meesho-label-crop': return <ShippingLabelCropperTool platform={'meesho' as ShippingPlatform} />;
+      case 'flipkart-label-crop': return <ShippingLabelCropperTool platform={'flipkart' as ShippingPlatform} />;
+      case 'amazon-label-crop': return <ShippingLabelCropperTool platform={'amazon' as ShippingPlatform} />;
       case 'pdf-merge-image':
       case 'pdf-crop':
       case 'pdf-page-number':
@@ -378,6 +517,12 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
       case 'smart-calculators': return <SmartCalculatorsTool />;
       case 'form-checklist-validator': return <FormChecklistValidatorTool />;
       case 'marathi-typing-tool': return <MarathiTypingTool />;
+      case 'invitation-maker': return <InvitationMakerTool />;
+      case 'signature-cleaner': return <SignatureCleanerTool />;
+      case 'bond-paper-printer': return <BondPaperPrinterTool />;
+      case 'daily-cashbook': return <DailyCashbookTool />;
+      case 'gov-complaint-pack': return <GovComplaintPackTool />;
+      case 'envelope-token-printer': return <EnvelopeTokenPrinterTool />;
       default:
         return <DocumentScannerTool />;
     }

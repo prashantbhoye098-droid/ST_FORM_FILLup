@@ -786,6 +786,87 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     return `https://wa.me/${waNum}?text=${encodeURIComponent(text)}`;
   };
 
+  const renderPlanPriceEditorCard = () => (
+    <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h5 className="font-extrabold text-xs sm:text-sm text-indigo-950 flex items-center gap-1.5">
+            <Crown className="w-4 h-4 text-amber-500" />
+            <span>सबस्क्रिप्शन प्लॅन किंमती बदला (Edit Plans)</span>
+          </h5>
+          <p className="text-[11px] text-indigo-800/80">
+            ग्राहक लॉगिन व MixPay पेमेंटमध्ये दिसणाऱ्या मासिक, त्रैमासिक आणि वार्षिक प्लॅनच्या किंमती येथून बदला.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={isSaving}
+          onClick={() => void handleSave()}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-2xs cursor-pointer disabled:opacity-60"
+        >
+          <Save className="w-3.5 h-3.5" />
+          <span>{isSaving ? 'सेव्ह होत आहे...' : 'किंमती सेव्ह करा'}</span>
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div className="bg-white p-3 rounded-xl border border-indigo-200/80 space-y-1">
+          <label className="block font-bold text-slate-700">मासिक प्लॅन (३० दिवस) - ₹</label>
+          <input
+            type="number"
+            min={1}
+            max={100000}
+            value={draft.payment.monthlyPlanPrice}
+            onChange={(e) => {
+              const val = Math.max(1, Number(e.target.value) || 0);
+              setDraft((prev) => ({
+                ...prev,
+                payment: { ...prev.payment, monthlyPlanPrice: val }
+              }));
+            }}
+            className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-mono font-black text-slate-900"
+          />
+        </div>
+
+        <div className="bg-white p-3 rounded-xl border border-indigo-200/80 space-y-1">
+          <label className="block font-bold text-slate-700">त्रैमासिक प्लॅन (९० दिवस) - ₹</label>
+          <input
+            type="number"
+            min={1}
+            max={100000}
+            value={draft.payment.quarterlyPlanPrice || 499}
+            onChange={(e) => {
+              const val = Math.max(1, Number(e.target.value) || 0);
+              setDraft((prev) => ({
+                ...prev,
+                payment: { ...prev.payment, quarterlyPlanPrice: val }
+              }));
+            }}
+            className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-mono font-black text-slate-900"
+          />
+        </div>
+
+        <div className="bg-amber-50 p-3 rounded-xl border border-amber-300 space-y-1">
+          <label className="block font-bold text-amber-950">वार्षिक प्लॅन (३६५ दिवस) - ₹</label>
+          <input
+            type="number"
+            min={1}
+            max={200000}
+            value={draft.payment.yearlyPlanPrice}
+            onChange={(e) => {
+              const val = Math.max(1, Number(e.target.value) || 0);
+              setDraft((prev) => ({
+                ...prev,
+                payment: { ...prev.payment, yearlyPlanPrice: val }
+              }));
+            }}
+            className="w-full bg-white border border-amber-300 rounded-lg px-3 py-1.5 text-sm font-mono font-black text-amber-900"
+          />
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xs p-3 sm:p-5 no-print animate-fade-in">
       <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full overflow-hidden border border-slate-200 flex flex-col max-h-[92vh]">
@@ -1542,6 +1623,8 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                       येथून तुम्ही संपूर्ण पोर्टलची पेमेंट सिस्टीम एका बटनाने चालू (ON) किंवा बंद (OFF) करू शकता.
                     </p>
                   </div>
+
+                  {renderPlanPriceEditorCard()}
 
                   {/* MASTER PAYMENT BOX (ON / OFF) */}
                   <div className={`p-4 sm:p-5 rounded-2xl border-2 transition-all ${
@@ -2699,7 +2782,6 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                             <option value="monthly">मासिक (३० दिवस) - ₹{draft.payment.monthlyPlanPrice}</option>
                             <option value="quarterly">त्रैमासिक (९० दिवस) - ₹{draft.payment.quarterlyPlanPrice || 499}</option>
                             <option value="yearly">वार्षिक (१ वर्ष) - ₹{draft.payment.yearlyPlanPrice}</option>
-                            <option value="lifetime">लाइफटाईम (कायमस्वरूपी) - ₹{draft.payment.lifetimePlanPrice || 2999}</option>
                           </select>
                         </div>
                       </div>
@@ -2979,6 +3061,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
 
                   {/* Online Self-Registered Customers (Firebase Auth + MixPay Auto-Activation) */}
                   <div className="pt-4 border-t border-slate-200 space-y-3">
+                    {renderPlanPriceEditorCard()}
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <h5 className="font-extrabold text-xs text-indigo-900 uppercase tracking-wider flex items-center gap-1.5">

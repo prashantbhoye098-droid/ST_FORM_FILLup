@@ -172,7 +172,7 @@ export const ShoksandeshTab: React.FC<ShoksandeshTabProps> = ({ data, onChange }
         <div className="flex items-center justify-between">
           <h3 className="font-black text-xs text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
             <Camera className="w-3.5 h-3.5" />
-            <span>फोटो व Black & White सेटिंग</span>
+            <span>फोटो (ऐच्छिक)</span>
           </h3>
           {data.photoUrl && (
             <button
@@ -186,10 +186,10 @@ export const ShoksandeshTab: React.FC<ShoksandeshTabProps> = ({ data, onChange }
         </div>
         <label className="block p-3 border-2 border-dashed border-slate-400 rounded-lg text-center cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800">
           <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
-            {data.photoUrl ? 'फोटो बदलण्यासाठी क्लिक करा ✓' : 'कै. व्यक्तीचा फोटो अपलोड करा'}
+            {data.photoUrl ? 'फोटो बदलण्यासाठी क्लिक करा ✓' : 'कै. व्यक्तीचा फोटो अपलोड करा (ऐच्छिक)'}
           </span>
-          <span className="text-[10px] text-slate-500 dark:text-slate-400">
-            किंवा फोटो थेट येथे ड्रॅग-अँड-ड्रॉप करा
+          <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">
+            फोटो अपलोड न केल्यास पत्रिकेत फोटोची चौकट दिसणार नाही
           </span>
           <input
             type="file"
@@ -199,45 +199,49 @@ export const ShoksandeshTab: React.FC<ShoksandeshTabProps> = ({ data, onChange }
           />
         </label>
 
-        <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
-          <input
-            type="checkbox"
-            checked={data.photoGrayscale}
-            onChange={(e) => onChange({ photoGrayscale: e.target.checked })}
-          />
-          <span>फोटो Black & White (B&W प्रिंटसाठी स्पष्ट)</span>
-        </label>
+        {data.photoUrl && (
+          <>
+            <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={data.photoGrayscale}
+                onChange={(e) => onChange({ photoGrayscale: e.target.checked })}
+              />
+              <span>फोटो Black & White (B&W प्रिंटसाठी स्पष्ट)</span>
+            </label>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <div className="flex justify-between text-[10px] font-bold text-slate-600 dark:text-slate-400">
-              <span>Contrast</span>
-              <span>{data.photoContrast}%</span>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <div className="flex justify-between text-[10px] font-bold text-slate-600 dark:text-slate-400">
+                  <span>Contrast</span>
+                  <span>{data.photoContrast}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={70}
+                  max={160}
+                  value={data.photoContrast}
+                  onChange={(e) => onChange({ photoContrast: Number(e.target.value) })}
+                  className="w-full"
+                />
+              </div>
+              <div>
+                <div className="flex justify-between text-[10px] font-bold text-slate-600 dark:text-slate-400">
+                  <span>Brightness</span>
+                  <span>{data.photoBrightness}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={70}
+                  max={150}
+                  value={data.photoBrightness}
+                  onChange={(e) => onChange({ photoBrightness: Number(e.target.value) })}
+                  className="w-full"
+                />
+              </div>
             </div>
-            <input
-              type="range"
-              min={70}
-              max={160}
-              value={data.photoContrast}
-              onChange={(e) => onChange({ photoContrast: Number(e.target.value) })}
-              className="w-full"
-            />
-          </div>
-          <div>
-            <div className="flex justify-between text-[10px] font-bold text-slate-600 dark:text-slate-400">
-              <span>Brightness</span>
-              <span>{data.photoBrightness}%</span>
-            </div>
-            <input
-              type="range"
-              min={70}
-              max={150}
-              value={data.photoBrightness}
-              onChange={(e) => onChange({ photoBrightness: Number(e.target.value) })}
-              className="w-full"
-            />
-          </div>
-        </div>
+          </>
+        )}
       </div>
 
       {/* Text Content */}

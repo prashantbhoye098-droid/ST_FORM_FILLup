@@ -505,6 +505,176 @@ export const ToolLogoIcon: React.FC<ToolLogoProps> = ({ toolId, className = 'w-1
           <rect x="16" y="31" width="24" height="6" rx="2" fill="#7c3aed" stroke={S} strokeWidth="1.6" />
         </svg>
       );
+    case 'invitation-maker':
+      return (
+        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+          <rect x="8" y="10" width="40" height="36" rx="6" fill="#9f1239" stroke={S} strokeWidth="2.2" />
+          <rect x="12" y="14" width="32" height="28" rx="3" fill="none" stroke="#fde68a" strokeWidth="1.8" strokeDasharray="3 2" />
+          <circle cx="28" cy="24" r="5.5" fill="#fde68a" stroke="#7f1d1d" strokeWidth="1.4" />
+          <path d="M25.5 24 L28 21 L30.5 24 L28 27 Z" fill="#dc2626" />
+          <line x1="18" y1="34" x2="38" y2="34" stroke="#fde68a" strokeWidth="2.4" strokeLinecap="round" />
+          <line x1="22" y1="39" x2="34" y2="39" stroke="#fcd34d" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      );
+    case 'signature-cleaner':
+      return (
+        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+          <rect x="7" y="13" width="42" height="30" rx="5" fill="#eff6ff" stroke={S} strokeWidth="2.2" />
+          <path d="M13 33 C17 20 22 36 26 26 C29 19 32 34 36 28 C39 24 41 31 44 27" fill="none" stroke="#1d4ed8" strokeWidth="2.6" strokeLinecap="round" />
+          <line x1="12" y1="37" x2="44" y2="37" stroke="#94a3b8" strokeWidth="1.5" strokeDasharray="3 2" />
+          <path d="M40 9 L42 13 L46 15 L42 17 L40 21 L38 17 L34 15 L38 13 Z" fill="#f59e0b" stroke={S} strokeWidth="1.2" />
+        </svg>
+      );
+    case 'bond-paper-printer':
+      return (
+        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+          <rect x="11" y="6" width="34" height="44" rx="4" fill="#fffbeb" stroke={S} strokeWidth="2.2" />
+          <rect x="11" y="6" width="34" height="16" rx="3" fill="#f59e0b" stroke={S} strokeWidth="2" />
+          <text x="28" y="17" textAnchor="middle" fill="#451a03" fontSize="9" fontWeight="900">₹100</text>
+          <line x1="17" y1="29" x2="39" y2="29" stroke="#78350f" strokeWidth="2" strokeLinecap="round" />
+          <line x1="17" y1="35" x2="39" y2="35" stroke="#a16207" strokeWidth="2" strokeLinecap="round" />
+          <line x1="17" y1="41" x2="32" y2="41" stroke="#a16207" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+    case 'daily-cashbook':
+      return (
+        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+          <rect x="10" y="7" width="36" height="42" rx="5" fill="#d1fae5" stroke={S} strokeWidth="2.2" />
+          <rect x="10" y="7" width="9" height="42" rx="3" fill="#059669" stroke={S} strokeWidth="1.8" />
+          <circle cx="32" cy="24" r="9.5" fill="#ffffff" stroke="#059669" strokeWidth="2" />
+          <text x="32" y="28.5" textAnchor="middle" fill="#047857" fontSize="13" fontWeight="900">₹</text>
+          <line x1="23" y1="39" x2="41" y2="39" stroke="#047857" strokeWidth="2.4" strokeLinecap="round" />
+        </svg>
+      );
+    case 'gov-complaint-pack':
+      return (
+        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+          <rect x="11" y="7" width="34" height="42" rx="4" fill="#eef2ff" stroke={S} strokeWidth="2.2" />
+          <rect x="17" y="13" width="22" height="6" rx="2" fill="#4338ca" />
+          <line x1="17" y1="25" x2="39" y2="25" stroke="#475569" strokeWidth="2" strokeLinecap="round" />
+          <line x1="17" y1="31" x2="35" y2="31" stroke="#64748b" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="36" cy="39" r="7" fill="#dc2626" stroke={S} strokeWidth="1.8" />
+          <text x="36" y="42" textAnchor="middle" fill="#ffffff" fontSize="7" fontWeight="900">RTI</text>
+        </svg>
+      );
+    case 'envelope-token-printer':
+      return (
+        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+          <rect x="7" y="12" width="42" height="28" rx="4" fill="#e0f2fe" stroke={S} strokeWidth="2.2" />
+          <path d="M8 14 L28 29 L48 14" fill="none" stroke="#0284c7" strokeWidth="2.4" strokeLinejoin="round" />
+          <rect x="26" y="30" width="24" height="16" rx="3" fill="#0891b2" stroke={S} strokeWidth="1.8" />
+          <text x="38" y="41" textAnchor="middle" fill="#ffffff" fontSize="7.5" fontWeight="900">T-101</text>
+        </svg>
+      );
+    case 'pdf-compress-text':
+    case 'pdf-compress-20kb':
+    case 'pdf-compress-50kb':
+    case 'pdf-compress-100kb':
+    case 'pdf-compress-200kb':
+    case 'pdf-compress-500kb':
+    case 'pdf-compress-1mb':
+    case 'pdf-compress-2mb':
+    case 'pdf-compress-5mb': {
+      const tag =
+        toolId === 'pdf-compress-text' ? 'TXT' :
+        toolId === 'pdf-compress-20kb' ? '20K' :
+        toolId === 'pdf-compress-50kb' ? '50K' :
+        toolId === 'pdf-compress-100kb' ? '100K' :
+        toolId === 'pdf-compress-200kb' ? '200K' :
+        toolId === 'pdf-compress-500kb' ? '500K' :
+        toolId === 'pdf-compress-1mb' ? '1MB' :
+        toolId === 'pdf-compress-2mb' ? '2MB' : '5MB';
+      return (
+        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+          <path d="M13 6 H35 L44 15 V48 H13 Z" fill="#fef2f2" stroke={S} strokeWidth="2.2" strokeLinejoin="round" />
+          <path d="M35 6 V15 H44" fill="#fca5a5" stroke={S} strokeWidth="1.8" />
+          <path d="M28 17 V25 M23 21 L28 26 L33 21" fill="none" stroke="#dc2626" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
+          <rect x="15" y="31" width="26" height="12" rx="3" fill={toolId === 'pdf-compress-text' ? '#4f46e5' : '#059669'} stroke={S} strokeWidth="1.6" />
+          <text x="28" y="40" textAnchor="middle" fill="#fff" fontSize="8" fontWeight="900">{tag}</text>
+        </svg>
+      );
+    }
+    case 'pdf-merge-compress':
+      return <DualDocIcon leftLabel="MRG" leftColor="#ef4444" rightLabel="KB" rightColor="#059669" />;
+    case 'word-to-pdf':
+      return <DualDocIcon leftLabel="DOC" leftColor="#2563eb" rightLabel="PDF" rightColor="#ef4444" />;
+    case 'excel-to-pdf':
+      return <DualDocIcon leftLabel="XLS" leftColor="#16a34a" rightLabel="PDF" rightColor="#ef4444" />;
+    case 'pdf-to-excel':
+      return <DualDocIcon leftLabel="PDF" leftColor="#ef4444" rightLabel="XLS" rightColor="#16a34a" />;
+    case 'ppt-to-pdf':
+    case 'ppt-viewer':
+      return <DualDocIcon leftLabel="PPT" leftColor="#ea580c" rightLabel={toolId === 'ppt-viewer' ? 'VIEW' : 'PDF'} rightColor="#ef4444" />;
+    case 'epub-to-pdf':
+      return <DualDocIcon leftLabel="EPUB" leftColor="#7c3aed" rightLabel="PDF" rightColor="#ef4444" />;
+    case 'pdf-to-epub':
+      return <DualDocIcon leftLabel="PDF" leftColor="#ef4444" rightLabel="EPUB" rightColor="#7c3aed" />;
+    case 'pdf-ocr':
+      return (
+        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+          <rect x="10" y="8" width="36" height="40" rx="5" fill="#f5f3ff" stroke={S} strokeWidth="2.2" />
+          <path d="M15 28 H41" stroke="#7c3aed" strokeWidth="2.8" strokeLinecap="round" />
+          <text x="28" y="23" textAnchor="middle" fill="#4c1d95" fontSize="11" fontWeight="900">अ A</text>
+          <text x="28" y="40" textAnchor="middle" fill="#6d28d9" fontSize="8" fontWeight="900">OCR</text>
+        </svg>
+      );
+    case 'pdf-edit':
+    case 'pdf-sign':
+    case 'pdf-fill-form':
+    case 'pdf-add-image':
+    case 'pdf-highlight':
+    case 'pdf-redact':
+    case 'pdf-verify-sign':
+      return (
+        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+          <rect x="10" y="7" width="32" height="42" rx="4" fill={toolId === 'pdf-redact' ? '#f1f5f9' : '#eef2ff'} stroke={S} strokeWidth="2.2" />
+          {toolId === 'pdf-redact' ? (
+            <rect x="15" y="22" width="22" height="8" rx="1" fill="#0f172a" />
+          ) : toolId === 'pdf-highlight' ? (
+            <rect x="15" y="22" width="22" height="8" rx="1" fill="#facc15" />
+          ) : toolId === 'pdf-verify-sign' ? (
+            <circle cx="26" cy="28" r="9" fill="#bbf7d0" stroke="#15803d" strokeWidth="2.2" />
+          ) : (
+            <path d="M16 32 C20 22 24 34 29 25 C32 21 35 30 37 28" fill="none" stroke="#1d4ed8" strokeWidth="2.4" strokeLinecap="round" />
+          )}
+          <path d="M34 39 L47 26 L51 30 L38 43 L32 45 Z" fill="#f59e0b" stroke={S} strokeWidth="1.8" strokeLinejoin="round" />
+        </svg>
+      );
+    case 'pdf-rearrange':
+    case 'pdf-delete-pages':
+    case 'pdf-rotate-pages':
+    case 'pdf-page-size':
+    case 'pdf-n-up':
+    case 'pdf-bates':
+    case 'pdf-contrast':
+    case 'pdf-bw':
+    case 'pdf-word-count':
+    case 'pdf-crop-image':
+      return (
+        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+          <rect x="9" y="9" width="17" height="17" rx="3" fill={toolId === 'pdf-bw' ? '#334155' : '#99f6e4'} stroke={S} strokeWidth="2" />
+          <rect x="30" y="9" width="17" height="17" rx="3" fill={toolId === 'pdf-bw' ? '#e2e8f0' : '#bae6fd'} stroke={S} strokeWidth="2" />
+          <rect x="9" y="30" width="17" height="17" rx="3" fill={toolId === 'pdf-bates' ? '#fde68a' : '#fef3c7'} stroke={S} strokeWidth="2" />
+          <rect x="30" y="30" width="17" height="17" rx="3" fill={toolId === 'pdf-delete-pages' ? '#fee2e2' : '#ddd6fe'} stroke={S} strokeWidth="2" />
+        </svg>
+      );
+    case 'meesho-label-crop':
+    case 'flipkart-label-crop':
+    case 'amazon-label-crop': {
+      const bg = toolId === 'meesho-label-crop' ? '#fce7f3' : toolId === 'flipkart-label-crop' ? '#dbeafe' : '#fef3c7';
+      const bar = toolId === 'meesho-label-crop' ? '#be185d' : toolId === 'flipkart-label-crop' ? '#1d4ed8' : '#d97706';
+      const lbl = toolId === 'meesho-label-crop' ? 'MSHO' : toolId === 'flipkart-label-crop' ? 'FLPK' : 'AMZN';
+      return (
+        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+          <rect x="9" y="9" width="38" height="38" rx="5" fill={bg} stroke={S} strokeWidth="2.2" strokeDasharray="5 2" />
+          <rect x="14" y="14" width="28" height="11" rx="2" fill={bar} />
+          <text x="28" y="22.5" textAnchor="middle" fill="#fff" fontSize="7.5" fontWeight="900">{lbl}</text>
+          {[16, 20, 25, 29, 34, 38].map((x, idx) => (
+            <line key={x} x1={x} y1="30" x2={x} y2="41" stroke={S} strokeWidth={idx % 2 === 0 ? 2.6 : 1.5} />
+          ))}
+        </svg>
+      );
+    }
     default:
       return (
         <svg viewBox="0 0 56 56" className={className} aria-hidden="true">

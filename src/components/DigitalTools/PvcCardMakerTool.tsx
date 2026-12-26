@@ -21,7 +21,6 @@ import {
   Copy,
   Trash2,
   Users,
-  Plus,
   ChevronLeft,
   ChevronRight,
   CheckCircle2
@@ -289,7 +288,7 @@ function readFileAsDataUrl(file: File): Promise<string> {
 }
 
 export const PvcCardMakerTool: React.FC = () => {
-  const [cardType, setCardType] = useState<string>('aadhaar');
+  const [cardType] = useState<string>('aadhaar');
   const activePreset = useMemo(
     () => GOV_CARD_PRESETS.find((p) => p.id === cardType) || GOV_CARD_PRESETS[0],
     [cardType]
@@ -1485,46 +1484,6 @@ export const PvcCardMakerTool: React.FC = () => {
         </div>
       </div>
 
-      {/* All Indian Gov ID Card Selector Strip */}
-      <div className="px-5 py-3 bg-slate-50 border-b border-slate-200">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-semibold text-slate-700">
-            भारतीय शासकीय ID कार्ड निवडा (सर्व फाईल्ससाठी प्रीसेट)
-          </span>
-          <span className="text-[11px] text-slate-500">{activePreset.label}</span>
-        </div>
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
-          {GOV_CARD_PRESETS.map((preset) => {
-            const active = cardType === preset.id;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => {
-                  setCardType(preset.id);
-                  setFrontTemplate(preset.frontBox);
-                  setBackTemplate(preset.backBox);
-                  setHasCustomTemplate(false);
-                  if (activeItem?.sourceImage && activeStep !== 'sheet') {
-                    placePresetBox(activeStep, preset.id);
-                  }
-                }}
-                className={`px-3 py-1.5 rounded-lg border text-left transition-colors shrink-0 cursor-pointer ${
-                  active
-                    ? 'bg-slate-900 border-slate-900 text-white'
-                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-400'
-                }`}
-              >
-                <div className="text-xs font-semibold whitespace-nowrap">{preset.shortLabel}</div>
-                <div className={`text-[10px] whitespace-nowrap ${active ? 'text-slate-300' : 'text-slate-500'}`}>
-                  {preset.sub}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
       {/* Multi-File Batch Queue Bar */}
       <div className="px-5 py-3 bg-indigo-50/60 border-b border-indigo-200 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1544,19 +1503,6 @@ export const PvcCardMakerTool: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer shadow-2xs transition-colors">
-              <Plus className="w-3.5 h-3.5" />
-              <span>अनेक फाईल्स निवडा (५+)</span>
-              <input
-                ref={fileInputRef}
-                type="file"
-                multiple
-                accept="application/pdf,image/*"
-                onChange={handleFileInputChange}
-                className="hidden"
-              />
-            </label>
-
             {unlockedCount > 0 && (
               <button
                 type="button"
@@ -1920,26 +1866,15 @@ export const PvcCardMakerTool: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                <label className="text-center text-slate-300 py-14 px-8 cursor-pointer max-w-md border-2 border-dashed border-slate-600 rounded-2xl hover:border-amber-400 transition-colors">
+                <div className="text-center text-slate-300 py-14 px-8 max-w-md border-2 border-dashed border-slate-600 rounded-2xl">
                   <CreditCard className="w-11 h-11 mx-auto mb-3 text-amber-400" />
                   <p className="text-sm font-bold text-white">
-                    एकाच वेळी १, ५ किंवा १०+ {activePreset.shortLabel} फाईल्स अपलोड करा
+                    एकाच वेळी १, ५ किंवा १०+ PVC कार्ड फाईल्स अपलोड करा
                   </p>
                   <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
-                    सर्व PDF / JPG / JPEG / PNG फाईल्स सिलेक्ट करा किंवा थेट येथे ड्रॅग-अँड-ड्रॉप करा. १ वेळा क्रॉप सेट केल्यावर सर्व व्यक्तींचे PVC कार्ड एका A4 पानावर ५-५ प्रमाणे आपोआप तयार होतील!
+                    उजव्या बाजूच्या अपलोड पॅनेलमधून PDF / JPG / JPEG / PNG फाईल्स निवडा किंवा थेट येथे ड्रॅग-अँड-ड्रॉप करा. १ वेळा क्रॉप सेट केल्यावर सर्व व्यक्तींचे PVC कार्ड एका A4 पानावर ५-५ प्रमाणे आपोआप तयार होतील!
                   </p>
-                  <span className="inline-flex items-center gap-1.5 mt-4 px-5 py-2.5 bg-amber-400 text-slate-950 rounded-lg text-xs font-black hover:bg-amber-300 shadow-md">
-                    <Upload className="w-4 h-4" />
-                    एक किंवा अनेक फाईल्स निवडा
-                  </span>
-                  <input
-                    type="file"
-                    multiple
-                    accept="application/pdf,image/*"
-                    onChange={handleFileInputChange}
-                    className="hidden"
-                  />
-                </label>
+                </div>
               )}
             </div>
 
@@ -1972,12 +1907,13 @@ export const PvcCardMakerTool: React.FC = () => {
             <label className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-indigo-300 hover:border-indigo-500 rounded-xl cursor-pointer bg-indigo-50/40 transition-colors text-center">
               <Upload className="w-5 h-5 text-indigo-700 mb-1.5" />
               <span className="text-xs font-bold text-indigo-950">
-                आणखी PVC फाईल्स जोडा (Multiple Select)
+                PDF / फोटो फाईल्स अपलोड करा (एक किंवा अनेक)
               </span>
               <span className="text-[11px] text-slate-600 mt-0.5">
                 PDF (पासवर्डसह), PNG, JPG, JPEG • ड्रॅग-अँड-ड्रॉप सपोर्ट
               </span>
               <input
+                ref={fileInputRef}
                 type="file"
                 multiple
                 accept="application/pdf,image/*"

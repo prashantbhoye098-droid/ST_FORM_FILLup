@@ -16,7 +16,13 @@ import {
   ExternalLink,
   RefreshCw,
   AlertCircle,
-  Clock
+  Clock,
+  Eye,
+  EyeOff,
+  ArrowLeft,
+  MessageCircle,
+  Copy,
+  KeyRound
 } from 'lucide-react';
 import { AdminSettings } from '../types/admin';
 import {
@@ -57,8 +63,7 @@ const PLAN_META: {
 }[] = [
   { id: 'monthly', label: 'मासिक', duration: '३० दिवस' },
   { id: 'quarterly', label: 'त्रैमासिक', duration: '९० दिवस' },
-  { id: 'yearly', label: 'वार्षिक', duration: '३६५ दिवस', badge: 'लोकप्रिय' },
-  { id: 'lifetime', label: 'लाइफटाईम', duration: 'कायमस्वरूपी' }
+  { id: 'yearly', label: 'वार्षिक', duration: '३६५ दिवस', badge: 'लोकप्रिय' }
 ];
 
 function mapAuthError(err: any): string {
@@ -78,6 +83,15 @@ function mapAuthError(err: any): string {
   if (code === 'auth/operation-not-allowed') {
     return 'ईमेल-पासवर्ड लॉगिन सध्या सुरू नाही. कृपया सध्या "Google ने पुढे जा" वापरा.';
   }
+  if (code === 'auth/too-many-requests') {
+    return 'खूप वेळा प्रयत्न झाले आहेत. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा.';
+  }
+  if (code === 'auth/missing-email') {
+    return 'कृपया तुमचा नोंदणीकृत ईमेल पत्ता टाका.';
+  }
+  if (code === 'auth/network-request-failed') {
+    return 'इंटरनेट कनेक्शन तपासा आणि पुन्हा प्रयत्न करा.';
+  }
   if (code === 'auth/unauthorized-domain') {
     return 'हे डोमेन Firebase मध्ये अधिकृत केलेले नाही. कृपया मुख्य ॲडमीनशी संपर्क करा.';
   }
@@ -88,6 +102,32 @@ function mapAuthError(err: any): string {
     return 'लॉगिन पॉपअप बंद केले गेले. कृपया पुन्हा प्रयत्न करा.';
   }
   return err?.message || 'काहीतरी चूक झाली. कृपया पुन्हा प्रयत्न करा.';
+}
+
+const RECENT_EMAILS_STORAGE_KEY = 'mauli_recent_customer_emails';
+
+function loadRecentEmails(): string[] {
+  try {
+    const raw = localStorage.getItem(RECENT_EMAILS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((x): x is string => typeof x === 'string' && x.includes('@')).slice(0, 3);
+  } catch {
+    return [];
+  }
+}
+
+function saveRecentEmail(email: string): string[] {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized || !normalized.includes('@')) return loadRecentEmails();
+  const next = [normalized, ...loadRecentEmails().filter((e) => e !== normalized)].slice(0, 3);
+  try {
+    localStorage.setItem(RECENT_EMAILS_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage limits
+  }
+  return next;
 }
 
 function getDaysRemaining(account: CustomerAccountRecord | null): number | null {
@@ -127,12 +167,27 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
   onClearPendingOrder
 }) => {
   const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
+  const [authView, setAuthView] = useState<'auth' | 'forgot'>('auth');
+  const [forgotTab, setForgotTab] = useState<'password' | 'email'>('password');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [regName, setRegName] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
   const [authNotice, setAuthNotice] = useState('');
+
+  // Forgot Password / Email recovery state
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetSentTo, setResetSentTo] = useState('');
+  const [resetCooldown, setResetCooldown] = useState(0);
+  const [recentEmails, setRecentEmails] = useState<string[]>([]);
+  const [recoverName, setRecoverName] = useState('');
+  const [recoverMobile, setRecoverMobile] = useState('');
+  const [recoverCenter, setRecoverCenter] = useState('');
+  const [copiedRecoverMsg, setCopiedRecoverMsg] = useState(false);
+  const [dashResetBusy, setDashResetBusy] = useState(false);
+  const [dashResetMsg, setDashResetMsg] = useState('');
 
   // Profile fields
   const [centerName, setCenterName] = useState('');
@@ -162,18 +217,28 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
     setOwnerName(account?.ownerName || authUser?.displayName || '');
     setMobile(account?.mobile || '');
     setVillage(account?.village || '');
+    setRecentEmails(loadRecentEmails());
+    if (authUser?.email) {
+      setRecentEmails(saveRecentEmail(authUser.email));
+    }
     setAuthError('');
     setAuthNotice('');
     setPayError('');
     setProfileSavedMsg('');
+    setDashResetMsg('');
   }, [isOpen, account, authUser]);
+
+  useEffect(() => {
+    if (resetCooldown <= 0) return;
+    const t = window.setTimeout(() => setResetCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => window.clearTimeout(t);
+  }, [resetCooldown]);
 
   const getPlanPrice = (plan: SubscriptionPlanId): number => {
     const p = adminSettings.payment;
     if (plan === 'monthly') return Math.max(1, Number(p.monthlyPlanPrice || 199));
     if (plan === 'quarterly') return Math.max(1, Number(p.quarterlyPlanPrice || 499));
-    if (plan === 'yearly') return Math.max(1, Number(p.yearlyPlanPrice || 1199));
-    return Math.max(1, Number(p.lifetimePlanPrice || 2999));
+    return Math.max(1, Number(p.yearlyPlanPrice || 1199));
   };
 
   const ensureMixpayCheckoutLoaded = useCallback(async (timeoutMs = 2500): Promise<boolean> => {
@@ -319,7 +384,11 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
     setAuthError('');
     setAuthNotice('');
     try {
-      await signInCustomerWithGoogle();
+      const user = await signInCustomerWithGoogle();
+      if (user.email) {
+        setRecentEmails(saveRecentEmail(user.email));
+      }
+      setAuthView('auth');
     } catch (err) {
       setAuthError(mapAuthError(err));
     } finally {
@@ -342,6 +411,7 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
       } else {
         await signInCustomerWithEmail(email, password);
       }
+      setRecentEmails(saveRecentEmail(email));
       setPassword('');
     } catch (err) {
       setAuthError(mapAuthError(err));
@@ -350,21 +420,96 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
     }
   };
 
-  const handlePasswordReset = async () => {
+  const openForgotView = (tab: 'password' | 'email') => {
+    setAuthView('forgot');
+    setForgotTab(tab);
     setAuthError('');
     setAuthNotice('');
-    if (!email.trim()) {
-      setAuthError('पासवर्ड रीसेट लिंक मिळवण्यासाठी कृपया वर ईमेल पत्ता टाका.');
+    setResetSentTo('');
+    if (email.trim()) {
+      setResetEmail(email.trim());
+    }
+    setCopiedRecoverMsg(false);
+  };
+
+  const handlePasswordResetSubmit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setAuthError('');
+    setAuthNotice('');
+    const targetEmail = (resetEmail || email).trim();
+    if (!targetEmail || !targetEmail.includes('@')) {
+      setAuthError('कृपया तुमचा नोंदणीकृत ईमेल पत्ता योग्यरीत्या टाका.');
       return;
     }
+    if (resetCooldown > 0) return;
     setAuthBusy(true);
     try {
-      await resetCustomerPassword(email);
-      setAuthNotice('तुमच्या ईमेलवर पासवर्ड रीसेट लिंक पाठवली आहे. कृपया इनबॉक्स तपासा.');
-    } catch (err) {
-      setAuthError(mapAuthError(err));
+      await resetCustomerPassword(targetEmail);
+      setResetSentTo(targetEmail);
+      setEmail(targetEmail);
+      setResetEmail(targetEmail);
+      setResetCooldown(60);
+      setRecentEmails(saveRecentEmail(targetEmail));
+      setAuthNotice(
+        `पासवर्ड रीसेट लिंक ${targetEmail} वर पाठवली आहे. कृपया Inbox आणि Spam/Junk फोल्डर तपासा.`
+      );
+    } catch (err: any) {
+      const code = String(err?.code || '');
+      if (code === 'auth/user-not-found') {
+        setAuthError('या ईमेल पत्त्यावर कोणतेही खाते सापडले नाही. कृपया ईमेल तपासा किंवा नवीन नोंदणी करा.');
+      } else {
+        setAuthError(mapAuthError(err));
+      }
     } finally {
       setAuthBusy(false);
+    }
+  };
+
+  const handleDashboardPasswordReset = async () => {
+    if (!authUser?.email) return;
+    setDashResetBusy(true);
+    setPayError('');
+    setDashResetMsg('');
+    try {
+      await resetCustomerPassword(authUser.email);
+      setDashResetMsg(
+        `पासवर्ड बदलण्याची लिंक ${authUser.email} वर पाठवली आहे. Inbox / Spam फोल्डर तपासा.`
+      );
+    } catch (err) {
+      setPayError(mapAuthError(err));
+    } finally {
+      setDashResetBusy(false);
+    }
+  };
+
+  const cleanSupportPhone = (() => {
+    const digits = String(adminSettings.branding.supportWhatsapp || '').replace(/\D/g, '');
+    if (digits.length === 10) return `91${digits}`;
+    if (digits.length >= 11) return digits;
+    return '';
+  })();
+
+  const emailRecoveryMessage = [
+    'नमस्कार, मला माझा MAULISERVICES.IN खात्याचा नोंदणीकृत ईमेल आयडी आठवत नाही.',
+    recoverName.trim() ? `नाव: ${recoverName.trim()}` : '',
+    recoverMobile.trim() ? `मोबाईल नंबर: ${recoverMobile.trim()}` : '',
+    recoverCenter.trim() ? `केंद्राचे नाव: ${recoverCenter.trim()}` : '',
+    'कृपया माझा नोंदणीकृत ईमेल आयडी तपासून सांगाल का?'
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const emailRecoveryWhatsappUrl = cleanSupportPhone
+    ? `https://wa.me/${cleanSupportPhone}?text=${encodeURIComponent(emailRecoveryMessage)}`
+    : '';
+
+  const handleCopyRecoveryMsg = async () => {
+    try {
+      await navigator.clipboard.writeText(emailRecoveryMessage);
+      setCopiedRecoverMsg(true);
+      window.setTimeout(() => setCopiedRecoverMsg(false), 2500);
+    } catch {
+      // ignore clipboard restrictions
     }
   };
 
@@ -526,6 +671,289 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
         {/* Body */}
         <div className="p-4 sm:p-6 overflow-y-auto space-y-5">
           {!authUser ? (
+            authView === 'forgot' ? (
+              /* Dedicated Forgot Password & Forgot Email ID View */
+              <div className="space-y-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthView('auth');
+                    setAuthError('');
+                    setAuthNotice('');
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-700 hover:text-indigo-700 cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>लॉगिन पेजवर परत जा</span>
+                </button>
+
+                <div className="grid grid-cols-2 bg-slate-100 p-1 rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotTab('password');
+                      setAuthError('');
+                      setAuthNotice('');
+                    }}
+                    className={`py-2 rounded-lg text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                      forgotTab === 'password'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <KeyRound className="w-3.5 h-3.5" />
+                    <span>पासवर्ड विसरलात?</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotTab('email');
+                      setAuthError('');
+                      setAuthNotice('');
+                    }}
+                    className={`py-2 rounded-lg text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                      forgotTab === 'email'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    <span>ईमेल आयडी विसरलात?</span>
+                  </button>
+                </div>
+
+                {authError && (
+                  <div className="flex items-start gap-2 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{authError}</span>
+                  </div>
+                )}
+
+                {authNotice && (
+                  <div className="flex items-start gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{authNotice}</span>
+                  </div>
+                )}
+
+                {forgotTab === 'password' ? (
+                  <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-4">
+                    <div>
+                      <h4 className="font-black text-sm text-slate-900">
+                        ईमेलवर पासवर्ड रीसेट लिंक मिळवा
+                      </h4>
+                      <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                        तुमचा नोंदणीकृत ईमेल पत्ता खाली टाका. आम्ही त्यावर सुरक्षित पासवर्ड रीसेट लिंक पाठवू.
+                        लिंक उघडून तुम्ही तुमचा नवीन पासवर्ड सेट करू शकता.
+                      </p>
+                    </div>
+
+                    <form onSubmit={handlePasswordResetSubmit} className="space-y-3">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          नोंदणीकृत ईमेल पत्ता:
+                        </label>
+                        <div className="relative">
+                          <input
+                            type="email"
+                            value={resetEmail}
+                            onChange={(e) => setResetEmail(e.target.value)}
+                            placeholder="name@example.com"
+                            className="w-full bg-white border border-slate-300 rounded-xl pl-9 pr-3 py-2.5 text-sm text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                            autoFocus
+                            required
+                          />
+                          <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                        </div>
+                      </div>
+
+                      {recentEmails.length > 0 && (
+                        <div className="space-y-1">
+                          <span className="text-[11px] font-bold text-slate-500">
+                            या डिव्हाइसवर याआधी वापरलेले ईमेल:
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {recentEmails.map((em) => (
+                              <button
+                                key={em}
+                                type="button"
+                                onClick={() => setResetEmail(em)}
+                                className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white border border-indigo-200 text-indigo-800 hover:bg-indigo-50 cursor-pointer"
+                              >
+                                {em}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={authBusy || resetCooldown > 0}
+                        className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        {authBusy
+                          ? 'लिंक पाठवत आहे...'
+                          : resetCooldown > 0
+                          ? `पुन्हा लिंक पाठवा (${resetCooldown} सेकंद)`
+                          : resetSentTo
+                          ? 'रीसेट लिंक पुन्हा पाठवा'
+                          : 'पासवर्ड रीसेट लिंक पाठवा'}
+                      </button>
+                    </form>
+
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-950 space-y-1 leading-relaxed">
+                      <p className="font-bold">महत्त्वाची टीप:</p>
+                      <p>
+                        १. ईमेल इनबॉक्समध्ये न दिसल्यास Gmail मधील <b>Spam / Junk</b> फोल्डर नक्की तपासा.
+                      </p>
+                      <p>
+                        २. जर तुम्ही <b>Google बटनाने</b> खाते उघडले असेल तर पासवर्डची गरज नाही; थेट{' '}
+                        <button
+                          type="button"
+                          onClick={() => void handleGoogleLogin()}
+                          className="font-black text-indigo-700 underline cursor-pointer"
+                        >
+                          Google खात्याने लॉगिन करा
+                        </button>
+                        .
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {/* Option 1: Google quick login */}
+                    <div className="p-4 rounded-2xl border border-indigo-200 bg-indigo-50/50 space-y-2.5">
+                      <h4 className="font-black text-sm text-indigo-950">
+                        १. Google खात्याने खाते उघडले होते का?
+                      </h4>
+                      <p className="text-xs text-slate-700">
+                        खाते Gmail आयडीने सुरू केले असल्यास थेट Google ने लॉगिन करा — पासवर्ड किंवा ईमेल आठवायची गरज नाही.
+                      </p>
+                      <button
+                        type="button"
+                        disabled={authBusy}
+                        onClick={() => void handleGoogleLogin()}
+                        className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 bg-white hover:bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-extrabold text-xs cursor-pointer disabled:opacity-60"
+                      >
+                        <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+                          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+                          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+                        </svg>
+                        <span>Google खात्याने थेट लॉगिन करा</span>
+                      </button>
+                    </div>
+
+                    {/* Option 2: Saved emails on this device */}
+                    <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-2.5">
+                      <h4 className="font-black text-sm text-slate-900">
+                        २. या डिव्हाइसवर याआधी लॉगिन केलेले ईमेल
+                      </h4>
+                      {recentEmails.length > 0 ? (
+                        <div className="space-y-1.5">
+                          {recentEmails.map((em) => (
+                            <div
+                              key={em}
+                              className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+                            >
+                              <span className="font-mono font-bold text-slate-900 break-all">{em}</span>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEmail(em);
+                                    setAuthView('auth');
+                                    setAuthTab('login');
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold cursor-pointer"
+                                >
+                                  लॉगिन करा
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setResetEmail(em);
+                                    setForgotTab('password');
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200 font-bold cursor-pointer"
+                                >
+                                  पासवर्ड रीसेट
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-slate-500">
+                          या ब्राउझरवर सध्या कोणताही जुना ईमेल सेव्ह आढळला नाही.
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Option 3: Ask Admin via WhatsApp */}
+                    <div className="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 space-y-3">
+                      <div>
+                        <h4 className="font-black text-sm text-emerald-950">
+                          ३. ॲडमीनकडून नोंदणीकृत ईमेल विचारा (WhatsApp मदत)
+                        </h4>
+                        <p className="text-xs text-slate-700 mt-0.5">
+                          तुमचे नाव व नोंदणीकृत मोबाईल नंबर भरून थेट मेसेज पाठवा.
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <input
+                          type="text"
+                          value={recoverName}
+                          onChange={(e) => setRecoverName(e.target.value)}
+                          placeholder="तुमचे पूर्ण नाव"
+                          className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900"
+                        />
+                        <input
+                          type="tel"
+                          maxLength={10}
+                          value={recoverMobile}
+                          onChange={(e) => setRecoverMobile(e.target.value.replace(/\D/g, ''))}
+                          placeholder="नोंदणीकृत १० अंकी मोबाईल नंबर"
+                          className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono text-slate-900"
+                        />
+                      </div>
+                      <input
+                        type="text"
+                        value={recoverCenter}
+                        onChange={(e) => setRecoverCenter(e.target.value)}
+                        placeholder="केंद्राचे नाव (ऐच्छिक)"
+                        className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900"
+                      />
+
+                      <div className="flex flex-wrap gap-2">
+                        {emailRecoveryWhatsappUrl && (
+                          <a
+                            href={emailRecoveryWhatsappUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-xs"
+                          >
+                            <MessageCircle className="w-4 h-4" />
+                            <span>WhatsApp वरून ईमेल विचारा</span>
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyRecoveryMsg()}
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-bold text-xs cursor-pointer"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>{copiedRecoverMsg ? 'मेसेज कॉपी झाला!' : 'मेसेज कॉपी करा'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
             /* Auth View */
             <div className="space-y-4">
               {/* Google Sign-In */}
@@ -631,9 +1059,20 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
                 )}
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    ईमेल पत्ता:
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-bold text-slate-700">
+                      ईमेल पत्ता:
+                    </label>
+                    {authTab === 'login' && (
+                      <button
+                        type="button"
+                        onClick={() => openForgotView('email')}
+                        className="text-[11px] font-bold text-indigo-700 hover:underline cursor-pointer"
+                      >
+                        ईमेल विसरलात?
+                      </button>
+                    )}
+                  </div>
                   <div className="relative">
                     <input
                       type="email"
@@ -648,20 +1087,39 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    पासवर्ड:
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-bold text-slate-700">
+                      पासवर्ड:
+                    </label>
+                    {authTab === 'login' && (
+                      <button
+                        type="button"
+                        onClick={() => openForgotView('password')}
+                        className="text-[11px] font-bold text-indigo-700 hover:underline cursor-pointer"
+                      >
+                        पासवर्ड विसरलात?
+                      </button>
+                    )}
+                  </div>
                   <div className="relative">
                     <input
-                      type="password"
+                      type={showPassword ? 'text' : 'password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder={authTab === 'register' ? 'किमान ६ अक्षरांचा पासवर्ड' : 'आपला पासवर्ड टाका'}
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl pl-9 pr-3 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                      className="w-full bg-slate-50 border border-slate-300 rounded-xl pl-9 pr-10 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
                       required
                       minLength={6}
                     />
                     <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-700 p-0.5 cursor-pointer"
+                      aria-label={showPassword ? 'पासवर्ड लपवा' : 'पासवर्ड पहा'}
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
                   </div>
                 </div>
 
@@ -678,13 +1136,21 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
                 </button>
 
                 {authTab === 'login' && (
-                  <div className="text-right">
+                  <div className="flex items-center justify-center gap-3 pt-1">
                     <button
                       type="button"
-                      onClick={() => void handlePasswordReset()}
+                      onClick={() => openForgotView('password')}
                       className="text-xs font-bold text-indigo-700 hover:underline cursor-pointer"
                     >
                       पासवर्ड विसरलात?
+                    </button>
+                    <span className="text-slate-300">•</span>
+                    <button
+                      type="button"
+                      onClick={() => openForgotView('email')}
+                      className="text-xs font-bold text-indigo-700 hover:underline cursor-pointer"
+                    >
+                      ईमेल आयडी विसरलात?
                     </button>
                   </div>
                 )}
@@ -696,7 +1162,7 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
                   <Crown className="w-4 h-4 text-amber-500" />
                   <span>उपलब्ध सबस्क्रिप्शन प्लॅन्स (MixPay ऑटो-ॲक्टिव्हेशन):</span>
                 </p>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   {PLAN_META.map((p) => (
                     <div
                       key={p.id}
@@ -721,6 +1187,7 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
                 </div>
               </div>
             </div>
+            )
           ) : (
             /* Logged-in Customer Dashboard */
             <div className="space-y-5">
@@ -777,15 +1244,35 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => void handleLogout()}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer self-start sm:self-center"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>लॉगआउट</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+                  {authUser.email && (
+                    <button
+                      type="button"
+                      disabled={dashResetBusy}
+                      onClick={() => void handleDashboardPasswordReset()}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold cursor-pointer disabled:opacity-60"
+                    >
+                      <KeyRound className="w-3.5 h-3.5" />
+                      <span>{dashResetBusy ? 'पाठवत आहे...' : 'पासवर्ड बदला'}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void handleLogout()}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>लॉगआउट</span>
+                  </button>
+                </div>
               </div>
+
+              {dashResetMsg && (
+                <div className="flex items-start gap-2.5 p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 text-xs font-bold">
+                  <CheckCircle2 className="w-4 h-4 text-indigo-700 shrink-0 mt-0.5" />
+                  <span>{dashResetMsg}</span>
+                </div>
+              )}
 
               {activationSuccess && (
                 <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-emerald-100 border border-emerald-300 text-emerald-950 text-xs font-bold">
@@ -847,7 +1334,7 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   {PLAN_META.map((p) => {
                     const selected = selectedPlan === p.id;
                     return (

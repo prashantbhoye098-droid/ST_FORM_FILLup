@@ -356,6 +356,72 @@ export const getToolDiagramConfig = (
         { title: 'QR तपासा', desc: 'मोबाईलने एकदा स्कॅन करून खात्री करा.', icon: 'preview', colorClass: 'bg-indigo-600' },
         { title: 'प्रिंट / सेव्ह', desc: 'काउंटरवर लावण्यासाठी स्टँडी डाउनलोड करा.', icon: 'print', colorClass: 'bg-amber-500' }
       ]
+    },
+    'invitation-maker': {
+      heading: 'रंगीत निमंत्रण पत्रिका कशी बनवायची?',
+      accent: 'rose',
+      tip: 'लग्न, वाढदिवस, बारसे, वास्तूशांती किंवा सत्यनारायण निवडा — आकर्षक रंगीत थीम व स्टायलिश मराठी फॉन्ट लावून HD PNG थेट WhatsApp वर पाठवा.',
+      steps: [
+        { title: 'कार्यक्रम निवडा', desc: 'लग्न, वाढदिवस, बारसे किंवा वास्तूशांती निवडा.', icon: 'check', colorClass: 'bg-rose-600' },
+        { title: 'थीम व फॉन्ट', desc: 'शाही रंगसंगती, मराठी फॉन्ट व फोटो जोडा.', icon: 'edit', colorClass: 'bg-amber-500' },
+        { title: 'मजकूर तपासा', desc: 'नावे, दिनांक, स्थळ प्रिव्ह्यूमध्ये बघा.', icon: 'preview', colorClass: 'bg-purple-600' },
+        { title: 'HD सेव्ह / WhatsApp', desc: 'PNG डाउनलोड करा किंवा रेडीमेड मेसेज पाठवा.', icon: 'download', colorClass: 'bg-emerald-600' }
+      ]
+    },
+    'signature-cleaner': {
+      heading: 'स्वाक्षरी व अंगठ्याचा ठसा कसा स्वच्छ करायचा?',
+      accent: 'blue',
+      tip: 'काळी/निळी शाई किंवा ठसा निवडा — सावली गायब होऊन PAN, MahaDBT, पोलीस भरती व बँकेसाठी अचूक KB मध्ये डाउनलोड होईल.',
+      steps: [
+        { title: 'फोटो अपलोड करा', desc: 'सही किंवा अंगठ्याच्या ठशाचा फोटो टाका.', icon: 'upload', colorClass: 'bg-blue-600' },
+        { title: 'शाई व स्वच्छता', desc: 'रंग व थ्रेशोल्ड स्लायडरने गडदपणा सेट करा.', icon: 'edit', colorClass: 'bg-indigo-600' },
+        { title: 'Before/After पहा', desc: 'Transparent पार्श्वभूमीवर स्पष्टता तपासा.', icon: 'preview', colorClass: 'bg-emerald-600' },
+        { title: 'अचूक KB डाउनलोड', desc: 'PAN/SSC/MahaDBT आकारानुसार सेव्ह करा.', icon: 'download', colorClass: 'bg-amber-500' }
+      ]
+    },
+    'bond-paper-printer': {
+      heading: 'बॉण्ड पेपरवर अचूक प्रिंट कशी काढायची?',
+      accent: 'amber',
+      tip: 'प्रथम "चाचणीसाठी मार्गदर्शक रेषा प्रिंट करा" चालू करून साध्या A4 वर खात्री करा, नंतर रेषा बंद करून थेट खऱ्या स्टॅम्प पेपरवर प्रिंट काढा.',
+      steps: [
+        { title: 'स्टॅम्प प्रकार', desc: '₹१००, ₹५०० किंवा ई-स्टॅम्प निवडा.', icon: 'check', colorClass: 'bg-amber-600' },
+        { title: 'मसुदा व अंतर', desc: 'तयार मसुदा भरा व वरील mm अंतर सेट करा.', icon: 'edit', colorClass: 'bg-orange-500' },
+        { title: 'चाचणी प्रिव्ह्यू', desc: 'A4 पानावरील अचूक जागा स्क्रीनवर बघा.', icon: 'preview', colorClass: 'bg-emerald-600' },
+        { title: 'थेट बॉण्ड प्रिंट', desc: 'स्टॅम्पवर फक्त स्वच्छ मजकूर प्रिंट करा.', icon: 'print', colorClass: 'bg-blue-600' }
+      ]
+    },
+    'daily-cashbook': {
+      heading: 'दैनिक कॅशबुक व उधारी वही कशी वापरायची?',
+      accent: 'emerald',
+      tip: 'पेमेंट पद्धत "उधारी" निवडताच नोंद आपोआप उधारी खातेवहीत जोडली जाते. आठवण मेसेज व पोचपावती रेडीमेड WhatsApp वर पाठवा!',
+      steps: [
+        { title: 'जमा / खर्च नोंदवा', desc: 'झटपट बटनांनी रोख, UPI किंवा उधारी लिहा.', icon: 'edit', colorClass: 'bg-emerald-600' },
+        { title: 'उधारी वसुली', desc: 'बाकी ग्राहकाची रक्कम टप्प्याटप्प्याने जमा करा.', icon: 'check', colorClass: 'bg-amber-500' },
+        { title: 'WhatsApp आठवण', desc: 'नम्र, तातडीचा किंवा पोचपावती मेसेज पाठवा.', icon: 'preview', colorClass: 'bg-green-600' },
+        { title: 'Excel व बॅकअप', desc: 'CSV, रिपोर्ट प्रिंट किंवा JSON बॅकअप घ्या.', icon: 'download', colorClass: 'bg-blue-600' }
+      ]
+    },
+    'gov-complaint-pack': {
+      heading: 'RTI व शासकीय तक्रार अर्ज कसा तयार करायचा?',
+      accent: 'indigo',
+      tip: 'फक्त नाव, पत्ता व विषय निवडा — पोलीस गहाळ नोंद, वीजबिल नाव बदल, मीटर तक्रार व RTI अर्ज तयार स्वरूपात प्रिंट करा.',
+      steps: [
+        { title: 'अर्ज प्रकार निवडा', desc: '६ तयार शासकीय नमुन्यांपैकी योग्य निवडा.', icon: 'check', colorClass: 'bg-indigo-600' },
+        { title: 'तपशील भरा', desc: 'नाव, पत्ता, ग्राहक क्र. किंवा गहाळ कागदपत्रे.', icon: 'edit', colorClass: 'bg-blue-600' },
+        { title: 'A4 प्रिव्ह्यू पहा', desc: 'शासकीय सेरिफ फॉन्टमधील मांडणी तपासा.', icon: 'preview', colorClass: 'bg-emerald-600' },
+        { title: 'प्रिंट / WhatsApp', desc: 'थेट A4 प्रिंट घ्या किंवा मजकूर शेअर करा.', icon: 'print', colorClass: 'bg-amber-500' }
+      ]
+    },
+    'envelope-token-printer': {
+      heading: 'टोकन पावती व टपाल पाकीट लेबल कसे काढायचे?',
+      accent: 'sky',
+      tip: 'एकाच A4 वर ग्राहक व दुकानदार अशा २ टोकन प्रती कापण्याच्या रेषेसह येतात आणि टोकन/काम पूर्ण मेसेज थेट WhatsApp वर पाठवता येतो.',
+      steps: [
+        { title: 'टॅब निवडा', desc: 'टोकन जॉब स्लिप किंवा टपाल पाकीट लेबल.', icon: 'check', colorClass: 'bg-cyan-600' },
+        { title: 'माहिती व कागदपत्रे', desc: 'ग्राहक, जमा कागदपत्रे व रक्कम निवडा.', icon: 'edit', colorClass: 'bg-sky-600' },
+        { title: 'प्रिव्ह्यू तपासा', desc: 'स्वयं-वाढणारा टोकन क्र. व दोन्ही प्रती बघा.', icon: 'preview', colorClass: 'bg-emerald-600' },
+        { title: 'प्रिंट / WhatsApp', desc: '२-स्लिप A4 प्रिंट किंवा रेडीमेड मेसेज पाठवा.', icon: 'print', colorClass: 'bg-amber-500' }
+      ]
     }
   };
 
