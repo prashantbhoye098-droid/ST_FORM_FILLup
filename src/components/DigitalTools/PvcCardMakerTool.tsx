@@ -38,7 +38,8 @@ import {
   loadImage,
   rotateImage90,
   CropRect,
-  TextSmoothLevel
+  TextSmoothLevel,
+  PvcFitMode
 } from '../../utils/imageProcessors';
 
 export type GovCardCategory = 'national' | 'health' | 'transport' | 'other';
@@ -177,9 +178,9 @@ const GOV_CARD_PRESETS: GovCardPreset[] = [
     shortLabel: 'आयुष्मान (PM-JAY)',
     sub: 'NHA Golden Card',
     accent: 'bg-amber-600',
-    keywords: ['ayushman', 'pmjay', 'pm-jay', 'golden'],
-    frontBox: { x: 0.08, y: 0.12, w: 0.84, h: 0.37 },
-    backBox: { x: 0.08, y: 0.52, w: 0.84, h: 0.37 }
+    keywords: ['ayushman', 'pmjay', 'pm-jay', 'mjpjay', 'golden'],
+    frontBox: { x: 0.11, y: 0.27, w: 0.37, h: 0.45 },
+    backBox: { x: 0.52, y: 0.27, w: 0.37, h: 0.45 }
   },
   {
     id: 'eshram',
@@ -633,6 +634,7 @@ export const PvcCardMakerTool: React.FC = () => {
   const [grayscale, setGrayscale] = useState<boolean>(false);
   const [smoothTextEnabled, setSmoothTextEnabled] = useState<boolean>(false);
   const [smoothTextLevel, setSmoothTextLevel] = useState<TextSmoothLevel>('light');
+  const [pvcFitMode, setPvcFitMode] = useState<PvcFitMode>('smart');
   const [showEnhance, setShowEnhance] = useState<boolean>(false);
 
   // Sheet / Print settings — defaults to A4 5-person layout!
@@ -680,7 +682,8 @@ export const PvcCardMakerTool: React.FC = () => {
       natH: number,
       fBox: FractionalBox,
       bBox: FractionalBox,
-      opts = enhanceOpts
+      opts = enhanceOpts,
+      fitMode: PvcFitMode = pvcFitMode
     ): Promise<{ frontImage: string; backImage: string }> => {
       const fRect: CropRect = {
         x: fBox.x * natW,
@@ -702,7 +705,7 @@ export const PvcCardMakerTool: React.FC = () => {
           1,
           opts,
           computeCardOutputSize(fRect.width, fRect.height),
-          true
+          fitMode
         ),
         cropImageToDataUrl(
           sourceImage,
@@ -711,12 +714,12 @@ export const PvcCardMakerTool: React.FC = () => {
           1,
           opts,
           computeCardOutputSize(bRect.width, bRect.height),
-          true
+          fitMode
         )
       ]);
       return { frontImage, backImage };
     },
-    [enhanceOpts]
+    [enhanceOpts, pvcFitMode]
   );
 
   // Render PDF page for an item at high clarity
@@ -1299,7 +1302,7 @@ export const PvcCardMakerTool: React.FC = () => {
         1,
         enhanceOpts,
         computeCardOutputSize(rect.width, rect.height),
-        true
+        pvcFitMode
       );
       setItems((prev) =>
         prev.map((it) => {
@@ -1421,7 +1424,8 @@ export const PvcCardMakerTool: React.FC = () => {
           activeItem.natHeight,
           frontTemplate,
           backTemplate,
-          nextOpts
+          nextOpts,
+          pvcFitMode
         );
         setItems((prev) =>
           prev.map((it) =>
@@ -1446,8 +1450,43 @@ export const PvcCardMakerTool: React.FC = () => {
       cropItemWithBoxes,
       frontTemplate,
       grayscale,
+      pvcFitMode,
       saturation
     ]
+  );
+
+  // Instant re-fit for active card when switching between Smart / Full Fill / Contain modes
+  const reapplyFitToActiveCard = useCallback(
+    async (nextMode: PvcFitMode) => {
+      setPvcFitMode(nextMode);
+      if (!activeItem?.sourceImage) return;
+      if (!activeItem.frontImage && !activeItem.backImage) return;
+      try {
+        const res = await cropItemWithBoxes(
+          activeItem.sourceImage,
+          activeItem.natWidth,
+          activeItem.natHeight,
+          frontTemplate,
+          backTemplate,
+          enhanceOpts,
+          nextMode
+        );
+        setItems((prev) =>
+          prev.map((it) =>
+            it.id === activeItem.id
+              ? {
+                  ...it,
+                  frontImage: it.frontImage ? res.frontImage : it.frontImage,
+                  backImage: it.backImage ? res.backImage : it.backImage
+                }
+              : it
+          )
+        );
+      } catch {
+        // Keep previous preview if re-crop fails
+      }
+    },
+    [activeItem, backTemplate, cropItemWithBoxes, enhanceOpts, frontTemplate]
   );
 
   // Switch card preset (e.g., Aadhaar, PAN, ABHA) and snap Front/Back template boxes
@@ -2201,7 +2240,7 @@ export const PvcCardMakerTool: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setAspectLocked((v) => !v)}
-                  className={`px-2.5 py-1.5 text-xs font-medium rounded-md border flex items-center gap-1 cursor-pointer ${
+                  className={`px-2.5 py-1.5 text-xs font-medium rounded-md border flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
                     aspectLocked
                       ? 'bg-slate-900 text-white border-slate-900'
                       : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
@@ -2210,6 +2249,40 @@ export const PvcCardMakerTool: React.FC = () => {
                   {aspectLocked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
                   CR-80 लॉक
                 </button>
+                <div
+                  className="inline-flex items-center p-0.5 bg-slate-100 rounded-md border border-slate-200"
+                  title="क्रॉप केलेले कार्ड PVC साईझमध्ये (85.6×53.98mm) कसे बसवायचे ते निवडा"
+                >
+                  {(
+                    [
+                      { id: 'smart', label: 'ऑटो फिट' },
+                      { id: 'fill', label: 'पूर्ण फिट' },
+                      { id: 'contain', label: 'न कापता' }
+                    ] as const
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => {
+                        void reapplyFitToActiveCard(m.id);
+                        notify(
+                          m.id === 'fill'
+                            ? '✓ पूर्ण फिट: सर्व बाजू PVC साईझमध्ये एज-टू-एज बसल्या.'
+                            : m.id === 'smart'
+                              ? '✓ ऑटो फिट: रिकाम्या पांढऱ्या कडा काढून PVC साईझमध्ये अचूक बसवले.'
+                              : '✓ न कापता (Contain): मूळ प्रमाण सुरक्षित ठेवले.'
+                        );
+                      }}
+                      className={`px-2 py-1 text-[11px] font-semibold rounded whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                        pvcFitMode === m.id
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
                 <button
                   type="button"
                   disabled={!activeItem?.sourceImage}
@@ -2595,6 +2668,25 @@ export const PvcCardMakerTool: React.FC = () => {
                 {activePreset.passwordHint}
               </p>
             )}
+
+            <div className="flex items-center justify-between gap-2 px-1 text-[11px] text-slate-600">
+              <span>बाजू सुटल्यास मोड बदला:</span>
+              <button
+                type="button"
+                onClick={() => {
+                  const next: PvcFitMode = pvcFitMode === 'fill' ? 'smart' : 'fill';
+                  void reapplyFitToActiveCard(next);
+                  notify(
+                    next === 'fill'
+                      ? '✓ पूर्ण फिट लागू — रिकाम्या कडा निघून कार्ड पूर्ण PVC साईझमध्ये बसले!'
+                      : '✓ ऑटो फिट लागू.'
+                  );
+                }}
+                className="font-semibold text-indigo-700 hover:underline cursor-pointer whitespace-nowrap shrink-0"
+              >
+                {pvcFitMode === 'fill' ? '✓ पूर्ण फिट चालू (एज-टू-एज)' : 'पूर्ण फिट करा →'}
+              </button>
+            </div>
 
             {/* Selected Person Front Preview */}
             <div className="border border-slate-200 rounded-xl p-3 space-y-2.5">

@@ -73,6 +73,120 @@ export function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
+export type PvcFitMode = 'smart' | 'fill' | 'contain';
+
+/**
+ * Scans inward from all 4 edges across pure blank white pixels (R,G,B >= 245)
+ * to strip stray accidental white space outside a cropped card while keeping
+ * every printed line, border, header, photo, and QR code 100% intact.
+ */
+function findContentTrimBounds(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number
+): { x: number; y: number; w: number; h: number } | null {
+  if (w < 24 || h < 24) return null;
+  try {
+    const { data } = ctx.getImageData(0, 0, w, h);
+    const isPixelWhite = (idx: number) =>
+      data[idx] >= 245 && data[idx + 1] >= 245 && data[idx + 2] >= 245;
+
+    const rowNonWhiteRatio = (y: number) => {
+      const rowOff = y * w;
+      let nonWhite = 0;
+      for (let x = 0; x < w; x++) {
+        if (!isPixelWhite((rowOff + x) * 4)) nonWhite++;
+      }
+      return nonWhite / Math.max(1, w);
+    };
+
+    const colNonWhiteRatio = (x: number, y0: number, y1: number) => {
+      let nonWhite = 0;
+      const span = Math.max(1, y1 - y0 + 1);
+      for (let y = y0; y <= y1; y++) {
+        if (!isPixelWhite((y * w + x) * 4)) nonWhite++;
+      }
+      return nonWhite / span;
+    };
+
+    const rowHasContent = (y: number) => {
+      const rowOff = y * w;
+      let nonWhite = 0;
+      const needed = Math.max(2, Math.floor(w * 0.004));
+      for (let x = 0; x < w; x++) {
+        if (!isPixelWhite((rowOff + x) * 4)) {
+          nonWhite++;
+          if (nonWhite >= needed) return true;
+        }
+      }
+      return false;
+    };
+
+    const colHasContent = (x: number, y0: number, y1: number) => {
+      let nonWhite = 0;
+      const span = Math.max(1, y1 - y0 + 1);
+      const needed = Math.max(2, Math.floor(span * 0.004));
+      for (let y = y0; y <= y1; y++) {
+        if (!isPixelWhite((y * w + x) * 4)) {
+          nonWhite++;
+          if (nonWhite >= needed) return true;
+        }
+      }
+      return false;
+    };
+
+    let top = 0;
+    while (top < h - 1 && !rowHasContent(top)) top++;
+    let bottom = h - 1;
+    while (bottom > top && !rowHasContent(bottom)) bottom--;
+    let left = 0;
+    while (left < w - 1 && !colHasContent(left, top, bottom)) left++;
+    let right = w - 1;
+    while (right > left && !colHasContent(right, top, bottom)) right--;
+
+    const tw = right - left + 1;
+    const th = bottom - top + 1;
+    // Only trim when we have real content (avoid over-trimming nearly blank cards)
+    if (tw < w * 0.35 || th < h * 0.35) return null;
+
+    // Sample a thin 3px strip just inside each detected edge:
+    // - Solid card border / colored header / tinted bg (>= 35% non-white): trim tightly (1px guard).
+    // - Open white-background text edge (e.g. Ayushman Back, ABHA bottom/sides): preserve a
+    //   comfortable breathing margin (only trim excess stray blank space beyond 3.5%).
+    const isSolidRow = (yStart: number, dir: 1 | -1) => {
+      let maxRatio = 0;
+      for (let k = 0; k < 4; k++) {
+        const y = Math.max(0, Math.min(h - 1, yStart + dir * k));
+        maxRatio = Math.max(maxRatio, rowNonWhiteRatio(y));
+      }
+      return maxRatio >= 0.35;
+    };
+    const isSolidCol = (xStart: number, dir: 1 | -1) => {
+      let maxRatio = 0;
+      for (let k = 0; k < 4; k++) {
+        const x = Math.max(0, Math.min(w - 1, xStart + dir * k));
+        maxRatio = Math.max(maxRatio, colNonWhiteRatio(x, top, bottom));
+      }
+      return maxRatio >= 0.35;
+    };
+
+    const softPadX = Math.max(4, Math.round(w * 0.035));
+    const softPadY = Math.max(4, Math.round(h * 0.035));
+
+    const gx = isSolidCol(left, 1) ? Math.max(0, left - 1) : Math.max(0, left - softPadX);
+    const gr = isSolidCol(right, -1) ? Math.min(w - 1, right + 1) : Math.min(w - 1, right + softPadX);
+    const gy = isSolidRow(top, 1) ? Math.max(0, top - 1) : Math.max(0, top - softPadY);
+    const gb = isSolidRow(bottom, -1) ? Math.min(h - 1, bottom + 1) : Math.min(h - 1, bottom + softPadY);
+
+    const finalW = gr - gx + 1;
+    const finalH = gb - gy + 1;
+    if (finalW >= w - 2 && finalH >= h - 2) return null;
+    return { x: gx, y: gy, w: finalW, h: finalH };
+  } catch {
+    return null;
+  }
+}
+
 export async function cropImageToDataUrl(
   imageSrc: string,
   rect: CropRect,
@@ -80,7 +194,7 @@ export async function cropImageToDataUrl(
   quality: number = 0.99,
   filters?: ImageEnhanceOptions,
   outputSize?: { width: number; height: number },
-  fitToCr80Contain: boolean = false
+  cr80FitMode: boolean | PvcFitMode = false
 ): Promise<string> {
   const img = await loadImage(imageSrc);
   const natW = img.naturalWidth || img.width;
@@ -91,9 +205,44 @@ export async function cropImageToDataUrl(
   const sw = Math.max(1, Math.min(natW - sx, Math.round(rect.width)));
   const sh = Math.max(1, Math.min(natH - sy, Math.round(rect.height)));
 
+  const resolvedMode: PvcFitMode | 'raw' =
+    cr80FitMode === false ? 'raw' : cr80FitMode === true ? 'smart' : cr80FitMode;
+
   const CR80_RATIO = 85.6 / 53.98;
   const MIN_CR80_W = 1012; // 85.6mm @ 300 DPI
   const MIN_CR80_H = 638;  // 53.98mm @ 300 DPI
+
+  // First extract the exact user-cropped region into a lossless temp canvas so
+  // outer blank white strips dragged outside a card (e.g. Ayushman/ABHA) can be
+  // detected & trimmed accurately before fitting into the CR-80 PVC frame.
+  let srcCanvas: HTMLCanvasElement | null = null;
+  let effSx = sx;
+  let effSy = sy;
+  let effSw = sw;
+  let effSh = sh;
+  let drawFromTemp = false;
+
+  if (resolvedMode !== 'raw' && sw >= 24 && sh >= 24) {
+    srcCanvas = document.createElement('canvas');
+    srcCanvas.width = sw;
+    srcCanvas.height = sh;
+    const sCtx = srcCanvas.getContext('2d', { willReadFrequently: true, alpha: false });
+    if (sCtx) {
+      sCtx.imageSmoothingEnabled = true;
+      sCtx.imageSmoothingQuality = 'high';
+      sCtx.fillStyle = '#ffffff';
+      sCtx.fillRect(0, 0, sw, sh);
+      sCtx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+      const trim = findContentTrimBounds(sCtx, sw, sh);
+      if (trim) {
+        effSx = trim.x;
+        effSy = trim.y;
+        effSw = trim.w;
+        effSh = trim.h;
+        drawFromTemp = true;
+      }
+    }
+  }
 
   let outW: number;
   let outH: number;
@@ -102,11 +251,19 @@ export async function cropImageToDataUrl(
   let drawW: number;
   let drawH: number;
 
-  if (fitToCr80Contain) {
-    // Keep full native clarity if the cropped source is sharper than 300 DPI CR-80,
-    // then expand the shorter dimension to exact ISO/IEC 7810 ID-1 CR-80 ratio (Contain).
-    const baseW = Math.max(MIN_CR80_W, Math.round(outputSize?.width ?? sw));
-    const baseH = Math.max(MIN_CR80_H, Math.round(outputSize?.height ?? sh));
+  if (resolvedMode !== 'raw') {
+    const natRatio = effSw / Math.max(1, effSh);
+    // Keep full native clarity if the cropped source is sharper than 300 DPI CR-80
+    const baseW = Math.max(MIN_CR80_W, Math.round(effSw), Math.round(outputSize?.width ?? effSw));
+    const baseH = Math.max(MIN_CR80_H, Math.round(effSh), Math.round(outputSize?.height ?? effSh));
+
+    // In 'smart' mode: if the trimmed card is reasonably close to CR-80 (±16%: 1.33..1.84),
+    // fill 100% edge-to-edge so NO ugly white side strips appear (e.g. Ayushman 1.56, ABHA 1.63).
+    // For extreme portrait/banner rectangles, safely use 'contain' so faces & QR stay undistorted.
+    const shouldFill =
+      resolvedMode === 'fill' ||
+      (resolvedMode === 'smart' && natRatio >= 1.33 && natRatio <= 1.84);
+
     if (baseW / baseH >= CR80_RATIO) {
       outW = baseW;
       outH = Math.max(MIN_CR80_H, Math.round(baseW / CR80_RATIO));
@@ -114,11 +271,19 @@ export async function cropImageToDataUrl(
       outH = baseH;
       outW = Math.max(MIN_CR80_W, Math.round(baseH * CR80_RATIO));
     }
-    const scale = Math.min(outW / sw, outH / sh);
-    drawW = Math.round(sw * scale);
-    drawH = Math.round(sh * scale);
-    dx = Math.round((outW - drawW) / 2);
-    dy = Math.round((outH - drawH) / 2);
+
+    if (shouldFill) {
+      drawW = outW;
+      drawH = outH;
+      dx = 0;
+      dy = 0;
+    } else {
+      const scale = Math.min(outW / effSw, outH / effSh);
+      drawW = Math.round(effSw * scale);
+      drawH = Math.round(effSh * scale);
+      dx = Math.round((outW - drawW) / 2);
+      dy = Math.round((outH - drawH) / 2);
+    }
   } else {
     outW = Math.max(1, Math.round(outputSize?.width ?? sw));
     outH = Math.max(1, Math.round(outputSize?.height ?? sh));
@@ -147,7 +312,11 @@ export async function cropImageToDataUrl(
     }
   }
 
-  ctx.drawImage(img, sx, sy, sw, sh, dx, dy, drawW, drawH);
+  if (drawFromTemp && srcCanvas) {
+    ctx.drawImage(srcCanvas, effSx, effSy, effSw, effSh, dx, dy, drawW, drawH);
+  } else {
+    ctx.drawImage(img, sx, sy, sw, sh, dx, dy, drawW, drawH);
+  }
   ctx.filter = 'none';
 
   // Free offline 1-bit Devanagari/Marathi text repair (strictly OFF by default)
