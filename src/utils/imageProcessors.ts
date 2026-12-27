@@ -79,7 +79,8 @@ export async function cropImageToDataUrl(
   format: 'image/jpeg' | 'image/png' = 'image/png',
   quality: number = 0.99,
   filters?: ImageEnhanceOptions,
-  outputSize?: { width: number; height: number }
+  outputSize?: { width: number; height: number },
+  fitToCr80Contain: boolean = false
 ): Promise<string> {
   const img = await loadImage(imageSrc);
   const natW = img.naturalWidth || img.width;
@@ -90,8 +91,40 @@ export async function cropImageToDataUrl(
   const sw = Math.max(1, Math.min(natW - sx, Math.round(rect.width)));
   const sh = Math.max(1, Math.min(natH - sy, Math.round(rect.height)));
 
-  const outW = Math.max(1, Math.round(outputSize?.width ?? sw));
-  const outH = Math.max(1, Math.round(outputSize?.height ?? sh));
+  const CR80_RATIO = 85.6 / 53.98;
+  const MIN_CR80_W = 1012; // 85.6mm @ 300 DPI
+  const MIN_CR80_H = 638;  // 53.98mm @ 300 DPI
+
+  let outW: number;
+  let outH: number;
+  let dx = 0;
+  let dy = 0;
+  let drawW: number;
+  let drawH: number;
+
+  if (fitToCr80Contain) {
+    // Keep full native clarity if the cropped source is sharper than 300 DPI CR-80,
+    // then expand the shorter dimension to exact ISO/IEC 7810 ID-1 CR-80 ratio (Contain).
+    const baseW = Math.max(MIN_CR80_W, Math.round(outputSize?.width ?? sw));
+    const baseH = Math.max(MIN_CR80_H, Math.round(outputSize?.height ?? sh));
+    if (baseW / baseH >= CR80_RATIO) {
+      outW = baseW;
+      outH = Math.max(MIN_CR80_H, Math.round(baseW / CR80_RATIO));
+    } else {
+      outH = baseH;
+      outW = Math.max(MIN_CR80_W, Math.round(baseH * CR80_RATIO));
+    }
+    const scale = Math.min(outW / sw, outH / sh);
+    drawW = Math.round(sw * scale);
+    drawH = Math.round(sh * scale);
+    dx = Math.round((outW - drawW) / 2);
+    dy = Math.round((outH - drawH) / 2);
+  } else {
+    outW = Math.max(1, Math.round(outputSize?.width ?? sw));
+    outH = Math.max(1, Math.round(outputSize?.height ?? sh));
+    drawW = outW;
+    drawH = outH;
+  }
 
   const canvas = document.createElement('canvas');
   canvas.width = outW;
@@ -114,10 +147,10 @@ export async function cropImageToDataUrl(
     }
   }
 
-  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+  ctx.drawImage(img, sx, sy, sw, sh, dx, dy, drawW, drawH);
   ctx.filter = 'none';
 
-  // Free offline 1-bit Devanagari/Marathi text repair (protects photos, headers & QR codes)
+  // Free offline 1-bit Devanagari/Marathi text repair (strictly OFF by default)
   if (filters?.textSmooth?.enabled) {
     applySelectiveTextSmoothToCanvas(ctx, outW, outH, filters.textSmooth.level);
   }

@@ -41,17 +41,28 @@ import {
   TextSmoothLevel
 } from '../../utils/imageProcessors';
 
+export type GovCardCategory = 'national' | 'health' | 'transport' | 'other';
+
 export interface GovCardPreset {
   id: string;
+  category: GovCardCategory;
   label: string;
   shortLabel: string;
   sub: string;
   accent: string;
   passwordHint?: string;
+  keywords?: string[];
   frontBox: FractionalBox;
   backBox: FractionalBox;
   pageForBack?: number;
 }
+
+const GOV_CARD_CATEGORY_LABELS: Record<GovCardCategory, string> = {
+  national: 'राष्ट्रीय ओळख व कर (National ID & Tax)',
+  health: 'आरोग्य व कल्याण (Health & Welfare)',
+  transport: 'परिवहन व राज्य सेवा (Transport & State)',
+  other: 'इतर कार्ड (Other / Custom)'
+};
 
 interface FractionalBox {
   x: number; // 0..1 fraction of natural width
@@ -88,109 +99,211 @@ const CARD_PT_H = 153.01; // 53.98mm in PDF points
 const PDF_RENDER_SCALE = 4.5; // Ultra-sharp rendering (~324+ DPI native) for crisp micro-text, photos & QR codes
 
 const GOV_CARD_PRESETS: GovCardPreset[] = [
+  // National ID & Tax
   {
     id: 'aadhaar',
+    category: 'national',
     label: 'आधार कार्ड (e-Aadhaar)',
-    shortLabel: 'आधार',
+    shortLabel: 'आधार (e-Aadhaar)',
     sub: 'UIDAI PDF / Photo',
     accent: 'bg-orange-600',
     passwordHint: 'e-Aadhaar पासवर्ड: नावाची पहिली 4 अक्षरे (CAPITAL) + जन्मवर्ष (उदा. RAHU1995)',
+    keywords: ['aadhaar', 'aadhar', 'uidai', 'eaadhaar', 'e-aadhaar'],
     frontBox: { x: 0.068, y: 0.675, w: 0.425, h: 0.235 },
     backBox: { x: 0.506, y: 0.675, w: 0.425, h: 0.235 }
   },
   {
     id: 'pan-nsdl',
-    label: 'पॅन कार्ड (NSDL e-PAN)',
-    shortLabel: 'PAN NSDL',
+    category: 'national',
+    label: 'पॅन कार्ड (NSDL / Protean e-PAN)',
+    shortLabel: 'PAN (NSDL)',
     sub: 'Protean / NSDL',
     accent: 'bg-sky-700',
     passwordHint: 'e-PAN पासवर्ड: तुमची पूर्ण जन्मतारीख DDMMYYYY (उदा. 15081995)',
+    keywords: ['nsdl', 'protean', 'epan', 'e-pan'],
     frontBox: { x: 0.06, y: 0.72, w: 0.42, h: 0.21 },
     backBox: { x: 0.52, y: 0.72, w: 0.42, h: 0.21 }
   },
   {
     id: 'pan-uti',
-    label: 'पॅन कार्ड (UTIITSL)',
-    shortLabel: 'PAN UTI',
+    category: 'national',
+    label: 'पॅन कार्ड (UTIITSL e-PAN)',
+    shortLabel: 'PAN (UTI)',
     sub: 'UTIITSL e-PAN',
     accent: 'bg-cyan-700',
     passwordHint: 'UTI e-PAN पासवर्ड: जन्मतारीख DDMMYYYY',
+    keywords: ['uti', 'utiitsl'],
     frontBox: { x: 0.05, y: 0.72, w: 0.43, h: 0.215 },
     backBox: { x: 0.52, y: 0.72, w: 0.43, h: 0.215 }
   },
   {
     id: 'voter',
-    label: 'मतदान कार्ड (e-EPIC)',
-    shortLabel: 'मतदान',
-    sub: 'NVSP / Voter ID',
+    category: 'national',
+    label: 'मतदान कार्ड (e-EPIC / Voter ID)',
+    shortLabel: 'मतदान (e-EPIC)',
+    sub: 'ECI / NVSP',
     accent: 'bg-emerald-700',
+    keywords: ['epic', 'voter', 'nvsp', 'eci'],
     frontBox: { x: 0.065, y: 0.125, w: 0.415, h: 0.205 },
     backBox: { x: 0.52, y: 0.125, w: 0.415, h: 0.205 }
   },
   {
-    id: 'dl',
-    label: 'ड्रायव्हिंग लायसन्स (DL)',
-    shortLabel: 'DL',
-    sub: 'Parivahan / mParivahan',
-    accent: 'bg-indigo-700',
-    frontBox: { x: 0.08, y: 0.15, w: 0.84, h: 0.36 },
-    backBox: { x: 0.08, y: 0.53, w: 0.84, h: 0.36 }
+    id: 'passport',
+    category: 'national',
+    label: 'पासपोर्ट (Indian Passport)',
+    shortLabel: 'पासपोर्ट',
+    sub: 'MEA / Bio & Address Page',
+    accent: 'bg-slate-800',
+    keywords: ['passport'],
+    frontBox: { x: 0.08, y: 0.08, w: 0.84, h: 0.4 },
+    backBox: { x: 0.08, y: 0.52, w: 0.84, h: 0.4 }
+  },
+  // Health & Welfare
+  {
+    id: 'abha',
+    category: 'health',
+    label: 'आभा हेल्थ कार्ड (ABHA)',
+    shortLabel: 'ABHA हेल्थ कार्ड',
+    sub: 'Ayushman Health ID (NHA)',
+    accent: 'bg-teal-700',
+    keywords: ['abha', 'abdm', 'health'],
+    frontBox: { x: 0.016, y: 0.013, w: 0.968, h: 0.483 },
+    backBox: { x: 0.016, y: 0.504, w: 0.968, h: 0.483 }
   },
   {
     id: 'ayushman',
+    category: 'health',
     label: 'आयुष्मान भारत (PM-JAY)',
-    shortLabel: 'आयुष्मान',
+    shortLabel: 'आयुष्मान (PM-JAY)',
     sub: 'NHA Golden Card',
     accent: 'bg-amber-600',
+    keywords: ['ayushman', 'pmjay', 'pm-jay', 'golden'],
     frontBox: { x: 0.08, y: 0.12, w: 0.84, h: 0.37 },
     backBox: { x: 0.08, y: 0.52, w: 0.84, h: 0.37 }
   },
   {
     id: 'eshram',
-    label: 'ई-श्रम कार्ड (e-Shram)',
-    shortLabel: 'ई-श्रम',
+    category: 'health',
+    label: 'ई-श्रम कार्ड (e-Shram UAN)',
+    shortLabel: 'ई-श्रम (UAN)',
     sub: 'MoLE UAN Card',
     accent: 'bg-rose-700',
+    keywords: ['eshram', 'e-shram', 'uan', 'shram'],
     frontBox: { x: 0.06, y: 0.2, w: 0.43, h: 0.22 },
     backBox: { x: 0.51, y: 0.2, w: 0.43, h: 0.22 }
   },
   {
-    id: 'abha',
-    label: 'आभा हेल्थ कार्ड (ABHA)',
-    shortLabel: 'ABHA',
-    sub: 'Ayushman Health ID',
-    accent: 'bg-teal-700',
-    frontBox: { x: 0.016, y: 0.013, w: 0.968, h: 0.483 },
-    backBox: { x: 0.016, y: 0.504, w: 0.968, h: 0.483 }
-  },
-  {
-    id: 'ration',
-    label: 'रेशन कार्ड (Ration)',
-    shortLabel: 'रेशन',
-    sub: 'Smart / e-Ration',
-    accent: 'bg-violet-700',
-    frontBox: { x: 0.06, y: 0.1, w: 0.88, h: 0.4 },
-    backBox: { x: 0.06, y: 0.52, w: 0.88, h: 0.4 }
-  },
-  {
     id: 'farmer',
-    label: 'किसान / फार्मर आयडी',
+    category: 'health',
+    label: 'किसान / फार्मर आयडी (AgriStack)',
     shortLabel: 'किसान ID',
-    sub: 'AgriStack / PM-Kisan',
+    sub: 'AgriStack / MHFR / PM-Kisan',
     accent: 'bg-green-700',
+    keywords: ['farmer', 'agristack', 'mhfr', 'kisan', 'pmkisan'],
     frontBox: { x: 0.08, y: 0.14, w: 0.84, h: 0.36 },
     backBox: { x: 0.08, y: 0.52, w: 0.84, h: 0.36 }
   },
   {
-    id: 'custom',
-    label: 'इतर कार्ड (Custom)',
-    shortLabel: 'कस्टम',
-    sub: 'Student / Employee / ID',
+    id: 'udid',
+    category: 'health',
+    label: 'दिव्यांगजन ओळखपत्र (UDID)',
+    shortLabel: 'UDID कार्ड',
+    sub: 'Unique Disability ID',
+    accent: 'bg-blue-700',
+    keywords: ['udid', 'disability', 'divyang'],
+    frontBox: { x: 0.08, y: 0.12, w: 0.84, h: 0.37 },
+    backBox: { x: 0.08, y: 0.52, w: 0.84, h: 0.37 }
+  },
+  // Transport & State Services
+  {
+    id: 'dl',
+    category: 'transport',
+    label: 'ड्रायव्हिंग लायसन्स (DL)',
+    shortLabel: 'ड्रायव्हिंग लायसन्स (DL)',
+    sub: 'Parivahan / mParivahan',
+    accent: 'bg-indigo-700',
+    keywords: ['licence', 'license', 'parivahan', 'mparivahan', '_dl', '-dl', ' dl'],
+    frontBox: { x: 0.08, y: 0.15, w: 0.84, h: 0.36 },
+    backBox: { x: 0.08, y: 0.53, w: 0.84, h: 0.36 }
+  },
+  {
+    id: 'rc',
+    category: 'transport',
+    label: 'वाहन RC कार्ड (Vehicle RC)',
+    shortLabel: 'वाहन RC',
+    sub: 'Parivahan Registration Certificate',
     accent: 'bg-slate-700',
+    keywords: ['rcbook', 'rc_book', 'rc-card', 'registration', 'vahan', '_rc', '-rc'],
+    frontBox: { x: 0.08, y: 0.15, w: 0.84, h: 0.36 },
+    backBox: { x: 0.08, y: 0.53, w: 0.84, h: 0.36 }
+  },
+  {
+    id: 'ration',
+    category: 'transport',
+    label: 'स्मार्ट रेशन कार्ड (e-Ration)',
+    shortLabel: 'रेशन कार्ड',
+    sub: 'NFSA / Smart Ration',
+    accent: 'bg-violet-700',
+    keywords: ['ration', 'nfsa', 'eration'],
+    frontBox: { x: 0.06, y: 0.1, w: 0.88, h: 0.4 },
+    backBox: { x: 0.06, y: 0.52, w: 0.88, h: 0.4 }
+  },
+  {
+    id: 'janaadhaar',
+    category: 'transport',
+    label: 'जन आधार / कुटुंब कार्ड (Family ID)',
+    shortLabel: 'जन आधार / कुटुंब ID',
+    sub: 'State Family Card / Samagra',
+    accent: 'bg-amber-700',
+    keywords: ['janaadhaar', 'jan-aadhaar', 'samagra', 'family'],
+    frontBox: { x: 0.06, y: 0.12, w: 0.88, h: 0.38 },
+    backBox: { x: 0.06, y: 0.52, w: 0.88, h: 0.38 }
+  },
+  {
+    id: 'labour',
+    category: 'transport',
+    label: 'बांधकाम कामगार / लेबर कार्ड',
+    shortLabel: 'कामगार कार्ड',
+    sub: 'MBOCWWB / Labour Welfare',
+    accent: 'bg-orange-700',
+    keywords: ['labour', 'labor', 'kamgar', 'mbocwwb', 'bocw'],
+    frontBox: { x: 0.08, y: 0.14, w: 0.84, h: 0.36 },
+    backBox: { x: 0.08, y: 0.52, w: 0.84, h: 0.36 }
+  },
+  {
+    id: 'apaar',
+    category: 'transport',
+    label: 'अपार / विद्यार्थी आयडी (APAAR / ABC)',
+    shortLabel: 'APAAR / विद्यार्थी ID',
+    sub: 'Ministry of Education / DigiLocker',
+    accent: 'bg-indigo-600',
+    keywords: ['apaar', 'abcid', 'abc-id', 'student'],
+    frontBox: { x: 0.08, y: 0.16, w: 0.84, h: 0.36 },
+    backBox: { x: 0.08, y: 0.54, w: 0.84, h: 0.36 }
+  },
+  // Other / Custom
+  {
+    id: 'custom',
+    category: 'other',
+    label: 'इतर कार्ड (Custom ID)',
+    shortLabel: 'इतर / कस्टम',
+    sub: 'Employee / School / Private / Any Card',
+    accent: 'bg-slate-600',
     frontBox: { x: 0.12, y: 0.18, w: 0.76, h: 0.38 },
     backBox: { x: 0.12, y: 0.44, w: 0.76, h: 0.38 }
   }
 ];
+
+function detectGovPresetFromFileName(fileName: string): GovCardPreset | null {
+  const lower = fileName.toLowerCase();
+  for (const preset of GOV_CARD_PRESETS) {
+    if (!preset.keywords) continue;
+    if (preset.keywords.some((kw) => lower.includes(kw))) {
+      return preset;
+    }
+  }
+  return null;
+}
 
 type SheetLayoutMode = 'single-pair' | 'a4-2' | 'a4-4' | 'a4-5';
 type ExportFormat = 'png' | 'jpg' | 'jpeg';
@@ -588,7 +701,8 @@ export const PvcCardMakerTool: React.FC = () => {
           'image/png',
           1,
           opts,
-          computeCardOutputSize(fRect.width, fRect.height)
+          computeCardOutputSize(fRect.width, fRect.height),
+          true
         ),
         cropImageToDataUrl(
           sourceImage,
@@ -596,7 +710,8 @@ export const PvcCardMakerTool: React.FC = () => {
           'image/png',
           1,
           opts,
-          computeCardOutputSize(bRect.width, bRect.height)
+          computeCardOutputSize(bRect.width, bRect.height),
+          true
         )
       ]);
       return { frontImage, backImage };
@@ -729,15 +844,25 @@ export const PvcCardMakerTool: React.FC = () => {
                   abhaBoxes.backBox
                 );
                 loaded = { ...loaded, ...cropped, status: 'cropped' };
-              } else if (shouldCropNow) {
-                const cropped = await cropItemWithBoxes(
-                  loaded.sourceImage,
-                  loaded.natWidth,
-                  loaded.natHeight,
-                  activeFrontTpl,
-                  activeBackTpl
-                );
-                loaded = { ...loaded, ...cropped, status: 'cropped' };
+              } else {
+                const matchedPreset = !hasCustomTemplate ? detectGovPresetFromFileName(file.name) : null;
+                if (matchedPreset) {
+                  activeFrontTpl = matchedPreset.frontBox;
+                  activeBackTpl = matchedPreset.backBox;
+                  setCardType(matchedPreset.id);
+                  setFrontTemplate(matchedPreset.frontBox);
+                  setBackTemplate(matchedPreset.backBox);
+                }
+                if (shouldCropNow) {
+                  const cropped = await cropItemWithBoxes(
+                    loaded.sourceImage,
+                    loaded.natWidth,
+                    loaded.natHeight,
+                    activeFrontTpl,
+                    activeBackTpl
+                  );
+                  loaded = { ...loaded, ...cropped, status: 'cropped' };
+                }
               }
             }
             newItems.push(loaded);
@@ -800,15 +925,25 @@ export const PvcCardMakerTool: React.FC = () => {
                 abhaBoxes.backBox
               );
               item = { ...item, ...cropped, status: 'cropped' };
-            } else if (shouldCropNow) {
-              const cropped = await cropItemWithBoxes(
-                dataUrl,
-                imgEl.naturalWidth,
-                imgEl.naturalHeight,
-                activeFrontTpl,
-                activeBackTpl
-              );
-              item = { ...item, ...cropped, status: 'cropped' };
+            } else {
+              const matchedPreset = !hasCustomTemplate ? detectGovPresetFromFileName(file.name) : null;
+              if (matchedPreset) {
+                activeFrontTpl = matchedPreset.frontBox;
+                activeBackTpl = matchedPreset.backBox;
+                setCardType(matchedPreset.id);
+                setFrontTemplate(matchedPreset.frontBox);
+                setBackTemplate(matchedPreset.backBox);
+              }
+              if (shouldCropNow) {
+                const cropped = await cropItemWithBoxes(
+                  dataUrl,
+                  imgEl.naturalWidth,
+                  imgEl.naturalHeight,
+                  activeFrontTpl,
+                  activeBackTpl
+                );
+                item = { ...item, ...cropped, status: 'cropped' };
+              }
             }
             newItems.push(item);
           } catch {
@@ -1163,7 +1298,8 @@ export const PvcCardMakerTool: React.FC = () => {
         'image/png',
         1,
         enhanceOpts,
-        computeCardOutputSize(rect.width, rect.height)
+        computeCardOutputSize(rect.width, rect.height),
+        true
       );
       setItems((prev) =>
         prev.map((it) => {
@@ -1349,22 +1485,11 @@ export const PvcCardMakerTool: React.FC = () => {
     [items]
   );
 
-  // Build paginated A4 sheets!
-  // - Multiple people: strictly up to `capacity` (5 on a4-5) DIFFERENT persons per A4 page!
-  // - Single person: repeats that card `capacity` times on 1 A4 page (classic convenience).
+  // Build paginated A4 sheets showing STRICTLY the exact cards cropped:
+  // 1 card cropped = 1 card pair shown, 5 cards cropped = 5 pairs shown, 6+ = auto-paginated.
   const sheetPages = useMemo<Array<{ items: Array<{ label: string; frontImage: string; backImage: string }>; pageNumber: number }>>(() => {
     const cap = getLayoutCapacity(layoutMode);
     if (croppedItems.length === 0) return [];
-
-    if (croppedItems.length === 1) {
-      const only = croppedItems[0];
-      const rows = Array.from({ length: cap }, (_, i) => ({
-        label: `1.${i + 1} ${stripExtension(only.fileName)}`,
-        frontImage: only.frontImage,
-        backImage: only.backImage
-      }));
-      return [{ items: rows, pageNumber: 1 }];
-    }
 
     const pages: Array<{ items: Array<{ label: string; frontImage: string; backImage: string }>; pageNumber: number }> = [];
     for (let i = 0; i < croppedItems.length; i += cap) {
@@ -1470,7 +1595,7 @@ export const PvcCardMakerTool: React.FC = () => {
       const effectiveRowGapMm = layoutMode === 'a4-5' ? rowGapMm : Math.max(8, rowGapMm + 4);
       const rowGap = Math.round(effectiveRowGapMm * pxPerMm);
       const startY = isA4
-        ? layoutMode === 'a4-5'
+        ? layoutMode === 'a4-5' && pageData.items.length === 5
           ? Math.max(Math.round(3.5 * pxPerMm), Math.round((canvas.height - (5 * cardH + 4 * rowGap)) / 2))
           : Math.round(12 * pxPerMm)
         : Math.round(6 * pxPerMm);
@@ -1577,15 +1702,15 @@ export const PvcCardMakerTool: React.FC = () => {
       const rowW = CARD_PT_W * 2 + gapPt;
       const startX = (595.28 - rowW) / 2;
       const total5Height = 5 * CARD_PT_H + 4 * rowGapPt;
-      const topMargin =
-        layoutMode === 'a4-5'
-          ? Math.max(10, (841.89 - total5Height) / 2)
-          : 34;
 
       for (let p = 0; p < sheetPages.length; p++) {
         setBatchProgressText(`A4 PDF तयार होत आहे (${p + 1}/${sheetPages.length})...`);
         const page = pdfDoc.addPage([595.28, 841.89]);
         const entries = sheetPages[p].items;
+        const topMargin =
+          layoutMode === 'a4-5' && entries.length === 5
+            ? Math.max(10, (841.89 - total5Height) / 2)
+            : 34;
 
         for (let r = 0; r < entries.length; r++) {
           const entry = entries[r];
@@ -1881,16 +2006,11 @@ export const PvcCardMakerTool: React.FC = () => {
       {/* Header */}
       <div className="px-5 py-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-bold text-slate-900 tracking-tight">
-              बॅच PVC स्मार्ट कार्ड मेकर (एका A4 वर ५ व्यक्ती)
-            </h2>
-            <span className="px-2 py-0.5 text-[10px] font-black rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
-              Multi-Upload · 300 DPI
-            </span>
-          </div>
+          <h2 className="text-lg font-bold text-slate-900 tracking-tight">
+            ऑल-इंडिया सरकारी PVC स्मार्ट कार्ड मेकर
+          </h2>
           <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
-            १ अपलोड विभाग · १ वेळा क्रॉप सेटिंग = सर्वांना लागू · वेगळे Front व Back डाउनलोड: JPG / JPEG / PNG / PDF (300 DPI)
+            16 सरकारी कार्ड प्रीसेट्स · CR-80 ऑटो-फिट (85.6 × 53.98 mm · Contain) · 300 DPI JPG / JPEG / PNG / PDF
           </p>
         </div>
 
@@ -2101,15 +2221,19 @@ export const PvcCardMakerTool: React.FC = () => {
                 </button>
                 <select
                   value={cardType}
-                  onChange={(e) => handleSelectCardPreset(e.target.value)}
-                  className="px-2 py-1.5 text-xs font-semibold rounded-md border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 cursor-pointer"
-                  title="कार्ड प्रकार निवडा"
+                  onChange={(e) => void handleSelectCardPreset(e.target.value)}
+                  className="px-2.5 py-1.5 text-xs font-semibold rounded-md border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 cursor-pointer max-w-[205px] truncate"
+                  title="सर्व प्रमुख सरकारी कार्ड प्रकार निवडा"
                   aria-label="कार्ड प्रकार निवडा"
                 >
-                  {GOV_CARD_PRESETS.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.shortLabel}
-                    </option>
+                  {(['national', 'health', 'transport', 'other'] as GovCardCategory[]).map((cat) => (
+                    <optgroup key={cat} label={GOV_CARD_CATEGORY_LABELS[cat]}>
+                      {GOV_CARD_PRESETS.filter((p) => p.category === cat).map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.shortLabel}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
                 <button
@@ -2388,7 +2512,8 @@ export const PvcCardMakerTool: React.FC = () => {
                     </div>
 
                     <div className="absolute -top-6 left-0 bg-amber-400 text-slate-950 text-[10px] font-bold px-1.5 py-0.5 rounded-t whitespace-nowrap pointer-events-none">
-                      {activeStep === 'front' ? 'FRONT SIDE' : 'BACK SIDE'} · 85.6×54mm (सर्व कार्ड्ससाठी)
+                      {activeStep === 'front' ? 'FRONT SIDE' : 'BACK SIDE'} ·{' '}
+                      {aspectLocked ? 'CR-80 (85.6×54mm)' : 'आयताकृती → CR-80 ऑटो-फिट'}
                     </div>
 
                     {(['nw', 'ne', 'sw', 'se'] as const).map((corner) => (
@@ -2666,15 +2791,18 @@ export const PvcCardMakerTool: React.FC = () => {
         <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-4 space-y-5">
             <div className="space-y-2">
-              <div className="text-xs font-semibold text-slate-900">
-                प्रिंट लेआउट निवडा (सध्या: {croppedItems.length} व्यक्ती तयार)
+              <div className="text-xs font-semibold text-slate-900 tabular-nums">
+                प्रिंट लेआउट (तयार कार्ड्स: {croppedItems.length} · या पानावर: {sheetPages[sheetPageIndex]?.items.length ?? 0})
               </div>
+              <p className="text-[11px] text-slate-500">
+                जेवढी कार्ड्स क्रॉप केली आहेत तेवढीच A4 शीटवर दिसतात (१ क्रॉप = १ कार्ड, ५ क्रॉप = ५ कार्ड्स).
+              </p>
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  { id: 'a4-5', label: 'A4 वर 5 व्यक्ती ★', sub: '5 Front + 5 Back' },
-                  { id: 'a4-4', label: 'A4 वर 4 व्यक्ती', sub: '4 Front + 4 Back' },
-                  { id: 'a4-2', label: 'A4 वर 2 व्यक्ती', sub: '2 Front + 2 Back' },
-                  { id: 'single-pair', label: '1 कार्ड जोडी', sub: 'Front + Back' }
+                  { id: 'a4-5', label: 'A4 (कमाल 5 कार्ड्स)', sub: '5 पर्यंत Front + Back' },
+                  { id: 'a4-4', label: 'A4 (कमाल 4 कार्ड्स)', sub: '4 पर्यंत Front + Back' },
+                  { id: 'a4-2', label: 'A4 (कमाल 2 कार्ड्स)', sub: '2 पर्यंत Front + Back' },
+                  { id: 'single-pair', label: 'फक्त 1 कार्ड जोडी', sub: 'Front + Back' }
                 ].map((item) => (
                   <button
                     key={item.id}
