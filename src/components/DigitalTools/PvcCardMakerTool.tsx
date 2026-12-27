@@ -160,8 +160,8 @@ const GOV_CARD_PRESETS: GovCardPreset[] = [
     shortLabel: 'ABHA',
     sub: 'Ayushman Health ID',
     accent: 'bg-teal-700',
-    frontBox: { x: 0.015, y: 0.015, w: 0.97, h: 0.465 },
-    backBox: { x: 0.015, y: 0.505, w: 0.97, h: 0.475 }
+    frontBox: { x: 0.016, y: 0.013, w: 0.968, h: 0.483 },
+    backBox: { x: 0.016, y: 0.504, w: 0.968, h: 0.483 }
   },
   {
     id: 'ration',
@@ -259,6 +259,139 @@ function clampFracBox(box: FractionalBox): FractionalBox {
   const x = Math.min(1 - w, Math.max(0, box.x));
   const y = Math.min(1 - h, Math.max(0, box.y));
   return { x, y, w, h };
+}
+
+/**
+ * 100% Free offline client-side ABHA PDF/image layout detector.
+ * Finds the two official royal-blue ABHA header bars and computes exact tight
+ * Front & Back card bounds so neither the top blue bar nor "Gender / Female"
+ * is ever cut off.
+ */
+async function detectAbhaCardBoxes(
+  sourceImage: string,
+  fileName: string
+): Promise<{ frontBox: FractionalBox; backBox: FractionalBox } | null> {
+  const defaultAbha = GOV_CARD_PRESETS.find((p) => p.id === 'abha');
+  const fallback = defaultAbha
+    ? { frontBox: defaultAbha.frontBox, backBox: defaultAbha.backBox }
+    : null;
+  const nameLooksAbha = /abha/i.test(fileName);
+
+  try {
+    const img = await loadImage(sourceImage);
+    const natW = img.naturalWidth || img.width;
+    const natH = img.naturalHeight || img.height;
+    if (!natW || !natH) return nameLooksAbha ? fallback : null;
+
+    const pageAspect = natW / natH;
+    // Standard NHA ABHA portrait PDF is 465×576 (~0.807)
+    if (pageAspect < 0.62 || pageAspect > 1.02) {
+      return nameLooksAbha ? fallback : null;
+    }
+
+    const scanW = Math.min(360, natW);
+    const scanH = Math.max(1, Math.round((natH / natW) * scanW));
+    const canvas = document.createElement('canvas');
+    canvas.width = scanW;
+    canvas.height = scanH;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return nameLooksAbha ? fallback : null;
+    ctx.drawImage(img, 0, 0, scanW, scanH);
+    const { data } = ctx.getImageData(0, 0, scanW, scanH);
+
+    // 1. Locate horizontal royal-blue ABHA header bands (dominant blue >= 55% of row width)
+    const blueRows: Array<{ y: number; minX: number; maxX: number }> = [];
+    for (let y = 0; y < scanH; y++) {
+      let blueCnt = 0;
+      let minX = scanW;
+      let maxX = 0;
+      for (let x = 0; x < scanW; x++) {
+        const i = (y * scanW + x) * 4;
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        if (b >= 100 && b - r >= 45 && b - g >= 30) {
+          blueCnt++;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+        }
+      }
+      if (blueCnt >= scanW * 0.55) {
+        blueRows.push({ y, minX, maxX });
+      }
+    }
+
+    const bands: Array<{ y0: number; y1: number; minX: number; maxX: number }> = [];
+    for (const row of blueRows) {
+      const last = bands[bands.length - 1];
+      if (!last || row.y - last.y1 > Math.max(4, Math.round(scanH * 0.015))) {
+        bands.push({ y0: row.y, y1: row.y, minX: row.minX, maxX: row.maxX });
+      } else {
+        last.y1 = row.y;
+        if (row.minX < last.minX) last.minX = row.minX;
+        if (row.maxX > last.maxX) last.maxX = row.maxX;
+      }
+    }
+
+    const validBands = bands.filter((b) => b.y1 - b.y0 >= Math.round(scanH * 0.04));
+    if (validBands.length < 2) {
+      return nameLooksAbha ? fallback : null;
+    }
+
+    const topBand = validBands[0];
+    const botBand = validBands[1];
+    // Confirm standard front-over-back vertical arrangement
+    if (topBand.y0 > scanH * 0.25 || botBand.y0 < scanH * 0.38) {
+      return nameLooksAbha ? fallback : null;
+    }
+
+    const findCardBottom = (startY: number, limitY: number, x0: number, x1: number): number => {
+      let lastContentY = startY;
+      for (let y = startY; y <= limitY; y++) {
+        let nonWhite = 0;
+        for (let x = x0; x <= x1; x++) {
+          const i = (y * scanW + x) * 4;
+          if (data[i] < 246 || data[i + 1] < 246 || data[i + 2] < 246) nonWhite++;
+        }
+        if (nonWhite >= 3) {
+          lastContentY = y;
+        }
+      }
+      return lastContentY;
+    };
+
+    const padX = Math.max(2, Math.round(scanW * 0.005));
+    const padY = Math.max(2, Math.round(scanH * 0.005));
+
+    const fMinX = Math.max(0, topBand.minX - padX);
+    const fMaxX = Math.min(scanW - 1, topBand.maxX + padX);
+    const fStartY = Math.max(0, topBand.y0 - padY);
+    const fRawEndY = findCardBottom(topBand.y1 + 2, Math.max(topBand.y1 + 4, botBand.y0 - 2), fMinX, fMaxX);
+    const fEndY = Math.min(Math.max(fStartY + 10, botBand.y0 - 2), fRawEndY + padY);
+
+    const bMinX = Math.max(0, botBand.minX - padX);
+    const bMaxX = Math.min(scanW - 1, botBand.maxX + padX);
+    const bStartY = Math.max(0, botBand.y0 - padY);
+    const bRawEndY = findCardBottom(botBand.y1 + 2, scanH - 1, bMinX, bMaxX);
+    const bEndY = Math.min(scanH - 1, bRawEndY + padY);
+
+    return {
+      frontBox: clampFracBox({
+        x: fMinX / scanW,
+        y: fStartY / scanH,
+        w: (fMaxX - fMinX) / scanW,
+        h: (fEndY - fStartY) / scanH
+      }),
+      backBox: clampFracBox({
+        x: bMinX / scanW,
+        y: bStartY / scanH,
+        w: (bMaxX - bMinX) / scanW,
+        h: (bEndY - bStartY) / scanH
+      })
+    };
+  } catch {
+    return nameLooksAbha ? fallback : null;
+  }
 }
 
 /**
@@ -385,8 +518,8 @@ export const PvcCardMakerTool: React.FC = () => {
   const [contrast, setContrast] = useState<number>(100);
   const [saturation, setSaturation] = useState<number>(100);
   const [grayscale, setGrayscale] = useState<boolean>(false);
-  const [smoothTextEnabled, setSmoothTextEnabled] = useState<boolean>(true);
-  const [smoothTextLevel, setSmoothTextLevel] = useState<TextSmoothLevel>('medium');
+  const [smoothTextEnabled, setSmoothTextEnabled] = useState<boolean>(false);
+  const [smoothTextLevel, setSmoothTextLevel] = useState<TextSmoothLevel>('light');
   const [showEnhance, setShowEnhance] = useState<boolean>(false);
 
   // Sheet / Print settings — defaults to A4 5-person layout!
@@ -543,7 +676,10 @@ export const PvcCardMakerTool: React.FC = () => {
       setBatchProgressText(`${incoming.length} फाईल लोड होत आहेत...`);
 
       const newItems: BatchCardItem[] = [];
+      let activeFrontTpl = frontTemplate;
+      let activeBackTpl = backTemplate;
       let shouldCropNow = hasCustomTemplate && autoApplyOnUpload;
+      let detectedAbha = false;
 
       for (let i = 0; i < incoming.length; i++) {
         const file = incoming[i];
@@ -574,15 +710,35 @@ export const PvcCardMakerTool: React.FC = () => {
               status: 'loading'
             };
             let loaded = await renderPdfItemPage(baseItem, '', 1);
-            if (loaded.status === 'ready' && shouldCropNow && loaded.sourceImage) {
-              const cropped = await cropItemWithBoxes(
-                loaded.sourceImage,
-                loaded.natWidth,
-                loaded.natHeight,
-                frontTemplate,
-                backTemplate
-              );
-              loaded = { ...loaded, ...cropped, status: 'cropped' };
+            if (loaded.status === 'ready' && loaded.sourceImage) {
+              const abhaBoxes = await detectAbhaCardBoxes(loaded.sourceImage, file.name);
+              if (abhaBoxes) {
+                detectedAbha = true;
+                activeFrontTpl = abhaBoxes.frontBox;
+                activeBackTpl = abhaBoxes.backBox;
+                setCardType('abha');
+                setFrontTemplate(abhaBoxes.frontBox);
+                setBackTemplate(abhaBoxes.backBox);
+                setHasCustomTemplate(true);
+                shouldCropNow = true;
+                const cropped = await cropItemWithBoxes(
+                  loaded.sourceImage,
+                  loaded.natWidth,
+                  loaded.natHeight,
+                  abhaBoxes.frontBox,
+                  abhaBoxes.backBox
+                );
+                loaded = { ...loaded, ...cropped, status: 'cropped' };
+              } else if (shouldCropNow) {
+                const cropped = await cropItemWithBoxes(
+                  loaded.sourceImage,
+                  loaded.natWidth,
+                  loaded.natHeight,
+                  activeFrontTpl,
+                  activeBackTpl
+                );
+                loaded = { ...loaded, ...cropped, status: 'cropped' };
+              }
             }
             newItems.push(loaded);
           } catch {
@@ -626,13 +782,31 @@ export const PvcCardMakerTool: React.FC = () => {
               backImage: '',
               status: 'ready'
             };
-            if (shouldCropNow) {
+            const abhaBoxes = await detectAbhaCardBoxes(dataUrl, file.name);
+            if (abhaBoxes) {
+              detectedAbha = true;
+              activeFrontTpl = abhaBoxes.frontBox;
+              activeBackTpl = abhaBoxes.backBox;
+              setCardType('abha');
+              setFrontTemplate(abhaBoxes.frontBox);
+              setBackTemplate(abhaBoxes.backBox);
+              setHasCustomTemplate(true);
+              shouldCropNow = true;
               const cropped = await cropItemWithBoxes(
                 dataUrl,
                 imgEl.naturalWidth,
                 imgEl.naturalHeight,
-                frontTemplate,
-                backTemplate
+                abhaBoxes.frontBox,
+                abhaBoxes.backBox
+              );
+              item = { ...item, ...cropped, status: 'cropped' };
+            } else if (shouldCropNow) {
+              const cropped = await cropItemWithBoxes(
+                dataUrl,
+                imgEl.naturalWidth,
+                imgEl.naturalHeight,
+                activeFrontTpl,
+                activeBackTpl
               );
               item = { ...item, ...cropped, status: 'cropped' };
             }
@@ -676,7 +850,11 @@ export const PvcCardMakerTool: React.FC = () => {
       setIsBatchProcessing(false);
       setBatchProgressText('');
       const lockedCount = newItems.filter((it) => it.needsPassword).length;
-      if (shouldCropNow) {
+      if (detectedAbha) {
+        notify(
+          `✓ ABHA कार्ड आपोआप ओळखून मूळ PDF क्वालिटीने अचूक Front व Back क्रॉप तयार झाले! (${newItems.length} फाईल)`
+        );
+      } else if (shouldCropNow) {
         notify(
           `✓ ${newItems.length} फाईल जोडल्या आणि चालू क्रॉप सेटिंग आपोआप लागू झाली!` +
             (lockedCount ? ` (${lockedCount} PDF साठी पासवर्ड आवश्यक)` : '')
@@ -778,8 +956,10 @@ export const PvcCardMakerTool: React.FC = () => {
         h = ch - 4;
         if (aspectLocked) w = h * CR80_RATIO;
       }
-      const x = Math.min(Math.max(0, box.x * cw), Math.max(0, cw - w));
-      const y = Math.min(Math.max(0, box.y * ch), Math.max(0, ch - h));
+      const centerX = (box.x + box.w / 2) * cw;
+      const centerY = (box.y + box.h / 2) * ch;
+      const x = Math.min(Math.max(0, centerX - w / 2), Math.max(0, cw - w));
+      const y = Math.min(Math.max(0, centerY - h / 2), Math.max(0, ch - h));
       setCropBox({ x, y, width: w, height: h });
     },
     [aspectLocked]
@@ -1136,23 +1316,31 @@ export const PvcCardMakerTool: React.FC = () => {
 
   // Switch card preset (e.g., Aadhaar, PAN, ABHA) and snap Front/Back template boxes
   const handleSelectCardPreset = useCallback(
-    (presetId: string) => {
+    async (presetId: string) => {
       const preset = GOV_CARD_PRESETS.find((p) => p.id === presetId);
       if (!preset) return;
       setCardType(presetId);
-      setFrontTemplate(preset.frontBox);
-      setBackTemplate(preset.backBox);
-      setHasCustomTemplate(false);
-      if (presetId === 'abha') {
-        setSmoothTextEnabled(true);
+
+      let fBox = preset.frontBox;
+      let bBox = preset.backBox;
+      if (presetId === 'abha' && activeItem?.sourceImage) {
+        const detected = await detectAbhaCardBoxes(activeItem.sourceImage, activeItem.fileName);
+        if (detected) {
+          fBox = detected.frontBox;
+          bBox = detected.backBox;
+        }
       }
+
+      setFrontTemplate(fBox);
+      setBackTemplate(bBox);
+      setHasCustomTemplate(false);
       if (activeStep !== 'sheet') {
-        const box = activeStep === 'front' ? preset.frontBox : preset.backBox;
+        const box = activeStep === 'front' ? fBox : bBox;
         setTimeout(() => placeBoxFromFraction(box), 20);
       }
       notify(`✓ ${preset.label} प्रीसेट लागू केले.`);
     },
-    [activeStep, notify, placeBoxFromFraction]
+    [activeItem, activeStep, notify, placeBoxFromFraction]
   );
 
   // All cropped cards ready for A4 sheets
@@ -1941,7 +2129,7 @@ export const PvcCardMakerTool: React.FC = () => {
                       ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
                       : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                   }`}
-                  title="ABHA/PDF मधील तुटक मराठी अक्षरे मोफत आणि ऑफलाईन स्मूथ करा"
+                  title="ऐच्छिक: फक्त 1-bit तुटक मराठी अक्षरे हलकी स्मूथ करा (डिफॉल्ट मूळ PDF क्वालिटी)"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>मराठी स्मूथ {smoothTextEnabled ? 'चालू' : 'बंद'}</span>
@@ -2056,9 +2244,9 @@ export const PvcCardMakerTool: React.FC = () => {
                       setContrast(100);
                       setSaturation(100);
                       setGrayscale(false);
-                      setSmoothTextEnabled(true);
-                      setSmoothTextLevel('medium');
-                      void reapplySmoothToActiveCard(true, 'medium');
+                      setSmoothTextEnabled(false);
+                      setSmoothTextLevel('light');
+                      void reapplySmoothToActiveCard(false, 'light');
                     }}
                     className="py-1.5 px-2 bg-white border border-slate-300 text-slate-700 rounded text-[11px] font-semibold cursor-pointer"
                   >
