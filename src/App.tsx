@@ -377,6 +377,7 @@ export default function App() {
   const [isSevaDeskOpen, setIsSevaDeskOpen] = useState(false);
   const [sevaDeskInitialTab, setSevaDeskInitialTab] = useState<SevaDeskTab>('ledger');
   const [isCustomerPortalOpen, setIsCustomerPortalOpen] = useState(false);
+  const [focusCustomerPlans, setFocusCustomerPlans] = useState(false);
   const [customerAccount, setCustomerAccount] = useState<CustomerAccountRecord | null>(null);
   const [isCustomerSubVerified, setIsCustomerSubVerified] = useState(false);
   const [pendingSubOrder, setPendingSubOrder] = useState<{
@@ -1468,7 +1469,15 @@ export default function App() {
           onOpenAuth={() => setIsAuthModalOpen(true)}
           onOpenPayment={() => setIsPaymentModalOpen(true)}
           onOpenGuides={() => setIsSchemeGuidesModalOpen(true)}
-          onOpenCustomerPortal={() => setIsCustomerPortalOpen(true)}
+          onOpenCustomerPortal={() => {
+            setFocusCustomerPlans(false);
+            setIsCustomerPortalOpen(true);
+          }}
+          onRenewPlan={() => {
+            setFocusCustomerPlans(true);
+            setIsCustomerPortalOpen(true);
+          }}
+          customerAccount={customerAccount}
           isProSubscriber={hasActiveSubscription}
           currentCategory={formData.activeFormCategory}
           onSelectCategory={handleCategoryChange}
@@ -2566,11 +2575,15 @@ export default function App() {
 
       <CustomerPortalModal
         isOpen={isCustomerPortalOpen}
-        onClose={() => setIsCustomerPortalOpen(false)}
+        onClose={() => {
+          setIsCustomerPortalOpen(false);
+          setFocusCustomerPlans(false);
+        }}
         adminSettings={adminSettings}
         authUser={cloudAdminUser}
         account={customerAccount}
         isSubscriptionVerified={isCustomerSubVerified}
+        focusPlans={focusCustomerPlans}
         onAccountUpdated={(updated, verifiedActive) => {
           setCustomerAccount(updated);
           if (typeof verifiedActive === 'boolean') {

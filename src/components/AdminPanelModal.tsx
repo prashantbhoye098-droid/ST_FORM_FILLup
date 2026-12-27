@@ -15,6 +15,8 @@ import {
   adminUpdateCustomerAccount,
   adminDeleteCustomerAccount,
   computePlanExpiryIso,
+  adjustExpiryDateIso,
+  SubscriptionDurationUnit,
   isActiveSubscriptionRecord
 } from '../firebase';
 import {
@@ -56,7 +58,8 @@ import {
   RefreshCw,
   MessageSquarePlus,
   Clock,
-  Send
+  Send,
+  Minus
 } from 'lucide-react';
 
 interface AdminPanelModalProps {
@@ -266,6 +269,13 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   const [customersError, setCustomersError] = useState('');
   const [busyCustomerUid, setBusyCustomerUid] = useState<string | null>(null);
   const [confirmDeleteCustomerUid, setConfirmDeleteCustomerUid] = useState<string | null>(null);
+
+  // Inline Day / Month / Year subscription adjuster state (shared by both center & online customer lists)
+  const [editingPlanKey, setEditingPlanKey] = useState<string | null>(null);
+  const [planAdjustAmount, setPlanAdjustAmount] = useState<string>('1');
+  const [planAdjustUnit, setPlanAdjustUnit] = useState<SubscriptionDurationUnit>('day');
+  const [planExactDate, setPlanExactDate] = useState<string>('');
+  const [planFeedback, setPlanFeedback] = useState<Record<string, { type: 'ok' | 'err'; text: string }>>({});
 
   const loadCustomerAccounts = async () => {
     if (!isCloudAdminVerified) return;
@@ -536,22 +546,149 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     onUpdateSubscribedCenters(updated);
   };
 
-  const handleExtendCenter = (id: string, type: 'month' | 'year') => {
-    const updated = subscribedCenters.map((c) => {
-      if (c.id === id) {
-        const currentExp = new Date(c.expiresAt);
-        const baseDate = currentExp > new Date() ? currentExp : new Date();
-        if (type === 'month') {
-          baseDate.setDate(baseDate.getDate() + 30);
-        } else {
-          baseDate.setDate(baseDate.getDate() + 365);
-        }
-        return { ...c, expiresAt: baseDate.toISOString(), status: 'active' as const };
-      }
-      return c;
+  const toDateInputValue = (iso: string | undefined): string => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+
+  const formatExpiryMr = (iso: string | undefined, plan?: string): string => {
+    if (plan === 'lifetime') return 'लाइफटाईम';
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '—';
+    return d.toLocaleDateString('mr-IN');
+  };
+
+  const getUnitLabelMr = (unit: SubscriptionDurationUnit, absVal: number): string => {
+    if (unit === 'day') return absVal === 1 ? 'दिवस' : 'दिवस';
+    if (unit === 'month') return absVal === 1 ? 'महिना' : 'महिने';
+    return absVal === 1 ? 'वर्ष' : 'वर्षे';
+  };
+
+  const getDaysUntilExpiryIso = (expiresAt: string | undefined, plan?: string): number | null => {
+    if (plan === 'lifetime' || !expiresAt) return null;
+    const exp = new Date(expiresAt);
+    if (Number.isNaN(exp.getTime())) return null;
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const expStart = new Date(exp.getFullYear(), exp.getMonth(), exp.getDate()).getTime();
+    return Math.round((expStart - todayStart) / (1000 * 60 * 60 * 24));
+  };
+
+  const toggleDurationAdjuster = (key: string, currentExpiresAt: string | undefined) => {
+    if (editingPlanKey === key) {
+      setEditingPlanKey(null);
+      return;
+    }
+    setEditingPlanKey(key);
+    setPlanAdjustAmount('1');
+    setPlanAdjustUnit('day');
+    setPlanExactDate(toDateInputValue(currentExpiresAt) || toDateInputValue(new Date().toISOString()));
+    setPlanFeedback((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
     });
+  };
+
+  const parseEndOfLocalDateIso = (dateStr: string): string | null => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const dt = new Date(y, m - 1, d, 23, 59, 59, 999);
+    if (Number.isNaN(dt.getTime())) return null;
+    return dt.toISOString();
+  };
+
+  const handleAdjustCenterDuration = (
+    center: SubscribedCenter,
+    delta: number,
+    unit: SubscriptionDurationUnit
+  ) => {
+    const key = `center:${center.id}`;
+    const safeDelta = Math.trunc(Number(delta) || 0);
+    if (safeDelta === 0) return;
+    const nextExpiresAt = adjustExpiryDateIso(center.expiresAt, safeDelta, unit);
+    const nextPlan: SubscribedCenter['plan'] =
+      center.plan === 'lifetime' ? (unit === 'year' ? 'yearly' : unit === 'month' ? 'monthly' : 'monthly') : center.plan;
+    const updated = subscribedCenters.map((c) =>
+      c.id === center.id
+        ? { ...c, expiresAt: nextExpiresAt, plan: nextPlan, status: 'active' as const }
+        : c
+    );
     onUpdateSubscribedCenters(updated);
-    alert('सबस्क्रिप्शन वैधता यशस्वीरित्या वाढवली!');
+    setPlanExactDate(toDateInputValue(nextExpiresAt));
+    const absVal = Math.abs(safeDelta);
+    setPlanFeedback((prev) => ({
+      ...prev,
+      [key]: {
+        type: 'ok',
+        text: `${safeDelta > 0 ? '+' : '-'}${absVal} ${getUnitLabelMr(unit, absVal)} लागू केले → नवीन वैधता: ${formatExpiryMr(nextExpiresAt)}`
+      }
+    }));
+  };
+
+  const handleSetCenterExactDate = (center: SubscribedCenter, dateStr: string) => {
+    const key = `center:${center.id}`;
+    const iso = parseEndOfLocalDateIso(dateStr);
+    if (!iso) {
+      setPlanFeedback((prev) => ({
+        ...prev,
+        [key]: { type: 'err', text: 'कृपया वैध तारीख निवडा.' }
+      }));
+      return;
+    }
+    const updated = subscribedCenters.map((c) =>
+      c.id === center.id
+        ? {
+            ...c,
+            expiresAt: iso,
+            plan: c.plan === 'lifetime' ? ('monthly' as const) : c.plan,
+            status: 'active' as const
+          }
+        : c
+    );
+    onUpdateSubscribedCenters(updated);
+    setPlanFeedback((prev) => ({
+      ...prev,
+      [key]: { type: 'ok', text: `नवीन वैधता तारीख सेव्ह झाली: ${formatExpiryMr(iso)}` }
+    }));
+  };
+
+  const handleChangeCenterPlan = (center: SubscribedCenter, nextPlan: SubscribedCenter['plan']) => {
+    const key = `center:${center.id}`;
+    const nextExpiresAt =
+      nextPlan === 'lifetime'
+        ? '2099-12-31T23:59:59.000Z'
+        : center.plan === 'lifetime'
+        ? computePlanExpiryIso(nextPlan)
+        : center.expiresAt;
+    const updated = subscribedCenters.map((c) =>
+      c.id === center.id
+        ? { ...c, plan: nextPlan, expiresAt: nextExpiresAt, status: 'active' as const }
+        : c
+    );
+    onUpdateSubscribedCenters(updated);
+    if (nextPlan !== 'lifetime') {
+      setPlanExactDate(toDateInputValue(nextExpiresAt));
+    }
+    setPlanFeedback((prev) => ({
+      ...prev,
+      [key]: {
+        type: 'ok',
+        text: `प्लॅन बदलला: ${getPlanLabelMr(nextPlan)} (${formatExpiryMr(nextExpiresAt, nextPlan)})`
+      }
+    }));
+  };
+
+  const handleExtendCenter = (id: string, type: 'month' | 'year') => {
+    const target = subscribedCenters.find((c) => c.id === id);
+    if (!target) return;
+    handleAdjustCenterDuration(target, 1, type);
   };
 
   const handleDeleteCenter = (id: string) => {
@@ -711,12 +848,36 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     requestFilter === 'all' ? true : r.status === requestFilter
   );
 
-  const handleExtendCustomer = async (acct: CustomerAccountRecord, unit: 'monthly' | 'yearly') => {
+  const getCustomerPlanLabelMr = (plan: CustomerAccountRecord['plan']): string => {
+    if (plan === 'free') return 'मोफत (Free)';
+    if (plan === 'monthly') return 'मासिक';
+    if (plan === 'quarterly') return 'त्रैमासिक';
+    if (plan === 'yearly') return 'वार्षिक';
+    return 'लाइफटाईम';
+  };
+
+  const handleAdjustCustomerDuration = async (
+    acct: CustomerAccountRecord,
+    delta: number,
+    unit: SubscriptionDurationUnit
+  ) => {
+    const key = `customer:${acct.uid}`;
+    const safeDelta = Math.trunc(Number(delta) || 0);
+    if (safeDelta === 0) return;
     setBusyCustomerUid(acct.uid);
     setCustomersError('');
     try {
-      const nextExpiresAt = computePlanExpiryIso(unit, acct.expiresAt);
-      const nextPlan = unit === 'yearly' ? 'yearly' : acct.plan === 'free' ? 'monthly' : acct.plan;
+      const nextExpiresAt = adjustExpiryDateIso(
+        acct.plan === 'lifetime' ? undefined : acct.expiresAt,
+        safeDelta,
+        unit
+      );
+      const nextPlan: CustomerAccountRecord['plan'] =
+        acct.plan === 'free' || acct.plan === 'lifetime'
+          ? unit === 'year'
+            ? 'yearly'
+            : 'monthly'
+          : acct.plan;
       await adminUpdateCustomerAccount(acct.uid, {
         status: 'active',
         plan: nextPlan,
@@ -730,11 +891,270 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
             : c
         )
       );
+      setPlanExactDate(toDateInputValue(nextExpiresAt));
+      const absVal = Math.abs(safeDelta);
+      setPlanFeedback((prev) => ({
+        ...prev,
+        [key]: {
+          type: 'ok',
+          text: `${safeDelta > 0 ? '+' : '-'}${absVal} ${getUnitLabelMr(unit, absVal)} लागू केले → नवीन वैधता: ${formatExpiryMr(nextExpiresAt)}`
+        }
+      }));
     } catch (err: any) {
-      setCustomersError(err?.message || 'मुदत वाढवता आली नाही.');
+      const msg = err?.message || 'मुदत अपडेट करता आली नाही.';
+      setCustomersError(msg);
+      setPlanFeedback((prev) => ({ ...prev, [key]: { type: 'err', text: msg } }));
     } finally {
       setBusyCustomerUid(null);
     }
+  };
+
+  const handleSetCustomerExactDate = async (acct: CustomerAccountRecord, dateStr: string) => {
+    const key = `customer:${acct.uid}`;
+    const iso = parseEndOfLocalDateIso(dateStr);
+    if (!iso) {
+      setPlanFeedback((prev) => ({
+        ...prev,
+        [key]: { type: 'err', text: 'कृपया वैध तारीख निवडा.' }
+      }));
+      return;
+    }
+    setBusyCustomerUid(acct.uid);
+    setCustomersError('');
+    try {
+      const nextPlan: CustomerAccountRecord['plan'] =
+        acct.plan === 'free' || acct.plan === 'lifetime' ? 'monthly' : acct.plan;
+      await adminUpdateCustomerAccount(acct.uid, {
+        status: 'active',
+        plan: nextPlan,
+        expiresAt: iso,
+        grantedByAdmin: true
+      });
+      setCustomerAccounts((prev) =>
+        prev.map((c) =>
+          c.uid === acct.uid
+            ? { ...c, status: 'active', plan: nextPlan, expiresAt: iso, grantedByAdmin: true }
+            : c
+        )
+      );
+      setPlanFeedback((prev) => ({
+        ...prev,
+        [key]: { type: 'ok', text: `नवीन वैधता तारीख सेव्ह झाली: ${formatExpiryMr(iso)}` }
+      }));
+    } catch (err: any) {
+      const msg = err?.message || 'तारीख अपडेट करता आली नाही.';
+      setCustomersError(msg);
+      setPlanFeedback((prev) => ({ ...prev, [key]: { type: 'err', text: msg } }));
+    } finally {
+      setBusyCustomerUid(null);
+    }
+  };
+
+  const handleChangeCustomerPlan = async (
+    acct: CustomerAccountRecord,
+    nextPlan: CustomerAccountRecord['plan']
+  ) => {
+    const key = `customer:${acct.uid}`;
+    setBusyCustomerUid(acct.uid);
+    setCustomersError('');
+    try {
+      const nextStatus: CustomerAccountRecord['status'] = nextPlan === 'free' ? 'free' : 'active';
+      const nextExpiresAt =
+        nextPlan === 'free'
+          ? ''
+          : nextPlan === 'lifetime'
+          ? '2099-12-31T23:59:59.000Z'
+          : acct.plan === 'free' || acct.plan === 'lifetime' || !acct.expiresAt
+          ? computePlanExpiryIso(nextPlan)
+          : acct.expiresAt;
+      await adminUpdateCustomerAccount(acct.uid, {
+        status: nextStatus,
+        plan: nextPlan,
+        expiresAt: nextExpiresAt,
+        grantedByAdmin: true
+      });
+      setCustomerAccounts((prev) =>
+        prev.map((c) =>
+          c.uid === acct.uid
+            ? { ...c, status: nextStatus, plan: nextPlan, expiresAt: nextExpiresAt, grantedByAdmin: true }
+            : c
+        )
+      );
+      if (nextPlan !== 'free' && nextPlan !== 'lifetime') {
+        setPlanExactDate(toDateInputValue(nextExpiresAt));
+      }
+      setPlanFeedback((prev) => ({
+        ...prev,
+        [key]: {
+          type: 'ok',
+          text: `प्लॅन बदलला: ${getCustomerPlanLabelMr(nextPlan)} (${formatExpiryMr(nextExpiresAt, nextPlan)})`
+        }
+      }));
+    } catch (err: any) {
+      const msg = err?.message || 'प्लॅन बदलता आला नाही.';
+      setCustomersError(msg);
+      setPlanFeedback((prev) => ({ ...prev, [key]: { type: 'err', text: msg } }));
+    } finally {
+      setBusyCustomerUid(null);
+    }
+  };
+
+  const handleExtendCustomer = async (acct: CustomerAccountRecord, unit: 'monthly' | 'yearly') => {
+    await handleAdjustCustomerDuration(acct, 1, unit === 'yearly' ? 'year' : 'month');
+  };
+
+  const renderDurationAdjusterPanel = (opts: {
+    panelKey: string;
+    currentPlan: string;
+    currentExpiresAt: string;
+    planOptions: { value: string; label: string }[];
+    busy?: boolean;
+    onAdjust: (delta: number, unit: SubscriptionDurationUnit) => void;
+    onSetDate: (dateStr: string) => void;
+    onChangePlan: (planValue: string) => void;
+  }) => {
+    const fb = planFeedback[opts.panelKey];
+    const parsedAmt = Math.max(1, Math.min(3650, Math.trunc(Number(planAdjustAmount) || 0)));
+    const quickChips: { label: string; delta: number; unit: SubscriptionDurationUnit; tone: 'minus' | 'plus' }[] = [
+      { label: '-१ वर्ष', delta: -1, unit: 'year', tone: 'minus' },
+      { label: '-१ महिना', delta: -1, unit: 'month', tone: 'minus' },
+      { label: '-७ दिवस', delta: -7, unit: 'day', tone: 'minus' },
+      { label: '-१ दिवस', delta: -1, unit: 'day', tone: 'minus' },
+      { label: '+१ दिवस', delta: 1, unit: 'day', tone: 'plus' },
+      { label: '+७ दिवस', delta: 7, unit: 'day', tone: 'plus' },
+      { label: '+१५ दिवस', delta: 15, unit: 'day', tone: 'plus' },
+      { label: '+१ महिना', delta: 1, unit: 'month', tone: 'plus' },
+      { label: '+३ महिने', delta: 3, unit: 'month', tone: 'plus' },
+      { label: '+१ वर्ष', delta: 1, unit: 'year', tone: 'plus' }
+    ];
+
+    return (
+      <div className="mt-2.5 p-3 rounded-xl bg-slate-50 border border-indigo-200 space-y-2.5 text-[11px]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-extrabold text-indigo-950 flex items-center gap-1.5">
+            <Calendar className="w-3.5 h-3.5 text-indigo-600" />
+            <span>सबस्क्रिप्शन मुदत वाढवा / कमी करा (दिवस / महिने / वर्षे)</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setEditingPlanKey(null)}
+            className="text-slate-500 hover:text-slate-800 font-bold px-1.5 py-0.5 rounded hover:bg-slate-200 cursor-pointer"
+          >
+            बंद करा
+          </button>
+        </div>
+
+        {/* Quick - / + presets */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {quickChips.map((chip) => (
+            <button
+              key={chip.label}
+              type="button"
+              disabled={opts.busy}
+              onClick={() => opts.onAdjust(chip.delta, chip.unit)}
+              className={`px-2 py-1 rounded-lg font-bold border transition-colors cursor-pointer disabled:opacity-50 ${
+                chip.tone === 'minus'
+                  ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'
+                  : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
+              }`}
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Custom exact Day / Month / Year adjuster */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1">
+          <div className="flex flex-wrap items-center gap-1.5 bg-white p-2 rounded-lg border border-slate-200">
+            <input
+              type="number"
+              min={1}
+              max={3650}
+              value={planAdjustAmount}
+              onChange={(e) => setPlanAdjustAmount(e.target.value)}
+              className="w-16 px-2 py-1 rounded-md border border-slate-300 font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              placeholder="1"
+            />
+            <select
+              value={planAdjustUnit}
+              onChange={(e) => setPlanAdjustUnit(e.target.value as SubscriptionDurationUnit)}
+              className="px-2 py-1 rounded-md border border-slate-300 font-bold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            >
+              <option value="day">दिवस (Day)</option>
+              <option value="month">महिना (Month)</option>
+              <option value="year">वर्ष (Year)</option>
+            </select>
+            <button
+              type="button"
+              disabled={opts.busy || !parsedAmt}
+              onClick={() => opts.onAdjust(parsedAmt, planAdjustUnit)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold cursor-pointer disabled:opacity-50"
+            >
+              <Plus className="w-3 h-3" />
+              <span>वाढवा</span>
+            </button>
+            <button
+              type="button"
+              disabled={opts.busy || !parsedAmt}
+              onClick={() => opts.onAdjust(-parsedAmt, planAdjustUnit)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-extrabold cursor-pointer disabled:opacity-50"
+            >
+              <Minus className="w-3 h-3" />
+              <span>कमी करा</span>
+            </button>
+          </div>
+
+          {/* Exact expiry date + Plan selector */}
+          <div className="flex flex-wrap items-center gap-1.5 bg-white p-2 rounded-lg border border-slate-200">
+            <input
+              type="date"
+              value={planExactDate}
+              onChange={(e) => setPlanExactDate(e.target.value)}
+              className="px-2 py-1 rounded-md border border-slate-300 font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            />
+            <button
+              type="button"
+              disabled={opts.busy || !planExactDate}
+              onClick={() => opts.onSetDate(planExactDate)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold cursor-pointer disabled:opacity-50"
+            >
+              <Save className="w-3 h-3" />
+              <span>तारीख सेव्ह</span>
+            </button>
+            <select
+              value={opts.currentPlan}
+              disabled={opts.busy}
+              onChange={(e) => opts.onChangePlan(e.target.value)}
+              className="px-2 py-1 rounded-md border border-slate-300 font-bold text-slate-800 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              title="प्लॅन प्रकार बदला"
+            >
+              {opts.planOptions.map((po) => (
+                <option key={po.value} value={po.value}>
+                  {po.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500">
+          <span>
+            सध्याची वैधता: <b className="text-slate-800">{formatExpiryMr(opts.currentExpiresAt, opts.currentPlan)}</b>
+          </span>
+          {fb && (
+            <span
+              className={`font-bold px-2 py-0.5 rounded-md border ${
+                fb.type === 'ok'
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : 'bg-rose-50 text-rose-700 border-rose-200'
+              }`}
+            >
+              {fb.text}
+            </span>
+          )}
+        </div>
+      </div>
+    );
   };
 
   const handleToggleCustomerStatus = async (acct: CustomerAccountRecord) => {
@@ -3014,11 +3434,26 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                                     <span>WhatsApp मेसेज</span>
                                   </button>
 
-                                  {/* Extend Validity */}
+                                  {/* Open Day / Month / Year Duration Adjuster */}
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleDurationAdjuster(`center:${center.id}`, center.expiresAt)}
+                                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-[11px] border cursor-pointer transition-colors ${
+                                      editingPlanKey === `center:${center.id}`
+                                        ? 'bg-indigo-600 text-white border-indigo-600'
+                                        : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-indigo-200'
+                                    }`}
+                                    title="दिवस, महिने किंवा वर्षे कमी/जास्त करा"
+                                  >
+                                    <Calendar className="w-3 h-3" />
+                                    <span>मुदत बदला</span>
+                                  </button>
+
+                                  {/* Quick Extend Validity */}
                                   <button
                                     type="button"
                                     onClick={() => handleExtendCenter(center.id, 'month')}
-                                    className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-bold text-[11px] border border-slate-300"
+                                    className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-bold text-[11px] border border-slate-300 cursor-pointer"
                                     title="१ महिना मुदत वाढवा"
                                   >
                                     +१ महिना
@@ -3027,7 +3462,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => handleExtendCenter(center.id, 'year')}
-                                    className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-bold text-[11px] border border-slate-300"
+                                    className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-bold text-[11px] border border-slate-300 cursor-pointer"
                                     title="१ वर्ष मुदत वाढवा"
                                   >
                                     +१ वर्ष
@@ -3057,6 +3492,22 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                                   </button>
                                 </div>
                               </div>
+
+                              {editingPlanKey === `center:${center.id}` &&
+                                renderDurationAdjusterPanel({
+                                  panelKey: `center:${center.id}`,
+                                  currentPlan: center.plan,
+                                  currentExpiresAt: center.expiresAt,
+                                  planOptions: [
+                                    { value: 'monthly', label: 'मासिक' },
+                                    { value: 'quarterly', label: 'त्रैमासिक' },
+                                    { value: 'yearly', label: 'वार्षिक' },
+                                    { value: 'lifetime', label: 'लाइफटाईम' }
+                                  ],
+                                  onAdjust: (delta, unit) => handleAdjustCenterDuration(center, delta, unit),
+                                  onSetDate: (dateStr) => handleSetCenterExactDate(center, dateStr),
+                                  onChangePlan: (p) => handleChangeCenterPlan(center, p as SubscribedCenter['plan'])
+                                })}
                             </div>
                           );
                         })}
@@ -3166,98 +3617,159 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                                     </div>
                                   </div>
 
-                                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px]">
-                                    <div className="text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
-                                      <span>
-                                        वैधता:{' '}
-                                        <b className="text-slate-800">
-                                          {acct.plan === 'lifetime'
-                                            ? 'लाइफटाईम'
-                                            : acct.expiresAt
-                                            ? new Date(acct.expiresAt).toLocaleDateString('mr-IN')
-                                            : '—'}
-                                        </b>
-                                      </span>
-                                      {acct.amountPaid > 0 && (
-                                        <span className="font-mono">भरले: ₹{acct.amountPaid}</span>
-                                      )}
-                                      {acct.paymentReference && (
-                                        <span className="font-mono text-slate-400">{acct.paymentReference}</span>
-                                      )}
-                                    </div>
-
-                                    <div className="flex items-center gap-1.5 flex-wrap">
-                                      {waUrl && (
-                                        <a
-                                          href={waUrl}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-teal-600 hover:bg-teal-700 text-white rounded-lg font-bold"
-                                        >
-                                          <Send className="w-3 h-3" />
-                                          <span>WhatsApp</span>
-                                        </a>
-                                      )}
-                                      <button
-                                        type="button"
-                                        disabled={busy}
-                                        onClick={() => void handleExtendCustomer(acct, 'monthly')}
-                                        className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 rounded-lg font-bold cursor-pointer disabled:opacity-60"
-                                      >
-                                        +१ महिना
-                                      </button>
-                                      <button
-                                        type="button"
-                                        disabled={busy}
-                                        onClick={() => void handleExtendCustomer(acct, 'yearly')}
-                                        className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 rounded-lg font-bold cursor-pointer disabled:opacity-60"
-                                      >
-                                        +१ वर्ष
-                                      </button>
-                                      <button
-                                        type="button"
-                                        disabled={busy}
-                                        onClick={() => void handleToggleCustomerStatus(acct)}
-                                        className={`px-2 py-1 rounded-lg font-bold border cursor-pointer disabled:opacity-60 ${
-                                          acct.status === 'suspended'
-                                            ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
-                                            : 'bg-amber-100 text-amber-900 border-amber-300'
-                                        }`}
-                                      >
-                                        {acct.status === 'suspended' ? 'सक्रिय करा' : 'स्थगित करा'}
-                                      </button>
-                                      {confirmDeleteCustomerUid === acct.uid ? (
-                                        <span className="inline-flex items-center gap-1">
-                                          <button
-                                            type="button"
-                                            disabled={busy}
-                                            onClick={() => void handleDeleteCustomer(acct.uid)}
-                                            className="px-2 py-1 bg-rose-600 text-white rounded-lg font-bold cursor-pointer"
-                                          >
-                                            होय
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() => setConfirmDeleteCustomerUid(null)}
-                                            className="px-2 py-1 bg-slate-200 text-slate-800 rounded-lg font-bold cursor-pointer"
-                                          >
-                                            नाही
-                                          </button>
+                                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px]">
+                                      <div className="text-slate-500 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                                        <span>
+                                          वैधता:{' '}
+                                          <b className="text-slate-800">
+                                            {formatExpiryMr(acct.expiresAt, acct.plan)}
+                                          </b>
                                         </span>
-                                      ) : (
+                                        {(() => {
+                                          const dLeft = getDaysUntilExpiryIso(acct.expiresAt, acct.plan);
+                                          if (acct.plan === 'lifetime') {
+                                            return (
+                                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                                <Crown className="w-3 h-3" />
+                                                लाइफटाईम
+                                              </span>
+                                            );
+                                          }
+                                          if (dLeft === null) return null;
+                                          if (dLeft < 0) {
+                                            return (
+                                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold bg-rose-100 text-rose-700 border border-rose-300">
+                                                <Clock className="w-3 h-3" />
+                                                {Math.abs(dLeft)} दिवसांपूर्वी संपले
+                                              </span>
+                                            );
+                                          }
+                                          if (dLeft <= 7) {
+                                            return (
+                                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                                                <Clock className="w-3 h-3" />
+                                                {dLeft === 0 ? 'आज संपणार!' : `${dLeft} दिवस बाकी`}
+                                              </span>
+                                            );
+                                          }
+                                          return (
+                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                              {dLeft} दिवस बाकी
+                                            </span>
+                                          );
+                                        })()}
+                                        {acct.amountPaid > 0 && (
+                                          <span className="font-mono">भरले: ₹{acct.amountPaid}</span>
+                                        )}
+                                        {acct.paymentReference && (
+                                          <span className="font-mono text-slate-400">{acct.paymentReference}</span>
+                                        )}
+                                      </div>
+
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        {waUrl && (
+                                          <a
+                                            href={waUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-teal-600 hover:bg-teal-700 text-white rounded-lg font-bold"
+                                          >
+                                            <Send className="w-3 h-3" />
+                                            <span>WhatsApp</span>
+                                          </a>
+                                        )}
                                         <button
                                           type="button"
-                                          onClick={() => setConfirmDeleteCustomerUid(acct.uid)}
-                                          className="p-1 text-slate-400 hover:text-rose-600 rounded-lg cursor-pointer"
-                                          title="खाते हटवा"
+                                          disabled={busy}
+                                          onClick={() => toggleDurationAdjuster(`customer:${acct.uid}`, acct.expiresAt)}
+                                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold border cursor-pointer disabled:opacity-60 transition-colors ${
+                                            editingPlanKey === `customer:${acct.uid}`
+                                              ? 'bg-indigo-600 text-white border-indigo-600'
+                                              : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-indigo-200'
+                                          }`}
+                                          title="दिवस, महिने किंवा वर्षे कमी/जास्त करा"
                                         >
-                                          <Trash2 className="w-3.5 h-3.5" />
+                                          <Calendar className="w-3 h-3" />
+                                          <span>मुदत बदला</span>
                                         </button>
-                                      )}
+                                        <button
+                                          type="button"
+                                          disabled={busy}
+                                          onClick={() => void handleExtendCustomer(acct, 'monthly')}
+                                          className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 rounded-lg font-bold cursor-pointer disabled:opacity-60"
+                                        >
+                                          +१ महिना
+                                        </button>
+                                        <button
+                                          type="button"
+                                          disabled={busy}
+                                          onClick={() => void handleExtendCustomer(acct, 'yearly')}
+                                          className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 rounded-lg font-bold cursor-pointer disabled:opacity-60"
+                                        >
+                                          +१ वर्ष
+                                        </button>
+                                        <button
+                                          type="button"
+                                          disabled={busy}
+                                          onClick={() => void handleToggleCustomerStatus(acct)}
+                                          className={`px-2 py-1 rounded-lg font-bold border cursor-pointer disabled:opacity-60 ${
+                                            acct.status === 'suspended'
+                                              ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                                              : 'bg-amber-100 text-amber-900 border-amber-300'
+                                          }`}
+                                        >
+                                          {acct.status === 'suspended' ? 'सक्रिय करा' : 'स्थगित करा'}
+                                        </button>
+                                        {confirmDeleteCustomerUid === acct.uid ? (
+                                          <span className="inline-flex items-center gap-1">
+                                            <button
+                                              type="button"
+                                              disabled={busy}
+                                              onClick={() => void handleDeleteCustomer(acct.uid)}
+                                              className="px-2 py-1 bg-rose-600 text-white rounded-lg font-bold cursor-pointer"
+                                            >
+                                              होय
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => setConfirmDeleteCustomerUid(null)}
+                                              className="px-2 py-1 bg-slate-200 text-slate-800 rounded-lg font-bold cursor-pointer"
+                                            >
+                                              नाही
+                                            </button>
+                                          </span>
+                                        ) : (
+                                          <button
+                                            type="button"
+                                            onClick={() => setConfirmDeleteCustomerUid(acct.uid)}
+                                            className="p-1 text-slate-400 hover:text-rose-600 rounded-lg cursor-pointer"
+                                            title="खाते हटवा"
+                                          >
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                          </button>
+                                        )}
+                                      </div>
                                     </div>
+
+                                    {editingPlanKey === `customer:${acct.uid}` &&
+                                      renderDurationAdjusterPanel({
+                                        panelKey: `customer:${acct.uid}`,
+                                        currentPlan: acct.plan,
+                                        currentExpiresAt: acct.expiresAt,
+                                        busy,
+                                        planOptions: [
+                                          { value: 'free', label: 'मोफत (Free)' },
+                                          { value: 'monthly', label: 'मासिक' },
+                                          { value: 'quarterly', label: 'त्रैमासिक' },
+                                          { value: 'yearly', label: 'वार्षिक' },
+                                          { value: 'lifetime', label: 'लाइफटाईम' }
+                                        ],
+                                        onAdjust: (delta, unit) => void handleAdjustCustomerDuration(acct, delta, unit),
+                                        onSetDate: (dateStr) => void handleSetCustomerExactDate(acct, dateStr),
+                                        onChangePlan: (p) => void handleChangeCustomerPlan(acct, p as CustomerAccountRecord['plan'])
+                                      })}
                                   </div>
-                                </div>
-                              );
+                                );
                             })}
                           </div>
                         )}

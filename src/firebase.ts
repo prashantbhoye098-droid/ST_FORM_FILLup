@@ -643,6 +643,55 @@ export function computePlanExpiryIso(
   return expiry.toISOString();
 }
 
+export type SubscriptionDurationUnit = 'day' | 'month' | 'year';
+
+/**
+ * Safely increases or decreases a subscription expiry ISO string by exact days,
+ * months, or years (clamping month-end dates like Jan 31 + 1 month -> Feb 28/29).
+ * - When adding (amount > 0): extends from existing expiry if still in the future, else from now.
+ * - When reducing (amount < 0): subtracts from existing expiry (or now if empty/invalid).
+ */
+export function adjustExpiryDateIso(
+  existingExpiresAt: string | undefined,
+  amount: number,
+  unit: SubscriptionDurationUnit
+): string {
+  const delta = Math.trunc(Number(amount) || 0);
+  const now = new Date();
+  let base = now;
+
+  if (existingExpiresAt) {
+    const parsed = new Date(existingExpiresAt);
+    if (!Number.isNaN(parsed.getTime())) {
+      if (delta >= 0) {
+        base = parsed.getTime() > now.getTime() ? parsed : now;
+      } else {
+        base = parsed;
+      }
+    }
+  }
+
+  const next = new Date(base.getTime());
+  if (unit === 'day') {
+    next.setDate(next.getDate() + delta);
+  } else if (unit === 'month') {
+    const origDay = next.getDate();
+    next.setDate(1);
+    next.setMonth(next.getMonth() + delta);
+    const maxDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
+    next.setDate(Math.min(origDay, maxDay));
+  } else {
+    const origDay = next.getDate();
+    const origMonth = next.getMonth();
+    next.setDate(1);
+    next.setFullYear(next.getFullYear() + delta);
+    next.setMonth(origMonth);
+    const maxDay = new Date(next.getFullYear(), origMonth + 1, 0).getDate();
+    next.setDate(Math.min(origDay, maxDay));
+  }
+  return next.toISOString();
+}
+
 function mapCustomerAccountDoc(id: string, data: Record<string, any>): CustomerAccountRecord {
   const toMs = (raw: any) =>
     raw && typeof raw.toMillis === 'function'

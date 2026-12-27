@@ -44,6 +44,7 @@ interface CustomerPortalModalProps {
     amount: number;
   } | null;
   onClearPendingOrder?: () => void;
+  focusPlans?: boolean;
 }
 
 const PLAN_META: {
@@ -147,7 +148,8 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
   isSubscriptionVerified,
   onAccountUpdated,
   initialPendingOrder,
-  onClearPendingOrder
+  onClearPendingOrder,
+  focusPlans = false
 }) => {
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
@@ -164,6 +166,8 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
 
   const centerInputRef = useRef<HTMLInputElement | null>(null);
   const ownerInputRef = useRef<HTMLInputElement | null>(null);
+  const plansSectionRef = useRef<HTMLDivElement | null>(null);
+  const [highlightPlans, setHighlightPlans] = useState(false);
   const handledPaidRef = useRef<string | null>(null);
 
   // Subscription & MixPay checkout state
@@ -221,7 +225,21 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
     setProfileSavedMsg('');
     setMissingCenterError(false);
     setMissingOwnerError(false);
-  }, [isOpen, account, authUser]);
+    if (focusPlans) {
+      setHighlightPlans(true);
+      const scrollTimer = window.setTimeout(() => {
+        plansSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 160);
+      const clearTimer = window.setTimeout(() => {
+        setHighlightPlans(false);
+      }, 2200);
+      return () => {
+        window.clearTimeout(scrollTimer);
+        window.clearTimeout(clearTimer);
+      };
+    }
+    setHighlightPlans(false);
+  }, [isOpen, account, authUser, focusPlans]);
 
   const getPlanPrice = (plan: SubscriptionPlanId): number => {
     const p = adminSettings.payment;
@@ -1073,7 +1091,14 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
               </form>
 
               {/* 4. Step 2: Subscription Plan Picker & MixPay Auto Checkout */}
-              <div className="space-y-3.5 p-4 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-2xs">
+              <div
+                ref={plansSectionRef}
+                className={`space-y-3.5 p-4 sm:p-5 rounded-2xl border bg-white shadow-2xs transition-all duration-300 ${
+                  highlightPlans
+                    ? 'border-emerald-500 ring-4 ring-emerald-400/30'
+                    : 'border-slate-200'
+                }`}
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h4 className="font-black text-sm sm:text-base text-slate-900 flex items-center gap-1.5">

@@ -21,9 +21,11 @@ import {
   FileText,
   Crown,
   Palette,
-  Briefcase
+  Briefcase,
+  Clock
 } from 'lucide-react';
 import { AccentTheme, ACCENT_THEMES, ThemeMode } from '../utils/theme';
+import { CustomerAccountRecord } from '../firebase';
 import { PWAInstallButton } from './PWAInstallButton';
 import { LanguageSwitcher, useLanguage } from '../i18n/LanguageContext';
 
@@ -42,6 +44,8 @@ interface HeaderProps {
   onOpenPayment: () => void;
   onOpenGuides?: () => void;
   onOpenCustomerPortal?: () => void;
+  onRenewPlan?: () => void;
+  customerAccount?: CustomerAccountRecord | null;
   isProSubscriber?: boolean;
   currentCategory: FormCategory;
   onSelectCategory: (cat: FormCategory) => void;
@@ -71,6 +75,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenPayment,
   onOpenGuides,
   onOpenCustomerPortal,
+  onRenewPlan,
+  customerAccount = null,
   isProSubscriber = false,
   currentCategory,
   onSelectCategory,
@@ -120,6 +126,49 @@ export const Header: React.FC<HeaderProps> = ({
     setMobileMenuOpen(false);
     setThemeMenuOpen(false);
     fn();
+  };
+
+  // Compute remaining subscription days for logged-in customer badge in top-right header
+  const subDaysLeft: number | null = (() => {
+    if (!customerAccount || customerAccount.plan === 'free' || customerAccount.plan === 'lifetime') {
+      return null;
+    }
+    if (!customerAccount.expiresAt) return null;
+    const exp = new Date(customerAccount.expiresAt);
+    if (Number.isNaN(exp.getTime())) return null;
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const expStart = new Date(exp.getFullYear(), exp.getMonth(), exp.getDate()).getTime();
+    return Math.round((expStart - todayStart) / (1000 * 60 * 60 * 24));
+  })();
+
+  const hasCustomerExpiredPlan =
+    Boolean(customerAccount) &&
+    customerAccount?.plan !== 'free' &&
+    customerAccount?.plan !== 'lifetime' &&
+    subDaysLeft !== null &&
+    subDaysLeft < 0;
+
+  const isLifetimeSub = Boolean(isProSubscriber && customerAccount?.plan === 'lifetime');
+  const isExpiringSoonSub = Boolean(isProSubscriber && subDaysLeft !== null && subDaysLeft >= 0 && subDaysLeft <= 7);
+
+  const subExpiryTooltip = (() => {
+    if (!customerAccount) return isProSubscriber ? 'माझे प्रो सबस्क्रिप्शन खाते' : 'लॉगिन करा किंवा सबस्क्रिप्शन प्लॅन घ्या';
+    if (isLifetimeSub) return 'लाइफटाईम प्रो प्लॅन सक्रिय — खाते पाहण्यासाठी क्लिक करा';
+    if (hasCustomerExpiredPlan) return `सबस्क्रिप्शन ${Math.abs(subDaysLeft!)} दिवसांपूर्वी संपले — रिन्यू करा`;
+    if (subDaysLeft !== null) {
+      const expStr = new Date(customerAccount.expiresAt).toLocaleDateString('mr-IN');
+      return `${subDaysLeft <= 0 ? 'आज संपणार' : `${subDaysLeft} दिवस बाकी`} (वैधता: ${expStr}) — खाते/रिन्यू उघडा`;
+    }
+    return 'माझे प्रो सबस्क्रिप्शन खाते';
+  })();
+
+  const handleRenewClick = () => {
+    if (onRenewPlan) {
+      onRenewPlan();
+    } else if (onOpenCustomerPortal) {
+      onOpenCustomerPortal();
+    }
   };
 
   return (
@@ -460,22 +509,78 @@ export const Header: React.FC<HeaderProps> = ({
             </>
           )}
 
-          {/* Customer Login / Subscription Plan Button (visible on all views) */}
+          {/* Customer Login / Active Days Left / Renew Plan Control (top-right corner) */}
           {onOpenCustomerPortal && (
-            <button
-              type="button"
-              onClick={onOpenCustomerPortal}
-              title={isProSubscriber ? 'माझे प्रो सबस्क्रिप्शन खाते' : 'लॉगिन करा किंवा सबस्क्रिप्शन प्लॅन घ्या'}
-              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
-                isProSubscriber
-                  ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs'
-                  : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-xs'
-              }`}
-            >
-              <Crown className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{isProSubscriber ? t.header.proActive : t.header.loginPlan}</span>
-              <span className="sm:hidden">{isProSubscriber ? t.header.proShort : t.header.planShort}</span>
-            </button>
+            isProSubscriber || hasCustomerExpiredPlan ? (
+              <div className="inline-flex items-center rounded-lg overflow-hidden shadow-xs shrink-0">
+                <button
+                  type="button"
+                  onClick={onOpenCustomerPortal}
+                  title={subExpiryTooltip}
+                  className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
+                    hasCustomerExpiredPlan
+                      ? 'bg-rose-600 hover:bg-rose-500 text-white'
+                      : isExpiringSoonSub
+                      ? 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+                      : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                  }`}
+                >
+                  {hasCustomerExpiredPlan || isExpiringSoonSub ? (
+                    <Clock className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <Crown className="w-3.5 h-3.5 shrink-0 text-amber-300" />
+                  )}
+                  <span className="hidden sm:inline">
+                    {isLifetimeSub
+                      ? 'लाइफटाईम'
+                      : hasCustomerExpiredPlan
+                      ? 'मुदत संपली'
+                      : subDaysLeft !== null
+                      ? subDaysLeft === 0
+                        ? 'आज संपणार!'
+                        : `${subDaysLeft} दिवस बाकी`
+                      : t.header.proActive}
+                  </span>
+                  <span className="sm:hidden">
+                    {isLifetimeSub
+                      ? '∞'
+                      : hasCustomerExpiredPlan
+                      ? 'संपले'
+                      : subDaysLeft !== null
+                      ? `${subDaysLeft} दि.`
+                      : t.header.proShort}
+                  </span>
+                </button>
+                {!isLifetimeSub && (
+                  <button
+                    type="button"
+                    onClick={handleRenewClick}
+                    title="प्लॅन रिन्यू करा किंवा वाढवा"
+                    className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 text-[11px] font-black border-l transition-colors whitespace-nowrap cursor-pointer ${
+                      hasCustomerExpiredPlan
+                        ? 'bg-white text-rose-700 hover:bg-rose-50 border-rose-200'
+                        : isExpiringSoonSub
+                        ? 'bg-slate-900 text-amber-300 hover:bg-slate-800 border-amber-600/40'
+                        : 'bg-emerald-800 hover:bg-emerald-700 text-amber-200 border-emerald-500/40'
+                    }`}
+                  >
+                    <RefreshCw className="w-3 h-3 shrink-0" />
+                    <span className="hidden sm:inline">रिन्यू</span>
+                  </button>
+                )}
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenCustomerPortal}
+                title="लॉगिन करा किंवा सबस्क्रिप्शन प्लॅन घ्या"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap cursor-pointer bg-indigo-600 hover:bg-indigo-500 text-white shadow-xs"
+              >
+                <Crown className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{t.header.loginPlan}</span>
+                <span className="sm:hidden">{t.header.planShort}</span>
+              </button>
+            )
           )}
 
           {/* Admin Panel Button */}
@@ -570,16 +675,60 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             )}
             {onOpenCustomerPortal && (
-              <button
-                type="button"
-                onClick={() => handleMobileAction(onOpenCustomerPortal)}
-                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-extrabold text-white text-left cursor-pointer ${
-                  isProSubscriber ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-indigo-600 hover:bg-indigo-500'
-                }`}
-              >
-                <Crown className="w-4 h-4 text-amber-300" />
-                <span>{isProSubscriber ? t.header.mobileProActive : t.header.mobileCustomerPlan}</span>
-              </button>
+              isProSubscriber || hasCustomerExpiredPlan ? (
+                <div className={`p-3 rounded-xl space-y-2 text-white ${
+                  hasCustomerExpiredPlan
+                    ? 'bg-rose-700'
+                    : isExpiringSoonSub
+                    ? 'bg-amber-600'
+                    : 'bg-emerald-700'
+                }`}>
+                  <button
+                    type="button"
+                    onClick={() => handleMobileAction(onOpenCustomerPortal)}
+                    className="w-full flex items-center justify-between gap-2 text-left text-sm font-extrabold cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Crown className="w-4 h-4 text-amber-300 shrink-0" />
+                      <span>
+                        {isLifetimeSub
+                          ? 'लाइफटाईम प्रो प्लॅन सक्रिय'
+                          : hasCustomerExpiredPlan
+                          ? 'सबस्क्रिप्शन मुदत संपली'
+                          : t.header.mobileProActive}
+                      </span>
+                    </span>
+                    {!isLifetimeSub && subDaysLeft !== null && (
+                      <span className="text-xs font-black bg-black/25 px-2 py-0.5 rounded-full whitespace-nowrap">
+                        {hasCustomerExpiredPlan
+                          ? `${Math.abs(subDaysLeft)} दि. संपले`
+                          : subDaysLeft === 0
+                          ? 'आज संपणार!'
+                          : `${subDaysLeft} दिवस बाकी`}
+                      </span>
+                    )}
+                  </button>
+                  {!isLifetimeSub && (
+                    <button
+                      type="button"
+                      onClick={() => handleMobileAction(handleRenewClick)}
+                      className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg bg-white text-slate-900 font-black text-xs cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>प्लॅन रिन्यू करा / वाढवा</span>
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handleMobileAction(onOpenCustomerPortal)}
+                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-extrabold text-white text-left cursor-pointer bg-indigo-600 hover:bg-indigo-500"
+                >
+                  <Crown className="w-4 h-4 text-amber-300" />
+                  <span>{t.header.mobileCustomerPlan}</span>
+                </button>
+              )
             )}
             <PWAInstallButton variant="drawer" onAction={() => setMobileMenuOpen(false)} />
           </div>
