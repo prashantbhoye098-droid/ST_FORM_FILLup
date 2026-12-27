@@ -37,7 +37,8 @@ import {
   downloadDataUrl,
   loadImage,
   rotateImage90,
-  CropRect
+  CropRect,
+  TextSmoothLevel
 } from '../../utils/imageProcessors';
 
 export interface GovCardPreset {
@@ -159,8 +160,8 @@ const GOV_CARD_PRESETS: GovCardPreset[] = [
     shortLabel: 'ABHA',
     sub: 'Ayushman Health ID',
     accent: 'bg-teal-700',
-    frontBox: { x: 0.1, y: 0.16, w: 0.8, h: 0.35 },
-    backBox: { x: 0.1, y: 0.53, w: 0.8, h: 0.35 }
+    frontBox: { x: 0.015, y: 0.015, w: 0.97, h: 0.465 },
+    backBox: { x: 0.015, y: 0.505, w: 0.97, h: 0.475 }
   },
   {
     id: 'ration',
@@ -335,7 +336,7 @@ function readFileAsDataUrl(file: File): Promise<string> {
 }
 
 export const PvcCardMakerTool: React.FC = () => {
-  const [cardType] = useState<string>('aadhaar');
+  const [cardType, setCardType] = useState<string>('aadhaar');
   const activePreset = useMemo(
     () => GOV_CARD_PRESETS.find((p) => p.id === cardType) || GOV_CARD_PRESETS[0],
     [cardType]
@@ -384,6 +385,8 @@ export const PvcCardMakerTool: React.FC = () => {
   const [contrast, setContrast] = useState<number>(100);
   const [saturation, setSaturation] = useState<number>(100);
   const [grayscale, setGrayscale] = useState<boolean>(false);
+  const [smoothTextEnabled, setSmoothTextEnabled] = useState<boolean>(true);
+  const [smoothTextLevel, setSmoothTextLevel] = useState<TextSmoothLevel>('medium');
   const [showEnhance, setShowEnhance] = useState<boolean>(false);
 
   // Sheet / Print settings — defaults to A4 5-person layout!
@@ -408,10 +411,19 @@ export const PvcCardMakerTool: React.FC = () => {
     }, 4500);
   }, []);
 
-  // Build enhancement options object
+  // Build enhancement options object (includes 100% free offline Marathi 1-bit text repair)
   const enhanceOpts = useMemo(
-    () => ({ brightness, contrast, saturation, grayscale }),
-    [brightness, contrast, saturation, grayscale]
+    () => ({
+      brightness,
+      contrast,
+      saturation,
+      grayscale,
+      textSmooth: {
+        enabled: smoothTextEnabled,
+        level: smoothTextLevel
+      }
+    }),
+    [brightness, contrast, saturation, grayscale, smoothTextEnabled, smoothTextLevel]
   );
 
   // Crop a single item using fractional Front & Back boxes at full original clarity
@@ -1073,6 +1085,75 @@ export const PvcCardMakerTool: React.FC = () => {
       setBatchProgressText('');
     }
   };
+
+  // Instant re-crop for the active card whenever Marathi text smoothing settings change
+  const reapplySmoothToActiveCard = useCallback(
+    async (nextEnabled: boolean, nextLevel: TextSmoothLevel) => {
+      if (!activeItem?.sourceImage) return;
+      if (!activeItem.frontImage && !activeItem.backImage) return;
+      const nextOpts = {
+        brightness,
+        contrast,
+        saturation,
+        grayscale,
+        textSmooth: { enabled: nextEnabled, level: nextLevel }
+      };
+      try {
+        const res = await cropItemWithBoxes(
+          activeItem.sourceImage,
+          activeItem.natWidth,
+          activeItem.natHeight,
+          frontTemplate,
+          backTemplate,
+          nextOpts
+        );
+        setItems((prev) =>
+          prev.map((it) =>
+            it.id === activeItem.id
+              ? {
+                  ...it,
+                  frontImage: it.frontImage ? res.frontImage : it.frontImage,
+                  backImage: it.backImage ? res.backImage : it.backImage
+                }
+              : it
+          )
+        );
+      } catch {
+        // Keep previous preview if re-crop fails
+      }
+    },
+    [
+      activeItem,
+      backTemplate,
+      brightness,
+      contrast,
+      cropItemWithBoxes,
+      frontTemplate,
+      grayscale,
+      saturation
+    ]
+  );
+
+  // Switch card preset (e.g., Aadhaar, PAN, ABHA) and snap Front/Back template boxes
+  const handleSelectCardPreset = useCallback(
+    (presetId: string) => {
+      const preset = GOV_CARD_PRESETS.find((p) => p.id === presetId);
+      if (!preset) return;
+      setCardType(presetId);
+      setFrontTemplate(preset.frontBox);
+      setBackTemplate(preset.backBox);
+      setHasCustomTemplate(false);
+      if (presetId === 'abha') {
+        setSmoothTextEnabled(true);
+      }
+      if (activeStep !== 'sheet') {
+        const box = activeStep === 'front' ? preset.frontBox : preset.backBox;
+        setTimeout(() => placeBoxFromFraction(box), 20);
+      }
+      notify(`✓ ${preset.label} प्रीसेट लागू केले.`);
+    },
+    [activeStep, notify, placeBoxFromFraction]
+  );
 
   // All cropped cards ready for A4 sheets
   const croppedItems = useMemo(
@@ -1830,6 +1911,41 @@ export const PvcCardMakerTool: React.FC = () => {
                   <RotateCw className="w-3.5 h-3.5" />
                   90° फिरवा
                 </button>
+                <select
+                  value={cardType}
+                  onChange={(e) => handleSelectCardPreset(e.target.value)}
+                  className="px-2 py-1.5 text-xs font-semibold rounded-md border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 cursor-pointer"
+                  title="कार्ड प्रकार निवडा"
+                  aria-label="कार्ड प्रकार निवडा"
+                >
+                  {GOV_CARD_PRESETS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.shortLabel}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !smoothTextEnabled;
+                    setSmoothTextEnabled(next);
+                    void reapplySmoothToActiveCard(next, smoothTextLevel);
+                    notify(
+                      next
+                        ? '✓ मराठी टेक्स्ट स्मूथ चालू (मोफत / ऑफलाईन) — QR व फोटो सुरक्षित!'
+                        : 'मराठी टेक्स्ट स्मूथ बंद (मूळ रॉ क्रॉप).'
+                    );
+                  }}
+                  className={`px-2.5 py-1.5 text-xs font-bold rounded-md border flex items-center gap-1 cursor-pointer transition-colors ${
+                    smoothTextEnabled
+                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                  }`}
+                  title="ABHA/PDF मधील तुटक मराठी अक्षरे मोफत आणि ऑफलाईन स्मूथ करा"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>मराठी स्मूथ {smoothTextEnabled ? 'चालू' : 'बंद'}</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setShowEnhance((v) => !v)}
@@ -1940,11 +2056,66 @@ export const PvcCardMakerTool: React.FC = () => {
                       setContrast(100);
                       setSaturation(100);
                       setGrayscale(false);
+                      setSmoothTextEnabled(true);
+                      setSmoothTextLevel('medium');
+                      void reapplySmoothToActiveCard(true, 'medium');
                     }}
                     className="py-1.5 px-2 bg-white border border-slate-300 text-slate-700 rounded text-[11px] font-semibold cursor-pointer"
                   >
                     रीसेट
                   </button>
+                </div>
+
+                {/* Free Offline Marathi 1-Bit Text Smoothing Controls */}
+                <div className="col-span-2 sm:col-span-4 pt-2.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-[11px] font-bold text-slate-800">
+                    <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>ABHA / PDF मराठी टेक्स्ट स्मूथ (मोफत · ऑफलाईन)</span>
+                    <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
+                      फोटो व QR सुरक्षित
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = !smoothTextEnabled;
+                        setSmoothTextEnabled(next);
+                        void reapplySmoothToActiveCard(next, smoothTextLevel);
+                      }}
+                      className={`px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer border ${
+                        smoothTextEnabled
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : 'bg-white text-slate-700 border-slate-300'
+                      }`}
+                    >
+                      {smoothTextEnabled ? 'चालू' : 'बंद'}
+                    </button>
+                    {smoothTextEnabled &&
+                      (
+                        [
+                          { id: 'light', label: 'हल्का' },
+                          { id: 'medium', label: 'मध्यम' },
+                          { id: 'bold', label: 'जाड' }
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            setSmoothTextLevel(opt.id);
+                            void reapplySmoothToActiveCard(true, opt.id);
+                          }}
+                          className={`px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer border ${
+                            smoothTextLevel === opt.id
+                              ? 'bg-slate-900 text-white border-slate-900'
+                              : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                  </div>
                 </div>
               </div>
             )}

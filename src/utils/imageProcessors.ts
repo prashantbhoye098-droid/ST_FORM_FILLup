@@ -2,6 +2,9 @@
  * High-performance browser-based image and PDF byte processing tools
  * Specifically designed for Maharashtra Digital Seva Kendra workflows
  */
+import { applySelectiveTextSmoothToCanvas, TextSmoothOptions } from './textSmooth';
+
+export type { TextSmoothLevel, TextSmoothOptions } from './textSmooth';
 
 export interface CropRect {
   x: number;
@@ -17,6 +20,7 @@ export interface ImageEnhanceOptions {
   grayscale?: boolean;
   rotateDeg?: number; // any degree
   bwThreshold?: number | null; // 0 - 255 for photocopy/xerox effect
+  textSmooth?: TextSmoothOptions; // 100% free offline 1-bit Marathi/Devanagari stroke smoothing
 }
 
 export type BgPresetColor = 'white' | 'blue' | 'sky' | 'red' | 'grey' | 'transparent';
@@ -112,6 +116,11 @@ export async function cropImageToDataUrl(
 
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
   ctx.filter = 'none';
+
+  // Free offline 1-bit Devanagari/Marathi text repair (protects photos, headers & QR codes)
+  if (filters?.textSmooth?.enabled) {
+    applySelectiveTextSmoothToCanvas(ctx, outW, outH, filters.textSmooth.level);
+  }
 
   return canvas.toDataURL(format, quality);
 }

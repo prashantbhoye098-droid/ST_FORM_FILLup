@@ -1415,7 +1415,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                         वॉटरमार्क व स्क्रीनशॉट संरक्षण नियंत्रण
                       </h4>
                       <p className="text-xs text-slate-500">
-                        प्रत्येक पानावर उमटणाऱ्या वॉटरमार्कचा मजकूर, रंग, आकार व पारदर्शकता बदला.
+                        सर्व शासकीय फॉर्म्स व Farmer ID कार्डवरील वॉटरमार्कचा मजकूर, रंग, आकार व पारदर्शकता बदला.
                       </p>
                     </div>
                     {/* Toggle Watermark Switch */}

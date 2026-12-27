@@ -392,6 +392,11 @@ export default function App() {
     toolId: DigitalToolType;
     toolName: string;
     amount: number;
+    postAction?: 'print' | 'pdf' | 'dual' | 'front' | 'back';
+  } | null>(null);
+  const [farmerIdQueuedAction, setFarmerIdQueuedAction] = useState<{
+    action: 'print' | 'pdf' | 'dual' | 'front' | 'back';
+    nonce: number;
   } | null>(null);
   const [activeToolToOpen, setActiveToolToOpen] = useState<DigitalToolType>('pvc-crop');
   const [toolsOpenDirectly, setToolsOpenDirectly] = useState<boolean>(false);
@@ -1560,10 +1565,15 @@ export default function App() {
               adminSettings={adminSettings}
               unlockedTools={unlockedTools}
               allToolsUnlocked={hasActiveSubscription}
-              onRequestToolPayment={(toolId, toolName, amount) => {
+              onRequestToolPayment={(toolId, toolName, amount, postAction) => {
                 setActiveToolToOpen(toolId);
                 setToolsOpenDirectly(true);
-                setPendingToolPayment({ toolId, toolName, amount });
+                setPendingToolPayment({
+                  toolId,
+                  toolName,
+                  amount,
+                  postAction: postAction as 'print' | 'pdf' | 'dual' | 'front' | 'back' | undefined
+                });
                 try {
                   sessionStorage.setItem('last_mixpay_tool', toolId);
                   localStorage.setItem('last_mixpay_tool', toolId);
@@ -1571,6 +1581,21 @@ export default function App() {
                   // ignore
                 }
                 setIsPaymentModalOpen(true);
+              }}
+              pendingFarmerIdAction={farmerIdQueuedAction}
+              onClearFarmerIdAction={() => setFarmerIdQueuedAction(null)}
+              onResetToolUnlock={(toolId) => {
+                setUnlockedTools((prev) => {
+                  if (!prev[toolId]) return prev;
+                  const next = { ...prev };
+                  delete next[toolId];
+                  try {
+                    sessionStorage.setItem('unlocked_digital_tools_v1', JSON.stringify(next));
+                  } catch {
+                    // ignore
+                  }
+                  return next;
+                });
               }}
               onBackToHome={handleGoHome}
               onBackToForms={() => handleCategoryChange('ST_CASTE')}
@@ -2438,12 +2463,18 @@ export default function App() {
               }
               return next;
             });
+            const queuedAction = pendingToolPayment?.postAction;
             setActiveToolToOpen(resolvedToolId as DigitalToolType);
             setToolsOpenDirectly(true);
             setPendingToolPayment(null);
             setPendingMixpayRef(null);
             setIsPaymentModalOpen(false);
             setPaymentConfirmedNotice(true);
+            if (resolvedToolId === 'farmer-id' && queuedAction) {
+              setTimeout(() => {
+                setFarmerIdQueuedAction({ action: queuedAction, nonce: Date.now() });
+              }, 320);
+            }
             return;
           }
           try {

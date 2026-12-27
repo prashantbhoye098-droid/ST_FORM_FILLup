@@ -164,7 +164,18 @@ interface DigitalToolsHubProps {
   adminSettings?: AdminSettings;
   unlockedTools?: Record<string, boolean>;
   allToolsUnlocked?: boolean;
-  onRequestToolPayment?: (toolId: DigitalToolType, toolName: string, amount: number) => void;
+  onRequestToolPayment?: (
+    toolId: DigitalToolType,
+    toolName: string,
+    amount: number,
+    postAction?: 'print' | 'pdf' | 'dual' | 'front' | 'back'
+  ) => void;
+  pendingFarmerIdAction?: {
+    action: 'print' | 'pdf' | 'dual' | 'front' | 'back';
+    nonce: number;
+  } | null;
+  onClearFarmerIdAction?: () => void;
+  onResetToolUnlock?: (toolId: DigitalToolType) => void;
 }
 
 const SECTION_META: Record<
@@ -390,7 +401,10 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
   adminSettings,
   unlockedTools = {},
   allToolsUnlocked = false,
-  onRequestToolPayment
+  onRequestToolPayment,
+  pendingFarmerIdAction,
+  onClearFarmerIdAction,
+  onResetToolUnlock
 }) => {
   const { t } = useLanguage();
   const [activeTool, setActiveTool] = useState<DigitalToolType>(initialTool);
@@ -597,9 +611,14 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
           <FarmerIdCardStudio
             fee={fidFee}
             isUnlocked={fidUnlocked}
-            onRequirePayment={() =>
-              onRequestToolPayment?.('farmer-id', 'Farmer ID Card Studio', fidFee)
+            allToolsUnlocked={allToolsUnlocked}
+            watermarkSettings={adminSettings?.watermark}
+            onRequirePayment={(action) =>
+              onRequestToolPayment?.('farmer-id', 'Farmer ID Card Studio', fidFee, action)
             }
+            pendingPaymentAction={pendingFarmerIdAction}
+            onClearPendingAction={onClearFarmerIdAction}
+            onResetSingleCardPayment={() => onResetToolUnlock?.('farmer-id')}
           />
         );
       }

@@ -406,8 +406,22 @@
     padding: 0 !important;
     background: #ffffff !important;
   }
+
+  body.printing-farmer-id .print-document-root,
+  body.printing-farmer-id .seva-print-portal {
+    display: none !important;
+  }
+
+  body.printing-farmer-id .farmer-id-print-portal {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
 }
 
-.seva-print-portal {
+.seva-print-portal,
+.farmer-id-print-portal {
   display: none;
 }

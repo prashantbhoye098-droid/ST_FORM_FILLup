@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import html2canvas from 'html2canvas-pro';
 import QRCode from 'qrcode';
 import JsBarcode from 'jsbarcode';
@@ -22,6 +23,7 @@ import {
   Plus,
   Printer,
   RotateCcw,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Sprout,
@@ -30,6 +32,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { AdminSettings } from '../../types/admin';
 import {
   FarmerLandRow,
   ParsedFarmerData,
@@ -561,67 +564,161 @@ const AgriStackStyleMark: React.FC = () => (
   </div>
 );
 
+export type FarmerIdPaymentAction = 'print' | 'pdf' | 'dual' | 'front' | 'back';
+
 export interface FarmerIdCardStudioProps {
   fee?: number;
   isUnlocked?: boolean;
-  onRequirePayment?: () => void;
+  allToolsUnlocked?: boolean;
+  watermarkSettings?: AdminSettings['watermark'];
+  onRequirePayment?: (action?: FarmerIdPaymentAction) => void;
+  pendingPaymentAction?: {
+    action: FarmerIdPaymentAction;
+    nonce: number;
+  } | null;
+  onClearPendingAction?: () => void;
+  onResetSingleCardPayment?: () => void;
 }
 
-const CardPaymentWatermark: React.FC<{ fee: number }> = ({ fee }) => (
-  <div
-    className="pointer-events-none select-none"
-    style={{
-      position: 'absolute',
-      inset: 0,
-      zIndex: 40,
-      overflow: 'hidden',
-      borderRadius: 'inherit',
-      display: 'flex',
-      flexDirection: 'column',
-      justifyContent: 'space-around',
-      backgroundColor: 'rgba(15, 23, 42, 0.08)',
-    }}
-    aria-hidden="true"
-  >
-    {[0, 1, 2, 3].map((row) => (
+const PERMANENT_WM_TEXT = 'MAULISERVICES.IN';
+const PERMANENT_WM_SUBTEXT = 'डिजिटल फॉर्म्स, PDF, फोटो व सेवा टूल्स पोर्टल';
+const LEGACY_WM_REGEX = /माऊली\s*डिजिटल|पाथवे\s*दिगर|पठावे\s*दिगर|अधिकृत\s*वापरासाठी\s*सबस्क्रिप्शन/;
+
+const CardPaymentWatermark: React.FC<{
+  fee: number;
+  settings?: AdminSettings['watermark'];
+  showFeePill?: boolean;
+}> = ({ fee, settings, showFeePill = true }) => {
+  if (settings && settings.enabled === false) return null;
+
+  const safeText =
+    !settings?.text?.trim() || LEGACY_WM_REGEX.test(settings.text)
+      ? PERMANENT_WM_TEXT
+      : settings.text;
+  const safeSubText =
+    !settings?.subText?.trim() || LEGACY_WM_REGEX.test(settings.subText)
+      ? PERMANENT_WM_SUBTEXT
+      : settings.subText;
+  const wmColor = settings?.color || '#b91c1c';
+  const wmOpacity = Math.min(0.75, Math.max(0.24, settings?.opacity ?? 0.3));
+  const wmRotation = Number.isFinite(settings?.rotation) ? Number(settings?.rotation) : -26;
+  const rawSize = Number.isFinite(settings?.fontSize) ? Number(settings?.fontSize) : 30;
+  // Scale A4 font size (18..48px) proportionally for CR80 horizontal card width
+  const cardFontSize = Math.max(13, Math.min(26, Math.round(rawSize * 0.62)));
+
+  return (
+    <div
+      className="pointer-events-none select-none"
+      style={{
+        position: 'absolute',
+        inset: 0,
+        zIndex: 40,
+        overflow: 'hidden',
+        borderRadius: 'inherit',
+        backgroundColor: 'rgba(15, 23, 42, 0.06)',
+      }}
+      aria-hidden="true"
+    >
       <div
-        key={row}
         style={{
+          position: 'absolute',
+          inset: '-20px',
+          opacity: wmOpacity,
           display: 'flex',
+          flexDirection: 'column',
           justifyContent: 'space-around',
           alignItems: 'center',
-          transform: 'rotate(-24deg) scale(1.22)',
-          whiteSpace: 'nowrap',
-          gap: '22px',
         }}
       >
-        {[0, 1, 2].map((col) => (
-          <span
-            key={col}
+        {[0, 1, 2].map((row) => (
+          <div
+            key={row}
             style={{
-              fontFamily: "'Mukta', 'Plus Jakarta Sans', sans-serif",
-              fontSize: row === 1 || row === 2 ? '15px' : '12px',
-              fontWeight: 900,
-              letterSpacing: '0.06em',
-              color: 'rgba(185, 28, 28, 0.42)',
-              textShadow: '0 1px 2px rgba(255,255,255,0.65)',
-              textTransform: 'uppercase',
+              transform: `rotate(${wmRotation}deg)`,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              textAlign: 'center',
+              whiteSpace: 'nowrap',
             }}
           >
-            {col === 1 ? `SAMPLE • पेमेंट बाकी ₹${fee}` : 'mauliservices.in • PREVIEW'}
-          </span>
+            <div
+              style={{
+                color: wmColor,
+                borderTop: `2px solid ${wmColor}`,
+                borderBottom: `2px solid ${wmColor}`,
+                fontSize: `${cardFontSize}px`,
+                lineHeight: 1.08,
+                fontWeight: 900,
+                letterSpacing: '0.09em',
+                textTransform: 'uppercase',
+                padding: '2px 14px',
+                fontFamily: "'Mukta', 'Plus Jakarta Sans', sans-serif",
+                textShadow: '0 1px 2px rgba(255,255,255,0.75)',
+              }}
+            >
+              {safeText}
+            </div>
+            {safeSubText && (
+              <div
+                style={{
+                  color: '#0f172a',
+                  fontSize: '9px',
+                  fontWeight: 800,
+                  letterSpacing: '0.02em',
+                  marginTop: '2px',
+                  fontFamily: "'Mukta', 'Noto Sans Devanagari', sans-serif",
+                  textShadow: '0 1px 2px rgba(255,255,255,0.85)',
+                }}
+              >
+                {safeSubText}
+              </div>
+            )}
+          </div>
         ))}
       </div>
-    ))}
-  </div>
-);
+
+      {showFeePill && fee > 0 && (
+        <div
+          style={{
+            position: 'absolute',
+            top: '8px',
+            right: '8px',
+            padding: '2px 8px',
+            borderRadius: '6px',
+            backgroundColor: 'rgba(185, 28, 28, 0.9)',
+            color: '#ffffff',
+            fontSize: '9.5px',
+            fontWeight: 900,
+            letterSpacing: '0.03em',
+            fontFamily: "'Mukta', 'Plus Jakarta Sans', sans-serif",
+            boxShadow: '0 2px 6px rgba(15, 23, 42, 0.35)',
+          }}
+        >
+          SAMPLE • पेमेंट बाकी ₹{fee}
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const FarmerIdCardStudio: React.FC<FarmerIdCardStudioProps> = ({
   fee = 0,
   isUnlocked = true,
+  allToolsUnlocked = false,
+  watermarkSettings,
   onRequirePayment,
+  pendingPaymentAction,
+  onClearPendingAction,
+  onResetSingleCardPayment,
 }) => {
   const isPaymentLocked = Boolean(fee > 0 && !isUnlocked);
+  const antiScreenshotEnabled = watermarkSettings?.antiScreenshotEnabled !== false;
+  const showWatermark = isPaymentLocked && watermarkSettings?.enabled !== false;
+  const [printSheetImages, setPrintSheetImages] = useState<{ front: string; back: string } | null>(null);
+  const lastExecutedNonceRef = useRef<number | null>(null);
+
   const [farmer, setFarmer] = useState<EditableFarmerState>(EMPTY_STATE);
   const [photoDataUrl, setPhotoDataUrl] = useState<string>('');
   const [sourceCanvasRefData, setSourceCanvasRefData] = useState<{
@@ -842,6 +939,10 @@ export const FarmerIdCardStudio: React.FC<FarmerIdCardStudioProps> = ({
 
   const handleFileUpload = async (file: File | undefined) => {
     if (!file) return;
+    // Reset per-card payment when loading a brand-new farmer's file (unless active subscription)
+    if (!allToolsUnlocked && fee > 0 && isUnlocked) {
+      onResetSingleCardPayment?.();
+    }
     setParseError('');
     setParseSuccess('');
     setUploadedFileName(file.name);
@@ -991,6 +1092,9 @@ export const FarmerIdCardStudio: React.FC<FarmerIdCardStudioProps> = ({
   };
 
   const resetAll = () => {
+    if (!allToolsUnlocked && fee > 0 && isUnlocked) {
+      onResetSingleCardPayment?.();
+    }
     setFarmer(EMPTY_STATE);
     setPhotoDataUrl('');
     setSourceCanvasRefData({ canvas: null, box: null });
@@ -1021,7 +1125,7 @@ export const FarmerIdCardStudio: React.FC<FarmerIdCardStudioProps> = ({
 
   const exportSinglePng = async (side: 'front' | 'back') => {
     if (isPaymentLocked) {
-      onRequirePayment?.();
+      onRequirePayment?.(side);
       return;
     }
     setIsExporting(side);
@@ -1044,7 +1148,7 @@ export const FarmerIdCardStudio: React.FC<FarmerIdCardStudioProps> = ({
 
   const exportDualPng = async () => {
     if (isPaymentLocked) {
-      onRequirePayment?.();
+      onRequirePayment?.('dual');
       return;
     }
     setIsExporting('dual');
@@ -1084,7 +1188,7 @@ export const FarmerIdCardStudio: React.FC<FarmerIdCardStudioProps> = ({
 
   const exportPrintA4Pdf = async () => {
     if (isPaymentLocked) {
-      onRequirePayment?.();
+      onRequirePayment?.('pdf');
       return;
     }
     setIsExporting('pdf');
@@ -1189,6 +1293,77 @@ export const FarmerIdCardStudio: React.FC<FarmerIdCardStudioProps> = ({
       setIsExporting('');
     }
   };
+
+  const printCardSheet = async () => {
+    if (isPaymentLocked) {
+      onRequirePayment?.('print');
+      return;
+    }
+    setIsExporting('print');
+    setParseError('');
+    try {
+      if (previewMode !== 'both') {
+        setPreviewMode('both');
+        await new Promise((r) => setTimeout(r, 160));
+      }
+      const [fCanvas, bCanvas] = await Promise.all([
+        captureCardCanvas(frontCardRef.current, 4),
+        captureCardCanvas(backCardRef.current, 4),
+      ]);
+      const frontUrl = fCanvas.toDataURL('image/png');
+      const backUrl = bCanvas.toDataURL('image/png');
+      setPrintSheetImages({ front: frontUrl, back: backUrl });
+      document.body.classList.add('printing-farmer-id');
+
+      const cleanup = () => {
+        document.body.classList.remove('printing-farmer-id');
+        setPrintSheetImages(null);
+        window.removeEventListener('afterprint', cleanup);
+      };
+      window.addEventListener('afterprint', cleanup);
+
+      window.setTimeout(() => {
+        window.print();
+        window.setTimeout(cleanup, 1200);
+      }, 180);
+    } catch (err) {
+      document.body.classList.remove('printing-farmer-id');
+      setParseError(err instanceof Error ? err.message : 'प्रिंट प्रिव्ह्यू तयार करता आला नाही.');
+    } finally {
+      setIsExporting('');
+    }
+  };
+
+  // Block Ctrl+P / Cmd+P bypass when payment is required (just like Certificate Forms)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
+        if (isPaymentLocked) {
+          e.preventDefault();
+          onRequirePayment?.('print');
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isPaymentLocked, onRequirePayment]);
+
+  // Auto-run queued print/download action right after payment succeeds (same as Certificate Forms!)
+  useEffect(() => {
+    if (!pendingPaymentAction || !isUnlocked) return;
+    if (lastExecutedNonceRef.current === pendingPaymentAction.nonce) return;
+    lastExecutedNonceRef.current = pendingPaymentAction.nonce;
+    const action = pendingPaymentAction.action;
+    onClearPendingAction?.();
+    const t = window.setTimeout(() => {
+      if (action === 'print') void printCardSheet();
+      else if (action === 'pdf') void exportPrintA4Pdf();
+      else if (action === 'dual') void exportDualPng();
+      else if (action === 'front') void exportSinglePng('front');
+      else if (action === 'back') void exportSinglePng('back');
+    }, 220);
+    return () => window.clearTimeout(t);
+  }, [pendingPaymentAction, isUnlocked]);
 
   /* ════════════════════════════════════════════════════════════════
      TEMPLATE 1: AGRI RECORD — शेती परिचय पत्र (Forest Green + Mint)
@@ -2943,7 +3118,14 @@ export const FarmerIdCardStudio: React.FC<FarmerIdCardStudioProps> = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div
+      className="space-y-4"
+      onContextMenu={(e) => {
+        if (antiScreenshotEnabled && isPaymentLocked) {
+          e.preventDefault();
+        }
+      }}
+    >
       <input
         ref={fileInputRef}
         type="file"
@@ -3634,10 +3816,76 @@ export const FarmerIdCardStudio: React.FC<FarmerIdCardStudioProps> = ({
                 </button>
               </div>
             </div>
+
+            {/* Certificate-Forms-Style Watermark Status & Quick Print/PDF Strip */}
+            <div className="w-full pt-2 mt-1 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                {isPaymentLocked ? (
+                  <button
+                    type="button"
+                    onClick={() => onRequirePayment?.('pdf')}
+                    className="inline-flex items-center gap-1.5 text-[11.5px] font-extrabold text-rose-700 dark:text-rose-400 hover:underline cursor-pointer"
+                    title="वॉटरमार्क काढण्यासाठी क्लिक करा"
+                  >
+                    <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                    <span className="tabular-nums">वॉटरमार्क काढा ₹{fee}</span>
+                  </button>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 text-[11.5px] font-extrabold text-emerald-700 dark:text-emerald-400">
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      वॉटरमार्कमुक्त
+                      {allToolsUnlocked
+                        ? ' · सबस्क्रिप्शन'
+                        : fee > 0
+                        ? ' · पेमेंट पूर्ण'
+                        : ''}
+                    </span>
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={exportPrintA4Pdf}
+                  disabled={Boolean(isExporting)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white font-bold text-[11.5px] transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                >
+                  {isPaymentLocked ? (
+                    <Lock className="w-3.5 h-3.5 text-amber-300" />
+                  ) : isExporting === 'pdf' ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5" />
+                  )}
+                  <span>PDF डाउनलोड</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={printCardSheet}
+                  disabled={Boolean(isExporting)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[11.5px] transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                >
+                  {isPaymentLocked ? (
+                    <Lock className="w-3.5 h-3.5 text-slate-900" />
+                  ) : isExporting === 'print' ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Printer className="w-3.5 h-3.5" />
+                  )}
+                  <span>प्रिंट करा</span>
+                </button>
+              </div>
+            </div>
           </div>
 
           {/* Dot-Grid Studio Preview Canvas */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 studio-dot-grid p-4 sm:p-6 overflow-x-auto shadow-inner">
+          <div
+            className={`rounded-2xl border border-slate-200 dark:border-slate-800 studio-dot-grid p-4 sm:p-6 overflow-x-auto shadow-inner ${
+              isPaymentLocked && antiScreenshotEnabled ? 'select-none' : ''
+            }`}
+          >
             <div className="flex flex-col items-center gap-6 min-w-fit mx-auto">
               {(previewMode === 'both' || previewMode === 'front') && (
                 <div className="flex flex-col items-center gap-2">
@@ -3647,7 +3895,7 @@ export const FarmerIdCardStudio: React.FC<FarmerIdCardStudioProps> = ({
                   </div>
                   <div
                     onContextMenu={(e) => {
-                      if (isPaymentLocked) e.preventDefault();
+                      if (isPaymentLocked && antiScreenshotEnabled) e.preventDefault();
                     }}
                     style={{ width: `${Math.round(CARD_W * previewScale)}px`, height: `${Math.round(CARD_H * previewScale)}px` }}
                     className="relative"
@@ -3663,7 +3911,9 @@ export const FarmerIdCardStudio: React.FC<FarmerIdCardStudioProps> = ({
                       }}
                     >
                       {renderFrontCard()}
-                      {isPaymentLocked && <CardPaymentWatermark fee={fee} />}
+                      {showWatermark && (
+                        <CardPaymentWatermark fee={fee} settings={watermarkSettings} />
+                      )}
                     </div>
                   </div>
                 </div>
@@ -3677,7 +3927,7 @@ export const FarmerIdCardStudio: React.FC<FarmerIdCardStudioProps> = ({
                   </div>
                   <div
                     onContextMenu={(e) => {
-                      if (isPaymentLocked) e.preventDefault();
+                      if (isPaymentLocked && antiScreenshotEnabled) e.preventDefault();
                     }}
                     style={{ width: `${Math.round(CARD_W * previewScale)}px`, height: `${Math.round(CARD_H * previewScale)}px` }}
                     className="relative"
@@ -3693,7 +3943,9 @@ export const FarmerIdCardStudio: React.FC<FarmerIdCardStudioProps> = ({
                       }}
                     >
                       {renderBackCard()}
-                      {isPaymentLocked && <CardPaymentWatermark fee={fee} />}
+                      {showWatermark && (
+                        <CardPaymentWatermark fee={fee} settings={watermarkSettings} />
+                      )}
                     </div>
                   </div>
                 </div>
@@ -3707,16 +3959,16 @@ export const FarmerIdCardStudio: React.FC<FarmerIdCardStudioProps> = ({
               <div className="space-y-0.5">
                 <div className="text-xs sm:text-sm font-extrabold text-amber-300 flex items-center gap-1.5">
                   <Lock className="w-4 h-4 shrink-0" />
-                  <span>वॉटरमार्कमुक्त डाउनलोड व प्रिंट लॉक आहे (₹{fee})</span>
+                  <span>वॉटरमार्कमुक्त प्रिंट व डाउनलोड लॉक आहे (₹{fee})</span>
                 </div>
                 <p className="text-[11px] text-slate-200">
-                  तुमचे कार्ड येथे तपासून घ्या. पेमेंट होताच वॉटरमार्क लगेच निघून A4 Print PDF आणि HD PNG डाउनलोड अनलॉक होईल!
+                  तुमचे कार्ड येथे तपासून घ्या. पेमेंट होताच वॉटरमार्क लगेच निघून तुमची प्रिंट / PDF / HD PNG आपोआप सुरू होईल!
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => onRequirePayment?.()}
+                  onClick={() => onRequirePayment?.('print')}
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs cursor-pointer transition-colors shadow-md"
                 >
                   <Lock className="w-4 h-4" />
@@ -3724,7 +3976,15 @@ export const FarmerIdCardStudio: React.FC<FarmerIdCardStudioProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onRequirePayment?.()}
+                  onClick={() => onRequirePayment?.('print')}
+                  className="inline-flex items-center gap-1 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 font-bold text-xs cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5 text-amber-300" />
+                  <span>प्रिंट</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onRequirePayment?.('pdf')}
                   className="inline-flex items-center gap-1 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 font-bold text-xs cursor-pointer"
                 >
                   <Lock className="w-3.5 h-3.5 text-amber-300" />
@@ -3732,7 +3992,7 @@ export const FarmerIdCardStudio: React.FC<FarmerIdCardStudioProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onRequirePayment?.()}
+                  onClick={() => onRequirePayment?.('dual')}
                   className="inline-flex items-center gap-1 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 font-bold text-xs cursor-pointer"
                 >
                   <Lock className="w-3.5 h-3.5 text-amber-300" />
@@ -3748,22 +4008,31 @@ export const FarmerIdCardStudio: React.FC<FarmerIdCardStudioProps> = ({
                   <span>HD PVC Print Export (600 DPI क्रिस्प क्वालिटी)</span>
                   {fee > 0 && (
                     <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
-                      अनलॉक झाले
+                      {allToolsUnlocked ? 'सबस्क्रिप्शन अनलॉक' : 'वॉटरमार्कमुक्त'}
                     </span>
                   )}
                 </div>
                 <p className="text-[11px] text-slate-300 mt-0.5">
-                  A4 PDF मध्ये अचूक 85.6mm × 54mm कटिंग गाईडसह दोनही बाजू — PVC ट्रे किंवा लॅमिनेशनसाठी रेडी!
+                  A4 प्रिंट किंवा PDF मध्ये अचूक 85.6mm × 54mm कटिंग गाईडसह दोनही बाजू — PVC ट्रे किंवा लॅमिनेशनसाठी रेडी!
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={exportPrintA4Pdf}
+                  onClick={printCardSheet}
                   disabled={Boolean(isExporting)}
                   className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs cursor-pointer transition-colors disabled:opacity-60"
                 >
-                  {isExporting === 'pdf' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />}
+                  {isExporting === 'print' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />}
+                  <span>थेट प्रिंट करा</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={exportPrintA4Pdf}
+                  disabled={Boolean(isExporting)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs cursor-pointer transition-colors disabled:opacity-60"
+                >
+                  {isExporting === 'pdf' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
                   <span>A4 Print PDF</span>
                 </button>
                 <button
@@ -3796,6 +4065,121 @@ export const FarmerIdCardStudio: React.FC<FarmerIdCardStudioProps> = ({
               </div>
             </div>
           )}
+
+          {/* Dedicated A4 CR80 Direct Print Portal (Hidden on Screen, Exact Size on Print) */}
+          {typeof document !== 'undefined' &&
+            printSheetImages &&
+            createPortal(
+              <div className="farmer-id-print-portal">
+                <div
+                  style={{
+                    width: '100%',
+                    padding: '10mm 8mm',
+                    fontFamily: "'Mukta', 'Plus Jakarta Sans', sans-serif",
+                    color: '#0f172a',
+                  }}
+                >
+                  <div style={{ textAlign: 'center', fontSize: '10pt', fontWeight: 700, marginBottom: '6mm' }}>
+                    CR80 PVC Farmer ID Print Sheet · Exact 85.6mm × 54mm (Print at 100% / Actual Size)
+                  </div>
+
+                  {/* Side-by-side with cutting gap */}
+                  <div style={{ display: 'flex', justifyContent: 'center', gap: '6mm', marginBottom: '12mm' }}>
+                    <div style={{ textAlign: 'center' }}>
+                      <div style={{ fontSize: '8pt', fontWeight: 700, marginBottom: '2mm', color: '#334155' }}>
+                        FRONT SIDE
+                      </div>
+                      <div
+                        style={{
+                          position: 'relative',
+                          width: '85.6mm',
+                          height: '54mm',
+                          border: '0.3mm dashed #64748b',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <img
+                          src={printSheetImages.front}
+                          alt="Farmer ID Front"
+                          style={{ width: '85.6mm', height: '54mm', display: 'block' }}
+                        />
+                        {isPaymentLocked && (
+                          <CardPaymentWatermark fee={fee} settings={watermarkSettings} showFeePill={true} />
+                        )}
+                      </div>
+                    </div>
+
+                    <div style={{ textAlign: 'center' }}>
+                      <div style={{ fontSize: '8pt', fontWeight: 700, marginBottom: '2mm', color: '#334155' }}>
+                        BACK SIDE
+                      </div>
+                      <div
+                        style={{
+                          position: 'relative',
+                          width: '85.6mm',
+                          height: '54mm',
+                          border: '0.3mm dashed #64748b',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <img
+                          src={printSheetImages.back}
+                          alt="Farmer ID Back"
+                          style={{ width: '85.6mm', height: '54mm', display: 'block' }}
+                        />
+                        {isPaymentLocked && (
+                          <CardPaymentWatermark fee={fee} settings={watermarkSettings} showFeePill={true} />
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Zero-gap Fold & Laminate pair */}
+                  <div style={{ textAlign: 'center', fontSize: '8.5pt', fontWeight: 700, marginBottom: '2.5mm', color: '#334155' }}>
+                    Fold & Laminate Ready (Zero-Gap Join)
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'center' }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        border: '0.3mm dashed #475569',
+                        position: 'relative',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <div style={{ position: 'relative', width: '85.6mm', height: '54mm' }}>
+                        <img
+                          src={printSheetImages.front}
+                          alt="Farmer ID Front Fold"
+                          style={{ width: '85.6mm', height: '54mm', display: 'block' }}
+                        />
+                        {isPaymentLocked && (
+                          <CardPaymentWatermark fee={fee} settings={watermarkSettings} showFeePill={true} />
+                        )}
+                      </div>
+                      <div
+                        style={{
+                          position: 'relative',
+                          width: '85.6mm',
+                          height: '54mm',
+                          borderLeft: '0.3mm dashed #dc2626',
+                        }}
+                      >
+                        <img
+                          src={printSheetImages.back}
+                          alt="Farmer ID Back Fold"
+                          style={{ width: '85.6mm', height: '54mm', display: 'block' }}
+                        />
+                        {isPaymentLocked && (
+                          <CardPaymentWatermark fee={fee} settings={watermarkSettings} showFeePill={true} />
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>,
+              document.body
+            )}
         </div>
       </div>
     </div>

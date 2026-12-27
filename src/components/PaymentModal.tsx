@@ -404,6 +404,13 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     }
 
     if (currentCategory === 'DIGITAL_TOOLS') {
+      if (toolId === 'farmer-id') {
+        return {
+          title: customDocTitle || 'Farmer ID Card Studio (बळीराजा PVC व A4)',
+          subtitle: 'वॉटरमार्कमुक्त प्रिंट, A4 CR80 PDF व HD PNG डाउनलोड (दोन्ही बाजू)',
+          fee: customAmount ?? 0
+        };
+      }
       return {
         title: customDocTitle || 'डिजिटल सेवा केंद्र टूल',
         subtitle: 'पेमेंट पूर्ण होताच हे टूल लगेच अनलॉक होईल',
@@ -600,12 +607,12 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             </div>
             <div>
               <h3 className="font-black text-base sm:text-lg tracking-tight leading-tight text-slate-950">
-                {currentCategory === 'DIGITAL_TOOLS'
+                {currentCategory === 'DIGITAL_TOOLS' && toolId !== 'farmer-id'
                   ? 'डिजिटल सेवा टूलसाठी पेमेंट'
                   : 'प्रिंट व PDF डाउनलोडसाठी पेमेंट'}
               </h3>
               <p className="text-xs font-bold text-slate-900/80">
-                {currentCategory === 'DIGITAL_TOOLS'
+                {currentCategory === 'DIGITAL_TOOLS' && toolId !== 'farmer-id'
                   ? 'पेमेंट पूर्ण होताच निवडलेले सेवा टूल तात्काळ सुरू होईल'
                   : 'पेमेंट केल्यावर वॉटरमार्क तात्काळ निघून जाईल आणि स्वच्छ फाईल मिळेल'}
               </p>
@@ -628,7 +635,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               <CheckCircle className="w-9 h-9 text-emerald-600 mx-auto" />
               <div className="text-base font-black text-emerald-950">पेमेंट यशस्वी झाले!</div>
               <div className="text-xs text-emerald-700 font-semibold">
-                {currentCategory === 'DIGITAL_TOOLS'
+                {currentCategory === 'DIGITAL_TOOLS' && toolId !== 'farmer-id'
                   ? 'तुमचे सेवा टूल अनलॉक झाले आहे. टूल सुरू होत आहे...'
                   : 'वॉटरमार्क हटवला गेला आहे. तुमची प्रिंट / डाउनलोड प्रक्रिया सुरू होत आहे...'}
               </div>
