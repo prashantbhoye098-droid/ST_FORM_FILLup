@@ -695,6 +695,7 @@ export interface ResumeData {
   educationRows: ResumeEducationRow[];
   computerSkillsHeading: string;
   computerSkills: string[];
+  showComputerSkills?: boolean;
   sportSkillsHeading: string;
   sportSkillTitle: string;
   sportSkillDetails: string;
@@ -766,6 +767,7 @@ export const INITIAL_RESUME_DATA: ResumeData = {
   ],
   computerSkillsHeading: 'Computer Skill:-',
   computerSkills: [''],
+  showComputerSkills: true,
   sportSkillsHeading: 'Sport Skill:-',
   sportSkillTitle: '',
   sportSkillDetails: '',

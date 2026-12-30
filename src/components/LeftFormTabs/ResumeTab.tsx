@@ -461,67 +461,88 @@ export const ResumeTab: React.FC<ResumeTabProps> = ({ data, onChange }) => {
         </div>
       </div>
 
-      {/* 6. Computer Skills */}
+      {/* 6. Computer Skills (with ON/OFF toggle) */}
       <div className={cardCls}>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-black text-xs text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
             <Monitor className="w-3.5 h-3.5 text-teal-600" />
             <span>४. संगणक कौशल्य (Computer Skills)</span>
           </h3>
-          <button
-            type="button"
-            onClick={() => addComputerSkill('')}
-            disabled={data.computerSkills.length >= 10}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold cursor-pointer disabled:opacity-50"
-          >
-            <Plus className="w-3 h-3" />
-            <span>जोडा</span>
-          </button>
-        </div>
-
-        <div className="flex flex-wrap gap-1">
-          {['MS-CIT', 'Typing: Eng 30 wpm', 'Typing: Mar 30 wpm', 'MS-Office / Excel', 'Tally Prime'].map(
-            (chip) => (
-              <button
-                key={chip}
-                type="button"
-                onClick={() => {
-                  const hasEmpty = data.computerSkills.findIndex((s) => !s.trim());
-                  if (hasEmpty !== -1) {
-                    updateComputerSkill(hasEmpty, chip);
-                  } else {
-                    addComputerSkill(chip);
-                  }
-                }}
-                className="px-2 py-0.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[10px] font-bold cursor-pointer"
-              >
-                + {chip}
-              </button>
-            )
-          )}
-        </div>
-
-        <div className="space-y-2">
-          {data.computerSkills.map((skill, idx) => (
-            <div key={idx} className="flex items-center gap-2">
+          <div className="flex items-center gap-2">
+            <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer select-none">
               <input
-                type="text"
-                value={skill}
-                onChange={(e) => updateComputerSkill(idx, e.target.value)}
-                placeholder={`कौशल्य ${idx + 1} (उदा. MS-CIT)`}
-                className={inputCls}
+                type="checkbox"
+                checked={data.showComputerSkills !== false}
+                onChange={(e) => onChange({ showComputerSkills: e.target.checked })}
+                className="accent-teal-600 w-3.5 h-3.5"
               />
+              <span>{data.showComputerSkills !== false ? 'चालू (ON)' : 'बंद (OFF)'}</span>
+            </label>
+            {data.showComputerSkills !== false && (
               <button
                 type="button"
-                onClick={() => removeComputerSkill(idx)}
-                className="p-2 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer shrink-0"
-                title="काढा"
+                onClick={() => addComputerSkill('')}
+                disabled={data.computerSkills.length >= 10}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold cursor-pointer disabled:opacity-50"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Plus className="w-3 h-3" />
+                <span>जोडा</span>
               </button>
-            </div>
-          ))}
+            )}
+          </div>
         </div>
+
+        {data.showComputerSkills !== false ? (
+          <>
+            <div className="flex flex-wrap gap-1">
+              {['MS-CIT', 'Typing: Eng 30 wpm', 'Typing: Mar 30 wpm', 'MS-Office / Excel', 'Tally Prime'].map(
+                (chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => {
+                      const hasEmpty = data.computerSkills.findIndex((s) => !s.trim());
+                      if (hasEmpty !== -1) {
+                        updateComputerSkill(hasEmpty, chip);
+                      } else {
+                        addComputerSkill(chip);
+                      }
+                    }}
+                    className="px-2 py-0.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[10px] font-bold cursor-pointer"
+                  >
+                    + {chip}
+                  </button>
+                )
+              )}
+            </div>
+
+            <div className="space-y-2">
+              {data.computerSkills.map((skill, idx) => (
+                <div key={idx} className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={skill}
+                    onChange={(e) => updateComputerSkill(idx, e.target.value)}
+                    placeholder={`कौशल्य ${idx + 1} (उदा. MS-CIT)`}
+                    className={inputCls}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeComputerSkill(idx)}
+                    className="p-2 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer shrink-0"
+                    title="काढा"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : (
+          <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 px-3 py-2 rounded-lg border border-dashed border-slate-300 dark:border-slate-700">
+            संगणक कौशल्य विभाग सध्या रेझ्युमेमधून लपवला आहे. दाखवण्यासाठी वरील पर्याय <b>चालू (ON)</b> करा.
+          </p>
+        )}
       </div>
 
       {/* 7. Sport Skill & Extra Experience */}
@@ -670,13 +691,13 @@ export const ResumeTab: React.FC<ResumeTabProps> = ({ data, onChange }) => {
             />
           </div>
           <div className="sm:col-span-2">
-            <label className={labelCls}>पूर्ण पत्ता (ऐच्छिक - Personal Details मध्ये)</label>
+            <label className={labelCls}>पत्ता (Address)</label>
             <input
               type="text"
               value={data.personalAddress}
               onChange={(e) => onChange({ personalAddress: e.target.value })}
               className={inputCls}
-              placeholder="मु. पो. _____, ता. _____, जि. _____"
+              placeholder="At Post _____, Tal. _____, Dist. _____, Pin - ______"
             />
           </div>
         </div>

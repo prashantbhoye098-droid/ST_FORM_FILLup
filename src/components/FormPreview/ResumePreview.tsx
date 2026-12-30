@@ -68,10 +68,8 @@ export const ResumePreview: React.FC<ResumePreviewProps> = ({
     { label: 'Religion', value: data.religion },
     { label: 'Caste', value: data.caste },
     { label: 'Languages', value: data.languages },
+    { label: 'Address', value: data.personalAddress },
   ];
-  if (data.personalAddress?.trim()) {
-    personalRows.push({ label: 'Address', value: data.personalAddress });
-  }
 
   const displaySignatureName = (data.signatureName || data.fullName || '').trim();
   const hasPhotoBox = Boolean(data.photoUrl || data.showPhotoBox);
@@ -268,32 +266,32 @@ export const ResumePreview: React.FC<ResumePreviewProps> = ({
             </table>
           </section>
 
-          {/* Computer Skills */}
-          <section className="space-y-0.5 pt-0.5">
-            <h2
-              className={`${headingTextCls} font-bold`}
-              style={{ color: accent }}
-            >
-              {data.computerSkillsHeading?.trim() || 'Computer Skill:-'}
-            </h2>
-            <ul className={`pl-6 space-y-0.5 ${bodyTextCls} text-black`}>
-              {nonEmptySkills.length > 0 ? (
-                nonEmptySkills.map((skill, idx) => (
-                  <li key={idx} className="flex items-start gap-2">
-                    <span className="shrink-0 font-bold leading-snug">➤</span>
-                    <span className="break-words">{skill}</span>
-                  </li>
-                ))
-              ) : (
-                <>
+          {/* Computer Skills (toggleable ON/OFF) */}
+          {data.showComputerSkills !== false && (
+            <section className="space-y-0.5 pt-0.5">
+              <h2
+                className={`${headingTextCls} font-bold`}
+                style={{ color: accent }}
+              >
+                {data.computerSkillsHeading?.trim() || 'Computer Skill:-'}
+              </h2>
+              <ul className={`pl-6 space-y-0.5 ${bodyTextCls} text-black`}>
+                {nonEmptySkills.length > 0 ? (
+                  nonEmptySkills.map((skill, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <span className="shrink-0 font-bold leading-snug">➤</span>
+                      <span className="break-words">{skill}</span>
+                    </li>
+                  ))
+                ) : (
                   <li className="flex items-start gap-2 text-slate-400">
                     <span className="shrink-0 font-bold leading-snug">➤</span>
                     <span>______________________</span>
                   </li>
-                </>
-              )}
-            </ul>
-          </section>
+                )}
+              </ul>
+            </section>
+          )}
 
           {/* Sport Skills (matches PDF layout cleanly) */}
           {showSportSection && (
