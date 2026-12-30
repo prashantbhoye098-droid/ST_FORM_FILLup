@@ -14,7 +14,8 @@ import { PanCardForm } from './FormPreview/PanCardForm';
 import { KrushiFormPreview } from './FormPreview/KrushiFormPreview';
 import { GharkulFormPreview } from './FormPreview/GharkulFormPreview';
 import { ShoksandeshPreview } from './FormPreview/ShoksandeshPreview';
-import { KrushiFormData, GharkulFormData, ShoksandeshData } from '../types/extraForms';
+import { ResumePreview } from './FormPreview/ResumePreview';
+import { KrushiFormData, GharkulFormData, ShoksandeshData, ResumeData } from '../types/extraForms';
 import { generatePanPdfWithOverlays } from '../utils/panPdfGenerator';
 import {
   exportDomElementsToCompressedPdf,
@@ -40,6 +41,7 @@ interface FormPdfDownloadModalProps {
   krushiData?: KrushiFormData;
   gharkulData?: GharkulFormData;
   shoksandeshData?: ShoksandeshData;
+  resumeData?: ResumeData;
   totalPages: number;
   activePagePreview: number;
   onFallbackPrint: (all: boolean) => void;
@@ -61,6 +63,8 @@ const getCategoryTitle = (data: STFormData): string => {
       return 'घरकुल व ग्रामपंचायत योजना संच';
     case 'SHOKSANDESH':
       return 'शोकसंदेश पत्रिका (B&W A4)';
+    case 'RESUME':
+      return 'रेझ्युमे / बायोडाटा (A4 + फोटो)';
     case 'PAN_CARD_49A':
       return data.panFormType === 'CORRECTION_CR01'
         ? 'पॅन कार्ड दुरुस्ती फॉर्म (CR-01)'
@@ -86,6 +90,8 @@ const getFilePrefix = (data: STFormData): string => {
       return 'Gharkul_Form';
     case 'SHOKSANDESH':
       return 'Shoksandesh_Patrika';
+    case 'RESUME':
+      return 'Resume_Biodata';
     case 'PAN_CARD_49A':
       return data.panFormType === 'CORRECTION_CR01' ? 'PAN_Correction_CR01' : 'PAN_New_Form49A';
     default:
@@ -100,6 +106,7 @@ export const FormPdfDownloadModal: React.FC<FormPdfDownloadModalProps> = ({
   krushiData,
   gharkulData,
   shoksandeshData,
+  resumeData,
   totalPages,
   activePagePreview,
   onFallbackPrint
@@ -155,7 +162,11 @@ export const FormPdfDownloadModal: React.FC<FormPdfDownloadModalProps> = ({
     selectedPages.length === 1
       ? `पृष्ठ_${selectedPages[0]}`
       : `पाने_${safeFrom}_ते_${safeTo}`;
-  const applicantSlug = (formData.applicantName || 'Form')
+  const rawApplicantName =
+    formData.activeFormCategory === 'RESUME' && resumeData?.fullName?.trim()
+      ? resumeData.fullName
+      : formData.applicantName || 'Form';
+  const applicantSlug = rawApplicantName
     .trim()
     .replace(/\s+/g, '_')
     .slice(0, 32);
@@ -210,6 +221,15 @@ export const FormPdfDownloadModal: React.FC<FormPdfDownloadModalProps> = ({
       return (
         <ShoksandeshPreview
           data={shoksandeshData}
+          watermarkEnabled={false}
+          isWatermarkRemoved
+        />
+      );
+    }
+    if (formData.activeFormCategory === 'RESUME' && resumeData) {
+      return (
+        <ResumePreview
+          data={resumeData}
           watermarkEnabled={false}
           isWatermarkRemoved
         />

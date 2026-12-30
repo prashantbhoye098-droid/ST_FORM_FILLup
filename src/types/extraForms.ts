@@ -663,3 +663,133 @@ export const INITIAL_SHOKSANDESH_DATA: ShoksandeshData = {
   layout: 4,
   showCutLines: true,
 };
+
+// =============================================================================
+// ९. रेझ्युमे / बायोडाटा मेकर (A4 + फोटो सेक्शन) — 100% Blank Template
+// =============================================================================
+
+export type ResumeBorderStyle = 'thick' | 'double' | 'simple';
+export type ResumeFontSize = 'compact' | 'normal' | 'large';
+export type ResumePhotoShape = 'rect' | 'rounded';
+
+export interface ResumeEducationRow {
+  id: string;
+  degree: string;
+  board: string;
+  year: string;
+  percentage: string;
+}
+
+export interface ResumeData {
+  title: string;
+  fullName: string;
+  mobile: string;
+  email: string;
+  address: string;
+  photoUrl: string;
+  showPhotoBox: boolean;
+  photoShape: ResumePhotoShape;
+  careerObjectiveHeading: string;
+  careerObjective: string;
+  educationHeading: string;
+  educationRows: ResumeEducationRow[];
+  computerSkillsHeading: string;
+  computerSkills: string[];
+  sportSkillsHeading: string;
+  sportSkillTitle: string;
+  sportSkillDetails: string;
+  extraSkillsHeading: string;
+  extraSkillsText: string;
+  personalHeading: string;
+  motherName: string;
+  fatherName: string;
+  dob: string;
+  gender: string;
+  maritalStatus: string;
+  nationality: string;
+  religion: string;
+  caste: string;
+  languages: string;
+  personalAddress: string;
+  declarationHeading: string;
+  declarationText: string;
+  date: string;
+  place: string;
+  signatureName: string;
+  signatureImageUrl: string;
+  accentColor: string;
+  borderStyle: ResumeBorderStyle;
+  fontSize: ResumeFontSize;
+}
+
+export const RESUME_OBJECTIVE_PRESETS: Array<{ id: string; label: string; text: string }> = [
+  {
+    id: 'general',
+    label: 'सामान्य (General)',
+    text: 'To seek a dynamic and challenging career in an organization that strives for excellence with my knowledge and team effort while making a positive contribution to promote individual opportunity and professional growth.',
+  },
+  {
+    id: 'fresher',
+    label: 'फ्रेशर (Fresher)',
+    text: 'To secure a responsible entry-level position in a reputed organization where I can utilize my skills, learn continuously, and contribute effectively to organizational growth.',
+  },
+  {
+    id: 'teacher',
+    label: 'शिक्षक (Teaching)',
+    text: 'To obtain a teaching position where I can utilize my academic knowledge, dedication, and communication skills to nurture students and support institutional excellence.',
+  },
+  {
+    id: 'computer',
+    label: 'ऑपरेटर / ऑफिस',
+    text: 'To work in a progressive organization as a Computer Operator / Office Assistant where my typing accuracy, computer skills, and sincerity can add value.',
+  },
+];
+
+export const INITIAL_RESUME_DATA: ResumeData = {
+  title: 'RESUME',
+  fullName: '',
+  mobile: '',
+  email: '',
+  address: '',
+  photoUrl: '',
+  showPhotoBox: true,
+  photoShape: 'rect',
+  careerObjectiveHeading: 'CAREER OBJECTIVE:-',
+  careerObjective:
+    'To seek a dynamic and challenging career in an organization that strives for excellence with my knowledge and team effort while making a positive contribution to promote individual opportunity and professional growth.',
+  educationHeading: 'ACADEMIC QUALIFICATION:-',
+  educationRows: [
+    { id: 'edu-1', degree: '', board: '', year: '', percentage: '' },
+    { id: 'edu-2', degree: '', board: '', year: '', percentage: '' },
+    { id: 'edu-3', degree: '', board: '', year: '', percentage: '' },
+    { id: 'edu-4', degree: '', board: '', year: '', percentage: '' },
+  ],
+  computerSkillsHeading: 'Computer Skill:-',
+  computerSkills: [''],
+  sportSkillsHeading: 'Sport Skill:-',
+  sportSkillTitle: '',
+  sportSkillDetails: '',
+  extraSkillsHeading: 'Experience / Strengths:-',
+  extraSkillsText: '',
+  personalHeading: 'PERSONAL DETAILS:-',
+  motherName: '',
+  fatherName: '',
+  dob: '',
+  gender: '',
+  maritalStatus: '',
+  nationality: 'Indian',
+  religion: '',
+  caste: '',
+  languages: '',
+  personalAddress: '',
+  declarationHeading: 'DECLARATION',
+  declarationText: 'I hereby declare that the above information is true to the best of my knowledge.',
+  date: '',
+  place: '',
+  signatureName: '',
+  signatureImageUrl: '',
+  accentColor: '#000000',
+  borderStyle: 'thick',
+  fontSize: 'normal',
+};
+

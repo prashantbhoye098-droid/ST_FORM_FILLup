@@ -136,7 +136,8 @@ export const PersonalDeskStrip: React.FC<PersonalDeskStripProps> = ({
       panCardFee: 15,
       krushiFee: 10,
       gharkulFee: 20,
-      shoksandeshFee: 10
+      shoksandeshFee: 10,
+      resumeFee: 10
     };
     const lines = [
       `*${displayCenterName}*`,
@@ -152,6 +153,7 @@ export const PersonalDeskStrip: React.FC<PersonalDeskStripProps> = ({
       `• घरकुल / ग्रामपंचायत संच: ₹${docFees.gharkulFee ?? 20}`,
       `• पॅन कार्ड अर्ज (Form 49A / CR-01): ₹${docFees.panCardFee ?? 15}`,
       `• शोकसंदेश पत्रिका (A4): ₹${docFees.shoksandeshFee ?? 10}`,
+      `• रेझ्युमे / बायोडाटा मेकर (A4 + फोटो): ₹${docFees.resumeFee ?? 10}`,
       '',
       'डिजिटल टूल्स: AI Document Scanner, PVC Card Print, Passport Photo, Remove BG, PDF Compress Pro+',
       'त्वरित सेवेसाठी आजच संपर्क साधा!'

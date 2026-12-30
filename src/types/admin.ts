@@ -66,6 +66,7 @@ export interface AdminSettings {
       krushiFee?: number; // कृषी विभाग फॉर्म्स व संमतीपत्रे
       gharkulFee?: number; // घरकुल व ग्रामपंचायत विभाग (रमाई / शबरी)
       shoksandeshFee?: number; // शोकसंदेश पत्रिका मेकर (A4 B&W)
+      resumeFee?: number; // रेझ्युमे / बायोडाटा मेकर (A4 + फोटो)
     };
 
     // Shop UPI QR Code Option On/Off Toggle (बिगर UTR प्रिंट रोखण्यासाठी)
@@ -159,6 +160,8 @@ export interface AdminSettings {
     gharkulFormLabel?: string;
     shoksandeshEnabled?: boolean;
     shoksandeshLabel?: string;
+    resumeEnabled?: boolean;
+    resumeLabel?: string;
     digitalToolsEnabled: boolean;
     digitalToolsLabel: string;
 
@@ -236,7 +239,8 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
       panCardFee: 15,
       krushiFee: 10,
       gharkulFee: 20,
-      shoksandeshFee: 10
+      shoksandeshFee: 10,
+      resumeFee: 10
     },
     enableShopQrPayment: false,
     requireStrictUtrVerification: false,
@@ -318,6 +322,8 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
     gharkulFormLabel: 'घरकुल व ग्रामपंचायत विभाग (रमाई / शबरी)',
     shoksandeshEnabled: true,
     shoksandeshLabel: 'शोकसंदेश पत्रिका मेकर (A4 · ४/६ ग्रिड)',
+    resumeEnabled: true,
+    resumeLabel: '९. रेझ्युमे / बायोडाटा मेकर (A4 + फोटो)',
     digitalToolsEnabled: true,
     digitalToolsLabel: 'डिजिटल सेवा केंद्र टूल्स (PVC कार्ड, फोटो, PDF)',
 

@@ -192,6 +192,7 @@ export function buildPublicPortalConfigPayload(settings: AdminSettings, uid: str
         krushiFee: clampNum(f.krushiFee, 0, 50000, 10),
         gharkulFee: clampNum(f.gharkulFee, 0, 50000, 20),
         shoksandeshFee: clampNum(f.shoksandeshFee, 0, 50000, 10),
+        resumeFee: clampNum(f.resumeFee, 0, 50000, 10),
       },
       enableShopQrPayment: toBool(p.enableShopQrPayment, false),
       requireStrictUtrVerification: toBool(p.requireStrictUtrVerification, false),
@@ -289,6 +290,12 @@ export function buildPublicPortalConfigPayload(settings: AdminSettings, uid: str
         t.shoksandeshLabel,
         180,
         DEFAULT_ADMIN_SETTINGS.tabs.shoksandeshLabel || 'शोकसंदेश पत्रिका मेकर'
+      ),
+      resumeEnabled: toBool(t.resumeEnabled, true),
+      resumeLabel: clampStr(
+        t.resumeLabel,
+        180,
+        DEFAULT_ADMIN_SETTINGS.tabs.resumeLabel || '९. रेझ्युमे / बायोडाटा मेकर (A4 + फोटो)'
       ),
       digitalToolsEnabled: toBool(t.digitalToolsEnabled, true),
       digitalToolsLabel: clampStr(

@@ -40,7 +40,7 @@ interface FeaturedToolItem {
   feeKey: ToolFeeKey;
 }
 
-type FormDept = 'ALL' | 'REVENUE' | 'KRUSHI' | 'GHARKUL' | 'PAN' | 'SHOKSANDESH';
+type FormDept = 'ALL' | 'REVENUE' | 'KRUSHI' | 'GHARKUL' | 'PAN' | 'SHOKSANDESH' | 'RESUME';
 
 interface FormSuiteCard {
   category: FormCategory;
@@ -99,6 +99,11 @@ const DEPT_META: Record<
     label: 'शोकसंदेश पत्रिका',
     dotColor: 'text-rose-700 dark:text-rose-400',
     action: 'text-rose-700 dark:text-rose-300'
+  },
+  RESUME: {
+    label: 'रेझ्युमे / बायोडाटा',
+    dotColor: 'text-slate-700 dark:text-slate-300',
+    action: 'text-slate-900 dark:text-amber-300'
   }
 };
 
@@ -376,6 +381,16 @@ export const HomePage: React.FC<HomePageProps> = ({
         fee: paymentActive ? (docFees.shoksandeshFee ?? 10) : 0,
         keywords: 'shoksandesh patrika dashkriya mourning black white a4 print',
         enabled: adminSettings.tabs.shoksandeshEnabled ?? true
+      },
+      {
+        category: 'RESUME' as FormCategory,
+        dept: 'RESUME' as const,
+        title: 'रेझ्युमे / बायोडाटा मेकर (A4 + फोटो)',
+        subtitle: 'लाभार्थ्याची संपूर्ण माहिती, शैक्षणिक तक्ता, कौशल्ये व पासपोर्ट फोटोसह स्वच्छ A4 PDF.',
+        pagesLabel: '१ पान A4',
+        fee: paymentActive ? (docFees.resumeFee ?? 10) : 0,
+        keywords: 'resume biodata cv job application photo academic qualification a4',
+        enabled: adminSettings.tabs.resumeEnabled ?? true
       }
     ].filter((c) => c.enabled);
   }, [adminSettings, paymentActive]);
@@ -988,7 +1003,8 @@ export const HomePage: React.FC<HomePageProps> = ({
                   ['KRUSHI', t.home.deptKrushi],
                   ['GHARKUL', t.home.deptGharkul],
                   ['PAN', t.home.deptPan],
-                  ['SHOKSANDESH', t.home.deptShoksandesh]
+                  ['SHOKSANDESH', t.home.deptShoksandesh],
+                  ['RESUME', 'रेझ्युमे / बायोडाटा']
                 ] as Array<[FormDept, string]>
               ).map(([deptId, label]) => {
                 const isSelected = activeDept === deptId;

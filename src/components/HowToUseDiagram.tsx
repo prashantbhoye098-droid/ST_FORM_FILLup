@@ -585,6 +585,18 @@ export const getFormDiagramConfig = (
           { title: 'B&W प्रिंट घ्या', desc: 'कटिंग रेषांसह थेट प्रिंट किंवा PDF घ्या.', icon: 'print', colorClass: 'bg-amber-500' }
         ]
       };
+    case 'RESUME':
+      return {
+        heading: 'रेझ्युमे / बायोडाटा (A4 + फोटो) कसा बनवायचा?',
+        accent: 'indigo',
+        tip: 'अर्जदाराची सर्व माहिती टाईप करा, उजवीकडील बॉक्समध्ये पासपोर्ट फोटो जोडा आणि थेट स्वच्छ A4 PDF डाउनलोड किंवा प्रिंट घ्या.',
+        steps: [
+          { title: 'फोटो अपलोड करा', desc: 'अर्जदाराचा पासपोर्ट फोटो जोडा किंवा बॉक्स रिकामा ठेवा.', icon: 'upload', colorClass: 'bg-emerald-600' },
+          { title: 'माहिती भरा', desc: 'नाव, शिक्षण तक्ता, कौशल्ये व वैयक्तिक तपशील टाईप करा.', icon: 'edit', colorClass: 'bg-blue-600' },
+          { title: 'प्रिव्ह्यू तपासा', desc: 'उजवीकडे A4 बॉर्डरमध्ये संपूर्ण रेझ्युमे पहा.', icon: 'preview', colorClass: 'bg-indigo-600' },
+          { title: 'PDF / प्रिंट घ्या', desc: 'थेट प्रिंट किंवा PDF डाउनलोड करा.', icon: 'download', colorClass: 'bg-amber-500' }
+        ]
+      };
     default:
       return {
         heading: 'फॉर्म कसा भरायचा?',

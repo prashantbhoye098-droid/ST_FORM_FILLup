@@ -317,6 +317,11 @@ export const Header: React.FC<HeaderProps> = ({
                         <option value="SHOKSANDESH">{adminSettings.tabs.shoksandeshLabel || '८. शोकसंदेश पत्रिका मेकर (B&W A4)'}</option>
                       )}
                     </optgroup>
+                    <optgroup label="रेझ्युमे / बायोडाटा">
+                      {(adminSettings.tabs.resumeEnabled ?? true) && (
+                        <option value="RESUME">{adminSettings.tabs.resumeLabel || '९. रेझ्युमे / बायोडाटा मेकर (A4 + फोटो)'}</option>
+                      )}
+                    </optgroup>
                     {(adminSettings.tabs.digitalToolsEnabled ?? true) && (
                       <optgroup label="डिजिटल टूल्स">
                         <option value="DIGITAL_TOOLS">{adminSettings.tabs.digitalToolsLabel || 'डिजिटल सेवा केंद्र टूल्स'}</option>
@@ -773,6 +778,11 @@ export const Header: React.FC<HeaderProps> = ({
                 <optgroup label="शोकसंदेश पत्रिका">
                   {(adminSettings.tabs.shoksandeshEnabled ?? true) && (
                     <option value="SHOKSANDESH">{adminSettings.tabs.shoksandeshLabel || '८. शोकसंदेश पत्रिका मेकर (B&W A4)'}</option>
+                  )}
+                </optgroup>
+                <optgroup label="रेझ्युमे / बायोडाटा">
+                  {(adminSettings.tabs.resumeEnabled ?? true) && (
+                    <option value="RESUME">{adminSettings.tabs.resumeLabel || '९. रेझ्युमे / बायोडाटा मेकर (A4 + फोटो)'}</option>
                   )}
                 </optgroup>
               </select>

@@ -22,6 +22,7 @@ import { PanCardTab } from './components/LeftFormTabs/PanCardTab';
 import { KrushiFormsTab } from './components/LeftFormTabs/KrushiFormsTab';
 import { GharkulFormsTab } from './components/LeftFormTabs/GharkulFormsTab';
 import { ShoksandeshTab } from './components/LeftFormTabs/ShoksandeshTab';
+import { ResumeTab } from './components/LeftFormTabs/ResumeTab';
 
 import { Page1 } from './components/FormPreview/Page1';
 import { Page2 } from './components/FormPreview/Page2';
@@ -36,13 +37,16 @@ import { PanCardForm } from './components/FormPreview/PanCardForm';
 import { KrushiFormPreview } from './components/FormPreview/KrushiFormPreview';
 import { GharkulFormPreview } from './components/FormPreview/GharkulFormPreview';
 import { ShoksandeshPreview } from './components/FormPreview/ShoksandeshPreview';
+import { ResumePreview } from './components/FormPreview/ResumePreview';
 import {
   KrushiFormData,
   GharkulFormData,
   ShoksandeshData,
+  ResumeData,
   INITIAL_KRUSHI_DATA,
   INITIAL_GHARKUL_DATA,
   INITIAL_SHOKSANDESH_DATA,
+  INITIAL_RESUME_DATA,
   getKrushiPageCount,
   getGharkulPageCount
 } from './types/extraForms';
@@ -127,6 +131,7 @@ const LOCAL_STORAGE_SUBSCRIBED_CENTERS_KEY = 'assk_subscribed_centers_v4';
 const LOCAL_STORAGE_KRUSHI_KEY = 'mauli_krushi_data_v1';
 const LOCAL_STORAGE_GHARKUL_KEY = 'mauli_gharkul_data_v1';
 const LOCAL_STORAGE_SHOKSANDESH_KEY = 'mauli_shoksandesh_data_v1';
+const LOCAL_STORAGE_RESUME_KEY = 'mauli_resume_data_v1';
 
 const DEFAULT_SUBSCRIBED_CENTERS: SubscribedCenter[] = [
   {
@@ -340,6 +345,15 @@ export default function App() {
       return saved ? { ...INITIAL_SHOKSANDESH_DATA, ...JSON.parse(saved) } : INITIAL_SHOKSANDESH_DATA;
     } catch {
       return INITIAL_SHOKSANDESH_DATA;
+    }
+  });
+
+  const [resumeData, setResumeData] = useState<ResumeData>(() => {
+    try {
+      const saved = localStorage.getItem(LOCAL_STORAGE_RESUME_KEY);
+      return saved ? { ...INITIAL_RESUME_DATA, ...JSON.parse(saved) } : INITIAL_RESUME_DATA;
+    } catch {
+      return INITIAL_RESUME_DATA;
     }
   });
 
@@ -1091,6 +1105,7 @@ export default function App() {
     if (category === 'KRUSHI_FORMS') return getKrushiPageCount(krushiData.formType, krushiData);
     if (category === 'GHARKUL_FORMS') return getGharkulPageCount(gharkulData.formType);
     if (category === 'SHOKSANDESH') return 1;
+    if (category === 'RESUME') return 1;
     return 1;
   };
 
@@ -1156,6 +1171,14 @@ export default function App() {
       // ignore quota errors
     }
   }, [shoksandeshData]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LOCAL_STORAGE_RESUME_KEY, JSON.stringify(resumeData));
+    } catch {
+      // ignore quota errors
+    }
+  }, [resumeData]);
 
   const updateFormData = (updates: Partial<STFormData>) => {
     setFormData((prev) => ({
@@ -1245,6 +1268,8 @@ export default function App() {
       setActiveTab('gharkul');
     } else if (category === 'SHOKSANDESH') {
       setActiveTab('shoksandesh');
+    } else if (category === 'RESUME') {
+      setActiveTab('resume');
     } else {
       setActiveTab('applicant');
     }
@@ -1322,6 +1347,20 @@ export default function App() {
             id: `bf-${base}-${idx + 1}`,
           })),
           pikVimaMembers: [...INITIAL_KRUSHI_DATA.pikVimaMembers],
+        });
+        setActivePagePreview(0);
+        setHasPaidCurrentDoc(false);
+        return;
+      }
+
+      if (formData.activeFormCategory === 'RESUME') {
+        const ts = Date.now();
+        setResumeData({
+          ...INITIAL_RESUME_DATA,
+          educationRows: INITIAL_RESUME_DATA.educationRows.map((r, i) => ({
+            ...r,
+            id: `edu-${ts}-${i + 1}`,
+          })),
         });
         setActivePagePreview(0);
         setHasPaidCurrentDoc(false);
@@ -1407,6 +1446,12 @@ export default function App() {
     if (formData.activeFormCategory === 'SHOKSANDESH') {
       return [
         { key: 'shoksandesh', label: 'शोकसंदेश डिझायनर', icon: ScrollText }
+      ];
+    }
+
+    if (formData.activeFormCategory === 'RESUME') {
+      return [
+        { key: 'resume', label: 'रेझ्युमे / बायोडाटा', icon: FileCheck }
       ];
     }
 
@@ -1643,6 +1688,7 @@ export default function App() {
                     {formData.activeFormCategory === 'KRUSHI_FORMS' && `कृषी विभाग संच · ${totalPages} ${totalPages === 1 ? 'पृष्ठ' : 'पृष्ठे'}`}
                     {formData.activeFormCategory === 'GHARKUL_FORMS' && `घरकुल व ग्रामपंचायत संच · ${totalPages} पृष्ठे`}
                     {formData.activeFormCategory === 'SHOKSANDESH' && `शोकसंदेश पत्रिका · A4 (${shoksandeshData.layout})`}
+                    {formData.activeFormCategory === 'RESUME' && 'रेझ्युमे / बायोडाटा मेकर · A4 (+ फोटो)'}
                   </h1>
                 </div>
               </div>
@@ -1655,7 +1701,8 @@ export default function App() {
                     { id: 'KRUSHI_FORMS' as FormCategory, label: 'कृषी विभाग' },
                     { id: 'GHARKUL_FORMS' as FormCategory, label: 'घरकुल संच' },
                     { id: 'PAN_CARD_49A' as FormCategory, label: 'पॅन कार्ड' },
-                    { id: 'SHOKSANDESH' as FormCategory, label: 'शोकसंदेश' }
+                    { id: 'SHOKSANDESH' as FormCategory, label: 'शोकसंदेश' },
+                    { id: 'RESUME' as FormCategory, label: 'रेझ्युमे' }
                   ]
                 ).map((dept) => {
                   const isDeptActive =
@@ -1874,6 +1921,12 @@ export default function App() {
                 <ShoksandeshTab
                   data={shoksandeshData}
                   onChange={(updates) => setShoksandeshData((prev) => ({ ...prev, ...updates }))}
+                />
+              )}
+              {activeTab === 'resume' && (
+                <ResumeTab
+                  data={resumeData}
+                  onChange={(updates) => setResumeData((prev) => ({ ...prev, ...updates }))}
                 />
               )}
             </div>
@@ -2244,6 +2297,23 @@ export default function App() {
                     />
                   </div>
                 )}
+
+                {/* 9. रेझ्युमे / बायोडाटा मेकर (A4 + फोटो) */}
+                {formData.activeFormCategory === 'RESUME' && (
+                  <div className="a4-container studio-a4-frame">
+                    <ResumePreview
+                      data={resumeData}
+                      watermarkText={adminSettings.watermark.text}
+                      watermarkSubText={adminSettings.watermark.subText}
+                      watermarkColor={adminSettings.watermark.color}
+                      watermarkOpacity={adminSettings.watermark.opacity}
+                      watermarkFontSize={adminSettings.watermark.fontSize}
+                      watermarkRotation={adminSettings.watermark.rotation}
+                      watermarkEnabled={adminSettings.watermark.enabled}
+                      isWatermarkRemoved={isWatermarkRemoved}
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Bottom Notice */}
@@ -2393,6 +2463,22 @@ export default function App() {
             />
           </div>
         )}
+
+        {formData.activeFormCategory === 'RESUME' && (
+          <div className="print-sheet">
+            <ResumePreview
+              data={resumeData}
+              watermarkText={adminSettings.watermark.text}
+              watermarkSubText={adminSettings.watermark.subText}
+              watermarkColor={adminSettings.watermark.color}
+              watermarkOpacity={adminSettings.watermark.opacity}
+              watermarkFontSize={adminSettings.watermark.fontSize}
+              watermarkRotation={adminSettings.watermark.rotation}
+              watermarkEnabled={adminSettings.watermark.enabled}
+              isWatermarkRemoved={isWatermarkRemoved}
+            />
+          </div>
+        )}
       </div>
 
       {/* Master Admin Panel Modal */}
@@ -2522,6 +2608,7 @@ export default function App() {
         krushiData={krushiData}
         gharkulData={gharkulData}
         shoksandeshData={shoksandeshData}
+        resumeData={resumeData}
         totalPages={totalPages}
         activePagePreview={activePagePreview}
         onFallbackPrint={(all) => executePrint(all)}

@@ -402,6 +402,13 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         fee: docFees.shoksandeshFee ?? 10
       };
     }
+    if (currentCategory === 'RESUME') {
+      return {
+        title: '९. रेझ्युमे / बायोडाटा मेकर (A4 + फोटो)',
+        subtitle: 'सर्व तपशील, शैक्षणिक तक्ता, कौशल्ये व फोटोसह स्वच्छ A4 PDF',
+        fee: docFees.resumeFee ?? 10
+      };
+    }
 
     if (currentCategory === 'DIGITAL_TOOLS') {
       if (toolId === 'farmer-id') {
