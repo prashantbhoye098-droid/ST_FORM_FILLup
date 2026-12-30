@@ -10,6 +10,7 @@ import {
   RefreshCw,
   ShieldCheck
 } from 'lucide-react';
+import { SmartUploadZone } from './SmartUploadZone';
 
 type InkMode = 'black-ink' | 'blue-ink' | 'blue-thumb' | 'black-thumb' | 'original-clean';
 
@@ -354,51 +355,19 @@ export const SignatureCleanerTool: React.FC = () => {
 
       {/* Upload Dropzone (when no image loaded) */}
       {!sourceUrl && (
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setIsDragging(true);
+        <SmartUploadZone
+          variant="hero"
+          accent="sky"
+          icon={<Sparkles className="w-5 h-5" />}
+          title="स्वाक्षरी किंवा अंगठ्याच्या ठशाचा फोटो निवडा"
+          subtitle="कागदाची सावली व पिवळसरपणा आपोआप काढून स्वच्छ Transparent PNG किंवा PAN / SSC अचूक KB तयार करा."
+          formats="JPG · PNG · WEBP · ड्रॅग-अँड-ड्रॉप"
+          buttonLabel="फोटो निवडा"
+          accept="image/*"
+          onFiles={(files) => {
+            if (files[0]) loadFile(files[0]);
           }}
-          onDragLeave={() => setIsDragging(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setIsDragging(false);
-            const f = e.dataTransfer.files?.[0];
-            if (f) loadFile(f);
-          }}
-          onClick={() => fileInputRef.current?.click()}
-          className={`border-2 border-dashed rounded-2xl p-10 sm:p-14 text-center cursor-pointer transition-all ${
-            isDragging
-              ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/30 scale-[1.01]'
-              : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-blue-400 hover:bg-blue-50/40 dark:hover:bg-slate-800/70'
-          }`}
-        >
-          <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-300 flex items-center justify-center">
-            <Upload className="w-8 h-8" />
-          </div>
-          <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-            स्वाक्षरी किंवा अंगठ्याच्या ठशाचा फोटो येथे टाका
-          </h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5">
-            किंवा येथे क्लिक करून JPG / PNG / WEBP फोटो निवडा
-          </p>
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-            <span className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800">✔ सावली व पिवळसरपणा गायब</span>
-            <span className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800">✔ Transparent PNG</span>
-            <span className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800">✔ PAN / SSC / MahaDBT अचूक KB</span>
-          </div>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) loadFile(f);
-              e.target.value = '';
-            }}
-          />
-        </div>
+        />
       )}
 
       {/* Workspace (when image loaded) */}

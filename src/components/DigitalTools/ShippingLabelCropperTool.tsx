@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { PDFDocument } from 'pdf-lib';
-import { Upload, Download, RefreshCw, AlertCircle, Package, Sparkles } from 'lucide-react';
+import { Download, RefreshCw, AlertCircle, Package, Sparkles } from 'lucide-react';
 import { renderAllPdfPages, formatBytes } from '../../utils/pdfWorker';
 import { downloadBlob } from '../../utils/imageProcessors';
+import { SmartUploadZone } from './SmartUploadZone';
 
 export type ShippingPlatform = 'meesho' | 'flipkart' | 'amazon';
 
@@ -65,9 +66,7 @@ export const ShippingLabelCropperTool: React.FC<{ platform: ShippingPlatform }> 
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [statusMsg, setStatusMsg] = useState<string>('');
 
-  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selected = Array.from(e.target.files || []);
-    e.target.value = '';
+  const processLabelFiles = async (selected: File[]) => {
     if (!selected.length) return;
     setFiles(selected);
     setErrorMsg('');
@@ -79,6 +78,12 @@ export const ShippingLabelCropperTool: React.FC<{ platform: ShippingPlatform }> 
     } catch {
       setErrorMsg('PDF वाचताना त्रुटी आली.');
     }
+  };
+
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(e.target.files || []);
+    e.target.value = '';
+    await processLabelFiles(selected);
   };
 
   const handleCropAndDownload = async () => {
@@ -193,13 +198,20 @@ export const ShippingLabelCropperTool: React.FC<{ platform: ShippingPlatform }> 
 
       <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-5 space-y-4 text-xs">
-          <label className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-blue-500 rounded-xl bg-slate-50 dark:bg-slate-800/60 cursor-pointer text-center">
-            <Upload className="w-7 h-7 text-blue-600 mb-1.5" />
-            <span className="font-bold text-slate-900 dark:text-white">
-              {files.length ? `${files.length} PDF फाईल्स निवडल्या` : `${platform.toUpperCase()} लेबल PDF निवडा (अनेक चालतात)`}
-            </span>
-            <input type="file" multiple accept="application/pdf" onChange={handleUpload} className="hidden" />
-          </label>
+          <SmartUploadZone
+            variant={files.length > 0 ? 'compact' : 'hero'}
+            accent="sky"
+            icon={<Package className="w-5 h-5" />}
+            title={`${platform.toUpperCase()} लेबल PDF निवडा`}
+            subtitle="अनेक PDF फाईल्स एकत्र अपलोड करून 4×6 किंवा A4 वर ४ लेबल्स तयार करा."
+            formats="PDF · अनेक फाईल्स · ड्रॅग-अँड-ड्रॉप"
+            buttonLabel={files.length > 0 ? 'बदला' : 'PDF निवडा'}
+            fileSummary={files.length > 0 ? `${files.length} लेबल PDF निवडल्या आहेत` : undefined}
+            multiple
+            accept="application/pdf"
+            onFiles={(selected) => void processLabelFiles(selected)}
+            onInputChange={handleUpload}
+          />
 
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => setLayout('thermal-4x6')} className={`py-2.5 rounded-xl border font-extrabold cursor-pointer ${layout === 'thermal-4x6' ? 'bg-slate-900 text-white' : ''}`}>थर्मल 4×6 प्रिंटर</button>

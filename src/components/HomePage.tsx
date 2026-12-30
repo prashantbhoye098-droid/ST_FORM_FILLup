@@ -14,7 +14,6 @@ import {
   Search,
   ShieldCheck,
   Smartphone,
-  Sprout,
   Wrench
 } from 'lucide-react';
 import { AdminSettings } from '../types/admin';
@@ -108,13 +107,6 @@ const DEPT_META: Record<
 };
 
 const POPULAR_TOOLS: FeaturedToolItem[] = [
-  {
-    id: 'farmer-id',
-    name: 'Farmer ID Card Studio',
-    sub: 'AgriStack PDF → Pro PVC कार्ड',
-    keywords: 'farmer id card agristack shetkari gat khata pdf pvc kisan',
-    feeKey: 'farmerIdCardFee'
-  },
   {
     id: 'doc-scanner',
     name: 'AI Document Scanner',
@@ -553,14 +545,18 @@ export const HomePage: React.FC<HomePageProps> = ({
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 )}
-                {toolsEnabled && (
+                {formCards.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => onOpenSpecificTool('farmer-id')}
-                    className="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl bg-emerald-500/90 hover:bg-emerald-400 text-slate-950 text-sm font-extrabold transition-colors cursor-pointer whitespace-nowrap shadow-md"
+                    onClick={() => {
+                      const el = document.getElementById('home-forms-section');
+                      if (el) el.scrollIntoView({ behavior: 'smooth' });
+                      else onOpenForm(formCards[0].category);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl bg-emerald-500/95 hover:bg-emerald-400 text-slate-950 text-sm font-extrabold transition-colors cursor-pointer whitespace-nowrap shadow-md"
                   >
-                    <Sprout className="w-4 h-4" />
-                    <span>फार्मर ID कार्ड</span>
+                    <FileText className="w-4 h-4" />
+                    <span>{t.home.viewFormsCta}</span>
                   </button>
                 )}
                 {onOpenSevaDesk && (
@@ -571,20 +567,6 @@ export const HomePage: React.FC<HomePageProps> = ({
                   >
                     <Briefcase className="w-4 h-4 text-amber-300" />
                     <span>सेवा डेस्क प्रो</span>
-                  </button>
-                )}
-                {formCards.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const el = document.getElementById('home-forms-section');
-                      if (el) el.scrollIntoView({ behavior: 'smooth' });
-                      else onOpenForm(formCards[0].category);
-                    }}
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-white/90 hover:text-amber-300 underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    <FileText className="w-4 h-4" />
-                    <span>{t.home.viewFormsCta}</span>
                   </button>
                 )}
               </div>

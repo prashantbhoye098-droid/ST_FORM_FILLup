@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { cloneBytes, renderAllPdfPages } from '../../utils/pdfWorker';
 import { downloadBlob } from '../../utils/imageProcessors';
+import { SmartUploadZone } from './SmartUploadZone';
 
 export type PdfConvertProMode =
   | 'word-to-pdf'
@@ -294,20 +295,21 @@ export const PdfConvertProStudio: React.FC<{ mode: PdfConvertProMode }> = ({ mod
 
       <div className="p-5 space-y-5">
         <div className="no-print flex flex-wrap items-center gap-3">
-          <label className="inline-flex items-center gap-2 px-5 py-3 border-2 border-dashed border-violet-400 hover:border-violet-600 rounded-xl bg-violet-50/60 dark:bg-violet-950/20 text-xs font-extrabold text-violet-900 dark:text-violet-200 cursor-pointer">
-            <Upload className="w-4 h-4" />
-            <span>{fileName || `फाईल निवडा (${info.accept})`}</span>
-            <input
-              type="file"
+          <div className="flex-1 min-w-[260px]">
+            <SmartUploadZone
+              variant={fileName ? 'compact' : 'hero'}
+              accent="indigo"
+              icon={<FileText className="w-5 h-5" />}
+              title={`कन्व्हर्ट करण्यासाठी फाईल निवडा`}
+              formats={`${info.accept} · ड्रॅग-अँड-ड्रॉप`}
+              buttonLabel={fileName ? 'फाईल बदला' : 'फाईल निवडा'}
+              fileSummary={fileName || undefined}
               accept={info.accept}
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) handleFile(f);
-                e.target.value = '';
+              onFiles={(files) => {
+                if (files[0]) void handleFile(files[0]);
               }}
-              className="hidden"
             />
-          </label>
+          </div>
 
           {mode === 'pdf-ocr' && (
             <select value={ocrLang} onChange={(e) => setOcrLang(e.target.value)} className="px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold">

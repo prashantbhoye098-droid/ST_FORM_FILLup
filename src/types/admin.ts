@@ -82,7 +82,6 @@ export interface AdminSettings {
     toolFeesEnabled?: boolean;
     toolFees?: {
       pvcCropFee: number;
-      farmerIdCardFee?: number;
       passportFee: number;
       bgRemoverFee: number;
       photoResizerFee: number;
@@ -250,7 +249,6 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
     toolFeesEnabled: true,
     toolFees: {
       pvcCropFee: 0,
-      farmerIdCardFee: 0,
       passportFee: 0,
       bgRemoverFee: 0,
       photoResizerFee: 0,

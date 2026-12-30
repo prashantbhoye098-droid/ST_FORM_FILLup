@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Camera,
-  Upload,
   Download,
   Printer,
   Settings2,
@@ -9,7 +8,6 @@ import {
   RefreshCw,
   CheckCircle2,
   AlertCircle,
-  Move,
   ZoomIn,
   ShieldCheck,
   Crop,
@@ -18,8 +16,13 @@ import {
   Eraser,
   RectangleVertical,
   RectangleHorizontal,
-  FileText
+  FileText,
+  Palette,
+  Type,
+  RotateCcw,
+  SlidersHorizontal
 } from 'lucide-react';
+import { SmartUploadZone } from './SmartUploadZone';
 import { loadImage, downloadBlob, downloadDataUrl } from '../../utils/imageProcessors';
 import {
   AiSegmentationResult,
@@ -184,11 +187,18 @@ export const PassportPhotoMakerTool: React.FC = () => {
 
   // File / PDF upload state (JPG, JPEG, PNG, PDF)
   const [isLoadingFile, setIsLoadingFile] = useState<boolean>(false);
-  const [isDragging, setIsDragging] = useState<boolean>(false);
+  const [uploadedFileName, setUploadedFileName] = useState<string>('');
   const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
   const [pdfFileName, setPdfFileName] = useState<string>('');
   const [pdfPageCount, setPdfPageCount] = useState<number>(0);
   const [pdfPageNum, setPdfPageNum] = useState<number>(1);
+
+  // Studio UI navigation state
+  type StudioTabId = 'crop' | 'bg' | 'label' | 'sheet';
+  type PreviewModeId = 'both' | 'single' | 'sheet';
+  const [activeTab, setActiveTab] = useState<StudioTabId>('crop');
+  const [previewMode, setPreviewMode] = useState<PreviewModeId>('both');
+  const [singlePreviewUrl, setSinglePreviewUrl] = useState<string>('');
 
   // Framing controls (aspect-ratio cover-fit prevents face squishing!)
   const [presetId, setPresetId] = useState<string>('indian-passport');
@@ -358,6 +368,7 @@ export const PassportPhotoMakerTool: React.FC = () => {
     }
 
     // Clear PDF state for regular image uploads
+    setUploadedFileName(file.name);
     setPdfBytes(null);
     setPdfFileName('');
     setPdfPageCount(0);
@@ -368,7 +379,7 @@ export const PassportPhotoMakerTool: React.FC = () => {
       const src = reader.result as string;
       loadImageDataUrlIntoTool(
         src,
-        'फोटो लोड झाला! आता क्रॉप, बॅकग्राउंड Remove किंवा Unblur वापरा.'
+        'फोटो लोड झाला! आता उजवीकडील लाईव्ह प्रिव्ह्यू पाहत बदल करा.'
       );
     };
     reader.onerror = () => {
@@ -377,18 +388,8 @@ export const PassportPhotoMakerTool: React.FC = () => {
     reader.readAsDataURL(file);
   };
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    void processUploadedFile(file);
-  };
-
-  const handleDropFile = (e: React.DragEvent<HTMLLabelElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-    const file = e.dataTransfer.files?.[0];
+  const handleUploadedFiles = (files: File[]) => {
+    const file = files[0];
     if (!file) return;
     void processUploadedFile(file);
   };
@@ -630,9 +631,10 @@ export const PassportPhotoMakerTool: React.FC = () => {
     return canvas;
   };
 
-  // Live accurate sheet preview directly from the exact export canvas (WYSIWYG!)
+  // Live accurate single + sheet preview directly from the exact export canvas (WYSIWYG!)
   useEffect(() => {
     if (!activePhotoSrc) {
+      setSinglePreviewUrl('');
       setSheetPreviewUrl('');
       return;
     }
@@ -640,9 +642,17 @@ export const PassportPhotoMakerTool: React.FC = () => {
     const t = window.setTimeout(async () => {
       try {
         await document.fonts.ready;
-        const canvas = await generatePassportSheetCanvas();
+        const [singleCanvas, sheetCanvas] = await Promise.all([
+          drawSinglePassportCanvas(),
+          generatePassportSheetCanvas(),
+        ]);
         if (!cancelled) {
-          setSheetPreviewUrl(canvas.toDataURL('image/jpeg', 0.72));
+          setSinglePreviewUrl(
+            bgHex === 'transparent' && !compareOriginal
+              ? singleCanvas.toDataURL('image/png')
+              : singleCanvas.toDataURL('image/jpeg', 0.9)
+          );
+          setSheetPreviewUrl(sheetCanvas.toDataURL('image/jpeg', 0.78));
         }
       } catch (e) {
         console.error(e);
@@ -837,42 +847,118 @@ export const PassportPhotoMakerTool: React.FC = () => {
     }
   };
 
+  const handleResetAdjustments = () => {
+    setZoom(1);
+    setOffsetX(0);
+    setOffsetY(0);
+    setBrightness(0);
+    setContrast(0);
+    setUnblurPreset('off');
+    setUnblurAmount(0);
+    setDenoiseAmount(0);
+    setClarityAmount(0);
+    setCompareOriginal(false);
+    setAddNameDate(false);
+    setBgHex('');
+    setBgProcessedSrc(croppedSrc || originalSrc);
+    setStatusMsg('सर्व एडिटिंग बदल रीसेट केले आहेत.');
+  };
+
+  const activeBgMeta = BG_SWATCHES.find((sw) => sw.hex === bgHex) || BG_SWATCHES[0];
+  const sheetDims = getSheetDimensions(paperSize, orientation);
+  const activeChanges: string[] = [
+    `${preset.label} (${preset.sub})`,
+    bgHex ? `BG: ${activeBgMeta.label}` : 'BG: मूळ',
+    ...(unblurAmount > 0 || denoiseAmount > 0 || clarityAmount > 0
+      ? [`HD Unblur: ${unblurAmount}%`]
+      : []),
+    ...(zoom !== 1 ? [`Zoom: ${Math.round(zoom * 100)}%`] : []),
+    ...(brightness !== 0 ? [`Brightness: ${brightness > 0 ? '+' : ''}${brightness}`] : []),
+    ...(contrast !== 0 ? [`Contrast: ${contrast > 0 ? '+' : ''}${contrast}`] : []),
+    ...(addNameDate ? ['नाव व DOP चालू'] : []),
+    `${sheetDims.spec.shortLabel} ${orientation === 'landscape' ? 'आडवा' : 'उभा'} · ${photoCount} फोटो`,
+  ];
+  const hasAnyEdits =
+    zoom !== 1 ||
+    offsetX !== 0 ||
+    offsetY !== 0 ||
+    brightness !== 0 ||
+    contrast !== 0 ||
+    unblurAmount > 0 ||
+    denoiseAmount > 0 ||
+    clarityAmount > 0 ||
+    addNameDate ||
+    Boolean(bgHex);
+
+  const STUDIO_TABS: Array<{
+    id: StudioTabId;
+    label: string;
+    hint: string;
+    icon: React.ReactNode;
+  }> = [
+    {
+      id: 'crop',
+      label: 'साईझ व क्रॉप',
+      hint: preset.sub,
+      icon: <Crop className="w-3.5 h-3.5" />,
+    },
+    {
+      id: 'bg',
+      label: 'बॅकग्राउंड व रंग',
+      hint: bgHex ? activeBgMeta.label : unblurAmount > 0 ? `HD ${unblurAmount}%` : 'मूळ',
+      icon: <Palette className="w-3.5 h-3.5" />,
+    },
+    {
+      id: 'label',
+      label: 'नाव व बॉर्डर',
+      hint: addNameDate ? 'DOP ON' : hasBorder ? 'बॉर्डर' : 'साधा',
+      icon: <Type className="w-3.5 h-3.5" />,
+    },
+    {
+      id: 'sheet',
+      label: 'प्रिंट शीट',
+      hint: `${sheetDims.spec.shortLabel} · ${photoCount}`,
+      icon: <Settings2 className="w-3.5 h-3.5" />,
+    },
+  ];
+
   return (
-    <div className="bg-white rounded-xl shadow-xs border border-slate-200 p-4 sm:p-6 space-y-5">
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-200 pb-4">
-        <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="p-2 bg-amber-100 text-amber-700 rounded-lg">
-              <Camera className="w-5 h-5" />
-            </div>
-            <h2 className="text-lg font-bold text-slate-900">
-              AI पासपोर्ट फोटो मेकर Pro (Studio 300 DPI)
-            </h2>
-            <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-purple-100 text-purple-800 border border-purple-200 inline-flex items-center gap-1">
-              <Sparkles className="w-3 h-3" /> Auto BG + Name/Date
-            </span>
+    <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
+      {/* Compact Studio Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3.5 border-b border-slate-200">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-slate-900 text-amber-300 flex items-center justify-center shrink-0">
+            <Camera className="w-5 h-5" />
           </div>
-          <p className="text-xs text-slate-600 mt-1">
-            चेहरा न ताणता (Exact Ratio Cover-Fit) पासपोर्ट, PAN, US Visa व SSC/UPSC (Name+Date) फोटो तयार करा. 1-Click AI बॅकग्राउंड व शुद्ध शीट प्रिंट.
-          </p>
+          <div className="min-w-0">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 leading-tight">
+              AI पासपोर्ट फोटो स्टुडिओ (300 DPI)
+            </h2>
+            <p className="text-xs text-slate-600 mt-0.5 truncate">
+              चेहरा न ताणता क्रॉप, AI बॅकग्राउंड, HD Unblur व 4×6 / A4 प्रिंट — सर्व बदल लगेच समोर दिसतात.
+            </p>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
           <button
             type="button"
             disabled={!activePhotoSrc || isCheckingAi}
             onClick={handleGeminiCheck}
-            className="px-2.5 py-2 bg-amber-500 hover:bg-amber-600 disabled:bg-slate-300 text-white font-bold text-xs rounded-lg flex items-center gap-1.5"
+            className="px-3 min-h-[38px] bg-slate-100 hover:bg-slate-200 disabled:opacity-45 text-slate-800 font-bold text-xs rounded-lg inline-flex items-center gap-1.5 cursor-pointer transition-colors"
           >
-            {isCheckingAi ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
+            {isCheckingAi ? (
+              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <ShieldCheck className="w-3.5 h-3.5 text-indigo-600" />
+            )}
             AI तपासणी
           </button>
           <button
             type="button"
             disabled={!activePhotoSrc}
             onClick={() => handleDownloadSheetFormat('jpg')}
-            className="px-2.5 py-2 bg-slate-900 hover:bg-black disabled:bg-slate-300 text-white font-bold text-xs rounded-lg flex items-center gap-1"
+            className="px-3 min-h-[38px] bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white font-bold text-xs rounded-lg inline-flex items-center gap-1 cursor-pointer transition-colors"
           >
             <Download className="w-3.5 h-3.5" />
             JPG
@@ -880,17 +966,8 @@ export const PassportPhotoMakerTool: React.FC = () => {
           <button
             type="button"
             disabled={!activePhotoSrc}
-            onClick={() => handleDownloadSheetFormat('jpeg')}
-            className="px-2.5 py-2 bg-slate-700 hover:bg-slate-800 disabled:bg-slate-300 text-white font-bold text-xs rounded-lg flex items-center gap-1"
-          >
-            <Download className="w-3.5 h-3.5" />
-            JPEG
-          </button>
-          <button
-            type="button"
-            disabled={!activePhotoSrc}
             onClick={() => handleDownloadSheetFormat('png')}
-            className="px-2.5 py-2 bg-teal-600 hover:bg-teal-700 disabled:bg-slate-300 text-white font-bold text-xs rounded-lg flex items-center gap-1"
+            className="px-3 min-h-[38px] bg-teal-700 hover:bg-teal-800 disabled:opacity-40 text-white font-bold text-xs rounded-lg inline-flex items-center gap-1 cursor-pointer transition-colors"
           >
             <Download className="w-3.5 h-3.5" />
             PNG
@@ -899,7 +976,7 @@ export const PassportPhotoMakerTool: React.FC = () => {
             type="button"
             disabled={!activePhotoSrc}
             onClick={() => handleDownloadSheetFormat('pdf')}
-            className="px-2.5 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-bold text-xs rounded-lg flex items-center gap-1"
+            className="px-3 min-h-[38px] bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white font-bold text-xs rounded-lg inline-flex items-center gap-1 cursor-pointer transition-colors"
           >
             <Download className="w-3.5 h-3.5" />
             PDF
@@ -908,7 +985,7 @@ export const PassportPhotoMakerTool: React.FC = () => {
             type="button"
             disabled={!activePhotoSrc}
             onClick={handlePrintSheetOnly}
-            className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-bold text-xs rounded-lg flex items-center gap-1.5"
+            className="px-3.5 min-h-[38px] bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold text-xs rounded-lg inline-flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             <Printer className="w-3.5 h-3.5" />
             फक्त शीट प्रिंट
@@ -916,227 +993,368 @@ export const PassportPhotoMakerTool: React.FC = () => {
         </div>
       </div>
 
+      {/* Uniform Smart Upload Zone (Hero when empty, Compact bar when loaded) */}
+      <SmartUploadZone
+        variant={originalSrc ? 'compact' : 'hero'}
+        accent="amber"
+        icon={<Camera className="w-5 h-5" />}
+        title="पासपोर्टसाठी फोटो किंवा PDF निवडा"
+        subtitle="चेहरा आपोआप योग्य प्रमाणात बसतो — PDF अपलोड केल्यास उच्च दर्जाच्या फोटोमध्ये रूपांतरित होते."
+        formats="JPG · JPEG · PNG · PDF · ड्रॅग-अँड-ड्रॉप"
+        buttonLabel={originalSrc ? 'फोटो बदला' : 'फोटो निवडा'}
+        fileSummary={pdfFileName ? `${pdfFileName} (पृष्ठ ${pdfPageNum}/${pdfPageCount})` : uploadedFileName || 'पासपोर्ट फोटो लोड झाला आहे'}
+        accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+        loading={isLoadingFile}
+        loadingText="फाईल उच्च दर्जात लोड होत आहे..."
+        onFiles={handleUploadedFiles}
+        trailing={
+          <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={autoCropOnUpload}
+              onChange={(e) => setAutoCropOnUpload(e.target.checked)}
+              className="w-4 h-4 rounded accent-amber-600"
+            />
+            <span>अपलोडवर ऑटो क्रॉप उघडा</span>
+          </label>
+        }
+      />
+
+      {/* Multi-page PDF selector when PDF is uploaded */}
+      {pdfBytes && pdfPageCount > 1 && (
+        <div className="px-3.5 py-2.5 bg-indigo-50 border border-indigo-200 rounded-xl flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-bold text-indigo-950 min-w-0">
+            <FileText className="w-4 h-4 text-indigo-600 shrink-0" />
+            <span className="truncate">{pdfFileName}</span>
+            <span className="text-indigo-700 font-normal">· पृष्ठ {pdfPageNum}/{pdfPageCount}</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            {Array.from({ length: Math.min(pdfPageCount, 12) }, (_, idx) => idx + 1).map((p) => (
+              <button
+                key={p}
+                type="button"
+                disabled={isLoadingFile}
+                onClick={() => void renderSelectedPdfPage(pdfBytes, p, pdfFileName)}
+                className={`min-w-[30px] h-7 px-2 rounded-md text-xs font-bold border transition-colors cursor-pointer ${
+                  pdfPageNum === p
+                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    : 'bg-white text-indigo-900 border-indigo-200 hover:bg-indigo-100'
+                }`}
+              >
+                {p}
+              </button>
+            ))}
+            {pdfPageCount > 12 && (
+              <div className="flex items-center gap-1 ml-1">
+                <button
+                  type="button"
+                  disabled={isLoadingFile || pdfPageNum <= 1}
+                  onClick={() => void renderSelectedPdfPage(pdfBytes, pdfPageNum - 1, pdfFileName)}
+                  className="px-2 h-7 bg-white border border-indigo-200 rounded-md text-xs font-bold disabled:opacity-40 cursor-pointer"
+                >
+                  ◀
+                </button>
+                <button
+                  type="button"
+                  disabled={isLoadingFile || pdfPageNum >= pdfPageCount}
+                  onClick={() => void renderSelectedPdfPage(pdfBytes, pdfPageNum + 1, pdfFileName)}
+                  className="px-2 h-7 bg-white border border-indigo-200 rounded-md text-xs font-bold disabled:opacity-40 cursor-pointer"
+                >
+                  ▶
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Status / Error Feedback */}
       {errorMsg && (
-        <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800 flex items-center gap-2">
+        <div className="px-3.5 py-2.5 bg-red-50 border border-red-200 rounded-xl text-xs font-medium text-red-800 flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
-
       {statusMsg && !errorMsg && (
-        <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800 font-semibold flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
+        <div className="px-3.5 py-2 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 font-semibold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
           <span>{statusMsg}</span>
         </div>
       )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-        {/* Left Controls */}
-        <div className="xl:col-span-4 space-y-4">
-          {/* 1. Upload + Crop + AI Background Remove */}
-          <div className="border border-slate-200 rounded-xl p-3.5 bg-slate-50 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <label className="font-bold text-xs text-slate-800 block">
-                १. फोटो अपलोड, क्रॉप व बॅकग्राउंड काढा
-              </label>
-              <label className="flex items-center gap-1 text-[10px] text-slate-600 font-semibold cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={autoCropOnUpload}
-                  onChange={(e) => setAutoCropOnUpload(e.target.checked)}
-                  className="rounded accent-amber-600"
-                />
-                ऑटो क्रॉप
-              </label>
-            </div>
-            <label
-              onDragOver={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setIsDragging(true);
-              }}
-              onDragLeave={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setIsDragging(false);
-              }}
-              onDrop={handleDropFile}
-              className={`flex flex-col items-center justify-center p-3.5 border-2 border-dashed rounded-lg cursor-pointer text-center transition-colors ${
-                isDragging
-                  ? 'border-amber-600 bg-amber-50 scale-[1.01]'
-                  : 'border-amber-300 hover:border-amber-500 bg-white'
-              }`}
-            >
-              {isLoadingFile ? (
-                <RefreshCw className="w-6 h-6 text-amber-600 mb-1 animate-spin" />
-              ) : (
-                <Upload className="w-6 h-6 text-amber-600 mb-1" />
-              )}
-              <span className="text-xs font-bold text-slate-900">
-                {isLoadingFile
-                  ? 'फाईल लोड होत आहे...'
-                  : originalSrc
-                  ? 'दुसरा फोटो / PDF निवडा'
-                  : 'पासपोर्टसाठी फोटो किंवा PDF निवडा'}
-              </span>
-              <span className="text-[10px] text-slate-600 font-semibold mt-0.5">
-                JPG, JPEG, PNG, PDF सपोर्ट (ड्रॅग-अँड-ड्रॉप करा)
-              </span>
-              <span className="text-[9px] text-indigo-700 mt-0.5">
-                PDF अपलोड केल्यास आपोआप उच्च दर्जाच्या फोटोमध्ये रूपांतरित होईल!
-              </span>
-              <input
-                type="file"
-                accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,image/webp,application/pdf"
-                onChange={handlePhotoUpload}
-                className="hidden"
-              />
-            </label>
-
-            {pdfBytes && pdfPageCount > 0 && (
-              <div className="p-2 bg-indigo-50 border border-indigo-200 rounded-lg space-y-1.5">
-                <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-indigo-900">
-                  <span className="flex items-center gap-1 truncate">
-                    <FileText className="w-3.5 h-3.5 shrink-0 text-indigo-600" />
-                    <span className="truncate">{pdfFileName}</span>
-                  </span>
-                  <span className="shrink-0 font-mono text-[10px] bg-white px-1.5 py-0.5 rounded border border-indigo-200">
-                    पृष्ठ {pdfPageNum}/{pdfPageCount}
-                  </span>
-                </div>
-                {pdfPageCount > 1 && (
-                  <div className="flex flex-wrap items-center gap-1">
-                    <span className="text-[10px] text-indigo-800 font-semibold mr-1">
-                      पृष्ठ निवडा:
+      {/* Smart Sticky Side-by-Side Live Studio (Zero Long Scrolling!) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* LEFT: Compact Tabbed Control Panel */}
+        <div className="lg:col-span-5 xl:col-span-4 rounded-2xl border border-slate-200 bg-slate-50/70 overflow-hidden">
+          {/* 4-Tab Segmented Navigation */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 border-b border-slate-200 bg-white">
+            {STUDIO_TABS.map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex items-center justify-between gap-2 px-3 py-2.5 text-left transition-colors border-b-2 cursor-pointer min-h-[46px] ${
+                    isActive
+                      ? 'bg-slate-900 text-white border-amber-400'
+                      : 'bg-white text-slate-700 border-transparent hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className={isActive ? 'text-amber-300 shrink-0' : 'text-slate-500 shrink-0'}>
+                      {tab.icon}
                     </span>
-                    {Array.from({ length: Math.min(pdfPageCount, 12) }, (_, idx) => idx + 1).map(
-                      (p) => (
-                        <button
-                          key={p}
-                          type="button"
-                          disabled={isLoadingFile}
-                          onClick={() => void renderSelectedPdfPage(pdfBytes, p, pdfFileName)}
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold border transition-colors ${
-                            pdfPageNum === p
-                              ? 'bg-indigo-600 text-white border-indigo-600'
-                              : 'bg-white text-indigo-800 border-indigo-200 hover:bg-indigo-100'
-                          }`}
-                        >
-                          {p}
-                        </button>
-                      )
-                    )}
-                    {pdfPageCount > 12 && (
-                      <div className="flex items-center gap-1 ml-auto">
-                        <button
-                          type="button"
-                          disabled={isLoadingFile || pdfPageNum <= 1}
-                          onClick={() =>
-                            void renderSelectedPdfPage(pdfBytes, pdfPageNum - 1, pdfFileName)
-                          }
-                          className="px-1.5 py-0.5 bg-white border border-indigo-200 rounded text-[10px] font-bold disabled:opacity-40"
-                        >
-                          ◀
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isLoadingFile || pdfPageNum >= pdfPageCount}
-                          onClick={() =>
-                            void renderSelectedPdfPage(pdfBytes, pdfPageNum + 1, pdfFileName)
-                          }
-                          className="px-1.5 py-0.5 bg-white border border-indigo-200 rounded text-[10px] font-bold disabled:opacity-40"
-                        >
-                          ▶
-                        </button>
+                    <div className="min-w-0">
+                      <div className="text-[11.5px] font-bold truncate leading-tight">
+                        {tab.label}
                       </div>
+                      <div
+                        className={`text-[10px] truncate leading-tight mt-0.5 ${
+                          isActive ? 'text-slate-300' : 'text-slate-500'
+                        }`}
+                      >
+                        {tab.hint}
+                      </div>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Active Tab Body (compact & immediately visible beside the sticky preview) */}
+          <div className="p-4 space-y-4">
+            {/* TAB 1: Size, Crop & Framing */}
+            {activeTab === 'crop' && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-900">फोटो साईज निवडा</span>
+                  {originalSrc && (
+                    <button
+                      type="button"
+                      onClick={() => setCropModalSrc(originalSrc)}
+                      className="px-3 min-h-[34px] rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <Crop className="w-3.5 h-3.5" />
+                      <span>पुन्हा क्रॉप करा</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  {PHOTO_PRESETS.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setPresetId(p.id)}
+                      className={`px-3 py-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                        presetId === p.id
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-white text-slate-800 border-slate-200 hover:border-slate-400'
+                      }`}
+                    >
+                      <div className="text-xs font-bold leading-tight">{p.label}</div>
+                      <div
+                        className={`text-[10.5px] mt-0.5 ${
+                          presetId === p.id ? 'text-amber-300' : 'text-slate-500'
+                        }`}
+                      >
+                        {p.sub}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="pt-3 border-t border-slate-200 space-y-3 text-xs font-semibold text-slate-700">
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-1.5 font-bold text-slate-900">
+                      <SlidersHorizontal className="w-3.5 h-3.5 text-slate-500" />
+                      चेहरा पोझिशन अ‍ॅडजस्ट
+                    </span>
+                    {(zoom !== 1 || offsetX !== 0 || offsetY !== 0) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setZoom(1);
+                          setOffsetX(0);
+                          setOffsetY(0);
+                        }}
+                        className="text-[11px] font-bold text-indigo-700 hover:underline cursor-pointer"
+                      >
+                        मध्यभागी आणा
+                      </button>
                     )}
                   </div>
-                )}
+
+                  <label className="block space-y-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span className="flex items-center gap-1">
+                        <ZoomIn className="w-3.5 h-3.5" /> Zoom
+                      </span>
+                      <span className="font-mono font-bold text-slate-900">
+                        {Math.round(zoom * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={80}
+                      max={240}
+                      value={Math.round(zoom * 100)}
+                      onChange={(e) => setZoom(Number(e.target.value) / 100)}
+                      className="w-full accent-slate-900"
+                    />
+                  </label>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="space-y-1">
+                      <div className="flex justify-between text-[11px]">
+                        <span>डावी-उजवी (X)</span>
+                        <span className="font-mono">{offsetX}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={-50}
+                        max={50}
+                        value={offsetX}
+                        onChange={(e) => setOffsetX(Number(e.target.value))}
+                        className="w-full accent-slate-900"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <div className="flex justify-between text-[11px]">
+                        <span>वर-खाली (Y)</span>
+                        <span className="font-mono">{offsetY}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={-50}
+                        max={50}
+                        value={offsetY}
+                        onChange={(e) => setOffsetY(Number(e.target.value))}
+                        className="w-full accent-slate-900"
+                      />
+                    </label>
+                  </div>
+                </div>
               </div>
             )}
 
-            {originalSrc && (
-              <div className="space-y-3 pt-1">
-                {/* Crop & Remove BG Action Buttons */}
-                <div className="grid grid-cols-2 gap-1.5">
+            {/* TAB 2: AI Background, Lighting & HD Unblur */}
+            {activeTab === 'bg' && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+                    बॅकग्राउंड बदला
+                  </span>
                   <button
                     type="button"
-                    onClick={() => setCropModalSrc(originalSrc)}
-                    className="py-2 px-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-black flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                    disabled={!originalSrc || isRemovingBg}
+                    onClick={() =>
+                      handleAiBgApply(bgHex && bgHex !== 'transparent' ? bgHex : 'transparent')
+                    }
+                    className="px-2.5 min-h-[32px] rounded-lg bg-purple-600 hover:bg-purple-700 disabled:opacity-45 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
                   >
-                    <Crop className="w-3.5 h-3.5" />
-                    <span>फोटो क्रॉप करा</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isRemovingBg}
-                    onClick={() => handleAiBgApply(bgHex && bgHex !== 'transparent' ? bgHex : 'transparent')}
-                    className="py-2 px-2.5 rounded-lg bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white text-[11px] font-black flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
-                  >
-                    <Eraser className="w-3.5 h-3.5" />
-                    <span>बॅकग्राउंड काढा</span>
+                    <Eraser className="w-3 h-3" />
+                    <span>BG काढा</span>
                   </button>
                 </div>
 
-                {/* Background Color Swatches */}
-                <div className="space-y-1.5">
+                <div className="grid grid-cols-2 gap-1.5">
+                  {BG_SWATCHES.map((sw) => (
+                    <button
+                      key={sw.id}
+                      type="button"
+                      disabled={!originalSrc || isRemovingBg}
+                      onClick={() => handleAiBgApply(sw.hex)}
+                      className={`px-2.5 min-h-[36px] rounded-lg border text-[11px] font-semibold flex items-center gap-2 bg-white disabled:opacity-50 cursor-pointer transition-colors ${
+                        bgHex === sw.hex
+                          ? 'ring-2 ring-slate-900 border-slate-900 font-bold'
+                          : 'border-slate-200 hover:border-slate-400'
+                      }`}
+                    >
+                      <span
+                        className="w-4 h-4 rounded-full border border-slate-300 shrink-0"
+                        style={{
+                          background:
+                            sw.hex === 'transparent'
+                              ? 'repeating-conic-gradient(#cbd5e1 0% 25%, #ffffff 0% 50%) 50% / 8px 8px'
+                              : sw.hex || 'linear-gradient(135deg,#cbd5e1,#64748b)',
+                        }}
+                      />
+                      <span className="truncate">{sw.label}</span>
+                    </button>
+                  ))}
+                </div>
+
+                {isRemovingBg && (
+                  <p className="text-[11px] text-purple-700 font-semibold flex items-center gap-1.5">
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    {bgProgress || 'बॅकग्राउंड प्रोसेस होत आहे...'}
+                  </p>
+                )}
+
+                {/* Brightness & Contrast */}
+                <div className="pt-3 border-t border-slate-200 space-y-2.5 text-[11px] font-semibold text-slate-700">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-slate-800 flex items-center gap-1">
-                      <Sparkles className="w-3.5 h-3.5 text-purple-600" />
-                      AI 1-Click बॅकग्राउंड रंग
-                    </span>
+                    <span className="font-bold text-slate-900">प्रकाश व रंग (Lighting)</span>
                     <button
                       type="button"
                       onClick={handleAutoEnhance}
-                      className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 hover:bg-amber-200 cursor-pointer"
+                      className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-amber-100 text-amber-950 hover:bg-amber-200 cursor-pointer transition-colors"
                     >
                       Auto Lighting
                     </button>
                   </div>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {BG_SWATCHES.map((sw) => (
-                      <button
-                        key={sw.id}
-                        type="button"
-                        disabled={isRemovingBg}
-                        onClick={() => handleAiBgApply(sw.hex)}
-                        className={`p-1.5 rounded-lg border text-[10px] font-bold flex items-center gap-1.5 bg-white cursor-pointer ${
-                          bgHex === sw.hex ? 'ring-2 ring-purple-500 border-purple-500' : 'border-slate-300'
-                        }`}
-                      >
-                        <span
-                          className="w-3.5 h-3.5 rounded-full border border-slate-400 shrink-0"
-                          style={{
-                            background:
-                              sw.hex === 'transparent'
-                                ? 'repeating-conic-gradient(#cbd5e1 0% 25%, #ffffff 0% 50%) 50% / 8px 8px'
-                                : sw.hex || 'linear-gradient(135deg,#cbd5e1,#64748b)',
-                          }}
-                        />
-                        <span className="truncate">{sw.label}</span>
-                      </button>
-                    ))}
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="space-y-1">
+                      <div className="flex justify-between">
+                        <span>Brightness</span>
+                        <span className="font-mono font-bold text-slate-900">
+                          {brightness > 0 ? `+${brightness}` : brightness}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={-30}
+                        max={35}
+                        value={brightness}
+                        onChange={(e) => setBrightness(Number(e.target.value))}
+                        className="w-full accent-indigo-600"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <div className="flex justify-between">
+                        <span>Contrast</span>
+                        <span className="font-mono font-bold text-slate-900">
+                          {contrast > 0 ? `+${contrast}` : contrast}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={-30}
+                        max={35}
+                        value={contrast}
+                        onChange={(e) => setContrast(Number(e.target.value))}
+                        className="w-full accent-indigo-600"
+                      />
+                    </label>
                   </div>
-                  {isRemovingBg && (
-                    <p className="text-[11px] text-purple-700 font-semibold flex items-center gap-1.5">
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      {bgProgress || 'प्रोसेस होत आहे...'}
-                    </p>
-                  )}
                 </div>
 
-                {/* Unblur / HD Face Clarity Enhancement */}
-                <div className="p-2.5 rounded-xl bg-sky-50 border border-sky-200 space-y-2">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-[11px] font-black text-sky-950 flex items-center gap-1">
+                {/* Unblur / HD Face Clarity */}
+                <div className="pt-3 border-t border-slate-200 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                       <Focus className="w-3.5 h-3.5 text-sky-600" />
-                      धूसर फोटो स्पष्ट करा (Unblur HD)
+                      HD स्पष्ट करा (Unblur)
                     </span>
                     {(unblurAmount > 0 || denoiseAmount > 0 || clarityAmount > 0) && (
                       <button
                         type="button"
                         onClick={() => setCompareOriginal((v) => !v)}
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded border inline-flex items-center gap-1 cursor-pointer ${
+                        className={`text-[10.5px] font-bold px-2 py-1 rounded-md border inline-flex items-center gap-1 cursor-pointer ${
                           compareOriginal
                             ? 'bg-slate-900 text-white border-slate-900'
                             : 'bg-white text-sky-800 border-sky-300'
@@ -1153,26 +1371,31 @@ export const PassportPhotoMakerTool: React.FC = () => {
                       <button
                         key={p.id}
                         type="button"
+                        disabled={!originalSrc}
                         onClick={() => handleSelectUnblurPreset(p.id)}
-                        className={`p-1.5 rounded-lg border text-left transition-all cursor-pointer ${
+                        className={`p-2 rounded-lg border text-left transition-colors disabled:opacity-50 cursor-pointer ${
                           unblurPreset === p.id
-                            ? 'bg-sky-600 text-white border-sky-600 shadow-2xs'
-                            : 'bg-white text-slate-800 border-sky-200 hover:border-sky-400'
+                            ? 'bg-sky-700 text-white border-sky-700'
+                            : 'bg-white text-slate-800 border-slate-200 hover:border-sky-400'
                         }`}
                       >
-                        <div className="text-[10.5px] font-black leading-tight">{p.label}</div>
-                        <div className={`text-[9px] ${unblurPreset === p.id ? 'text-sky-100' : 'text-slate-500'}`}>
+                        <div className="text-[11px] font-bold leading-tight">{p.label}</div>
+                        <div
+                          className={`text-[10px] ${
+                            unblurPreset === p.id ? 'text-sky-100' : 'text-slate-500'
+                          }`}
+                        >
                           {p.sub}
                         </div>
                       </button>
                     ))}
                   </div>
 
-                  <div className="space-y-1 text-[10px] font-semibold text-sky-950 pt-0.5">
+                  <div className="space-y-1.5 text-[11px] font-semibold text-slate-700">
                     <label className="block">
                       <div className="flex justify-between">
-                        <span>Unblur / धारदारपणा (Sharpen)</span>
-                        <span>{unblurAmount}%</span>
+                        <span>Sharpen</span>
+                        <span className="font-mono">{unblurAmount}%</span>
                       </div>
                       <input
                         type="range"
@@ -1186,9 +1409,12 @@ export const PassportPhotoMakerTool: React.FC = () => {
                         className="w-full accent-sky-600"
                       />
                     </label>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-3">
                       <label>
-                        <div className="flex justify-between"><span>Denoise</span><span>{denoiseAmount}%</span></div>
+                        <div className="flex justify-between">
+                          <span>Denoise</span>
+                          <span className="font-mono">{denoiseAmount}%</span>
+                        </div>
                         <input
                           type="range"
                           min={0}
@@ -1199,7 +1425,10 @@ export const PassportPhotoMakerTool: React.FC = () => {
                         />
                       </label>
                       <label>
-                        <div className="flex justify-between"><span>Clarity</span><span>{clarityAmount}%</span></div>
+                        <div className="flex justify-between">
+                          <span>Clarity</span>
+                          <span className="font-mono">{clarityAmount}%</span>
+                        </div>
                         <input
                           type="range"
                           min={0}
@@ -1211,338 +1440,366 @@ export const PassportPhotoMakerTool: React.FC = () => {
                       </label>
                     </div>
                   </div>
-
-                  {isUnblurring && (
-                    <p className="text-[10.5px] text-sky-800 font-bold flex items-center gap-1">
-                      <RefreshCw className="w-3 h-3 animate-spin" />
-                      फोटो HD स्पष्ट केला जात आहे...
-                    </p>
-                  )}
                 </div>
               </div>
             )}
-          </div>
 
-          {/* 2. Framing & Crop (No more squishing!) */}
-          <div className="border border-slate-200 rounded-xl p-3.5 bg-slate-50 space-y-2.5">
-            <span className="font-bold text-xs text-slate-800 flex items-center gap-1.5">
-              <Move className="w-3.5 h-3.5 text-slate-600" />
-              २. फोटो साईज व चेहरा अ‍ॅडजस्ट
-            </span>
-            <div className="grid grid-cols-2 gap-1.5">
-              {PHOTO_PRESETS.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setPresetId(p.id)}
-                  className={`p-2 rounded-lg border text-left transition-all ${
-                    presetId === p.id
-                      ? 'bg-amber-600 text-white border-amber-600'
-                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
-                  }`}
-                >
-                  <div className="text-[11px] font-bold">{p.label}</div>
-                  <div className={`text-[9px] ${presetId === p.id ? 'text-amber-100' : 'text-slate-500'}`}>
-                    {p.sub}
+            {/* TAB 3: Name/Date Strip & Print Borders */}
+            {activeTab === 'label' && (
+              <div className="space-y-4">
+                <div className="space-y-2.5">
+                  <label className="flex items-center gap-2.5 text-xs font-bold text-slate-900 cursor-pointer min-h-[38px] px-3 rounded-xl border border-slate-200 bg-white">
+                    <input
+                      type="checkbox"
+                      checked={addNameDate}
+                      onChange={(e) => setAddNameDate(e.target.checked)}
+                      className="w-4 h-4 rounded accent-indigo-600"
+                    />
+                    <span>नाव आणि तारीख पट्टी (SSC / UPSC / MPSC)</span>
+                  </label>
+
+                  {addNameDate && (
+                    <div className="space-y-2 pt-1">
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-600 block">
+                          उमेदवाराचे नाव
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="उदा. RAHUL PATIL"
+                          value={candidateName}
+                          onChange={(e) => setCandidateName(e.target.value)}
+                          className="w-full px-3 min-h-[40px] text-xs font-semibold border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-slate-600 block">
+                          फोटो काढल्याची तारीख (DOP)
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="DD-MM-YYYY"
+                          value={photoDate}
+                          onChange={(e) => setPhotoDate(e.target.value)}
+                          className="w-full px-3 min-h-[40px] text-xs font-mono font-semibold border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-3 border-t border-slate-200 space-y-2">
+                  <div className="text-xs font-bold text-slate-900">प्रिंट बॉर्डर व कापण्याचे मार्क्स</div>
+                  <label className="flex items-center gap-2.5 text-xs font-semibold text-slate-800 cursor-pointer min-h-[38px] px-3 rounded-xl border border-slate-200 bg-white">
+                    <input
+                      type="checkbox"
+                      checked={hasBorder}
+                      onChange={(e) => setHasBorder(e.target.checked)}
+                      className="w-4 h-4 rounded accent-slate-900"
+                    />
+                    <span>प्रत्येक फोटोभोवती काळी पातळ बॉर्डर</span>
+                  </label>
+                  <label className="flex items-center gap-2.5 text-xs font-semibold text-slate-800 cursor-pointer min-h-[38px] px-3 rounded-xl border border-slate-200 bg-white">
+                    <input
+                      type="checkbox"
+                      checked={hasCutLines}
+                      onChange={(e) => setHasCutLines(e.target.checked)}
+                      className="w-4 h-4 rounded accent-slate-900"
+                    />
+                    <span>कापण्यासाठी कोपरा मार्क्स (Crop Marks)</span>
+                  </label>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 4: Print Sheet & Single Photo Export */}
+            {activeTab === 'sheet' && (
+              <div className="space-y-4">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs font-bold text-slate-900">
+                    <span>पेपर साईज</span>
+                    <span className="font-mono text-[11px] font-medium text-slate-500">
+                      {sheetDims.sizeText}
+                    </span>
                   </div>
-                </button>
-              ))}
-            </div>
-
-            <div className="space-y-1.5 text-[10px] font-semibold text-slate-700 pt-1">
-              <label className="block">
-                <div className="flex justify-between">
-                  <span className="flex items-center gap-1"><ZoomIn className="w-3 h-3" /> Zoom</span>
-                  <span>{Math.round(zoom * 100)}%</span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {PAPER_SPECS.map((spec) => (
+                      <button
+                        key={spec.id}
+                        type="button"
+                        onClick={() => {
+                          setPaperSize(spec.id);
+                          if (spec.id === '4x6' && photoCount > 12) setPhotoCount(8);
+                          if (spec.id === 'a4' && photoCount < 12) setPhotoCount(16);
+                        }}
+                        className={`py-2 px-2.5 text-xs font-bold rounded-xl border transition-colors cursor-pointer ${
+                          paperSize === spec.id
+                            ? 'bg-slate-900 text-white border-slate-900'
+                            : 'bg-white border-slate-200 text-slate-700 hover:border-slate-400'
+                        }`}
+                      >
+                        <div>{spec.label}</div>
+                        <div
+                          className={`text-[10px] font-normal ${
+                            paperSize === spec.id ? 'text-amber-300' : 'text-slate-500'
+                          }`}
+                        >
+                          {orientation === 'landscape'
+                            ? spec.landscapeSizeText
+                            : spec.portraitSizeText}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <input
-                  type="range"
-                  min={80}
-                  max={240}
-                  value={Math.round(zoom * 100)}
-                  onChange={(e) => setZoom(Number(e.target.value) / 100)}
-                  className="w-full accent-amber-600"
-                />
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                <label>
-                  <div className="flex justify-between"><span>डावी-उजवी (X)</span><span>{offsetX}</span></div>
-                  <input
-                    type="range"
-                    min={-50}
-                    max={50}
-                    value={offsetX}
-                    onChange={(e) => setOffsetX(Number(e.target.value))}
-                    className="w-full accent-amber-600"
-                  />
-                </label>
-                <label>
-                  <div className="flex justify-between"><span>वर-खाली (Y)</span><span>{offsetY}</span></div>
-                  <input
-                    type="range"
-                    min={-50}
-                    max={50}
-                    value={offsetY}
-                    onChange={(e) => setOffsetY(Number(e.target.value))}
-                    className="w-full accent-amber-600"
-                  />
-                </label>
-                <label>
-                  <div className="flex justify-between"><span>Brightness</span><span>{brightness}</span></div>
-                  <input
-                    type="range"
-                    min={-30}
-                    max={35}
-                    value={brightness}
-                    onChange={(e) => setBrightness(Number(e.target.value))}
-                    className="w-full accent-indigo-600"
-                  />
-                </label>
-                <label>
-                  <div className="flex justify-between"><span>Contrast</span><span>{contrast}</span></div>
-                  <input
-                    type="range"
-                    min={-30}
-                    max={35}
-                    value={contrast}
-                    onChange={(e) => setContrast(Number(e.target.value))}
-                    className="w-full accent-indigo-600"
-                  />
-                </label>
-              </div>
-            </div>
 
-            {/* Name & Date strip for SSC/MPSC/UPSC/NEET */}
-            <div className="pt-2 border-t border-slate-200 space-y-2">
-              <label className="flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={addNameDate}
-                  onChange={(e) => setAddNameDate(e.target.checked)}
-                  className="rounded text-indigo-600"
-                />
-                नाव आणि तारीख पट्टी (SSC / UPSC / MPSC)
-              </label>
-              {addNameDate && (
-                <div className="grid grid-cols-1 gap-1.5">
-                  <input
-                    type="text"
-                    placeholder="उमेदवाराचे नाव (उदा. RAHUL PATIL)"
-                    value={candidateName}
-                    onChange={(e) => setCandidateName(e.target.value)}
-                    className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
-                  />
-                  <input
-                    type="text"
-                    placeholder="फोटो काढल्याची तारीख (DD-MM-YYYY)"
-                    value={photoDate}
-                    onChange={(e) => setPhotoDate(e.target.value)}
-                    className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
-                  />
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* 3. Sheet Settings */}
-          <div className="border border-slate-200 rounded-xl p-3.5 bg-slate-50 space-y-3">
-            <div className="font-bold text-xs text-slate-800 flex items-center gap-1.5">
-              <Settings2 className="w-4 h-4 text-slate-600" />
-              ३. प्रिंट शीट सेटिंग्ज
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
-                <span>पेपर साईज</span>
-                <span className="font-mono text-[10px] text-slate-500">
-                  {getSheetDimensions(paperSize, orientation).sizeText}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-1.5">
-                {PAPER_SPECS.map((spec) => (
+                <div className="grid grid-cols-2 gap-1.5">
                   <button
-                    key={spec.id}
                     type="button"
-                    onClick={() => {
-                      setPaperSize(spec.id);
-                      if (spec.id === '4x6' && photoCount > 12) setPhotoCount(8);
-                      if (spec.id === 'a4' && photoCount < 12) setPhotoCount(16);
-                    }}
-                    className={`py-2 px-2 text-xs font-bold rounded-lg border transition-colors ${
-                      paperSize === spec.id
-                        ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
-                        : 'bg-white border-slate-300 text-slate-700 hover:bg-amber-50 hover:border-amber-300'
+                    onClick={() => setOrientation('portrait')}
+                    className={`min-h-[38px] px-2 text-xs font-bold rounded-lg border flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                      orientation === 'portrait'
+                        ? 'bg-indigo-600 text-white border-indigo-600'
+                        : 'bg-white border-slate-200 text-slate-700 hover:border-indigo-400'
                     }`}
                   >
-                    <div>{spec.label}</div>
-                    <div
-                      className={`text-[10px] font-normal ${
-                        paperSize === spec.id ? 'text-amber-100' : 'text-slate-500'
-                      }`}
-                    >
-                      {orientation === 'landscape' ? spec.landscapeSizeText : spec.portraitSizeText}
-                    </div>
+                    <RectangleVertical className="w-4 h-4 shrink-0" />
+                    <span>उभा</span>
                   </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1.5 pt-1">
-              <div className="text-[11px] font-bold text-slate-700">
-                पेपर लेआउट (Layout)
-              </div>
-              <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setOrientation('portrait')}
-                  className={`py-2 px-2 text-xs font-bold rounded-lg border flex items-center justify-center gap-1.5 transition-colors ${
-                    orientation === 'portrait'
-                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                      : 'bg-white border-slate-300 text-slate-700 hover:bg-indigo-50 hover:border-indigo-300'
-                  }`}
-                >
-                  <RectangleVertical className="w-4 h-4 shrink-0" />
-                  <span>उभा (Portrait)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setOrientation('landscape')}
-                  className={`py-2 px-2 text-xs font-bold rounded-lg border flex items-center justify-center gap-1.5 transition-colors ${
-                    orientation === 'landscape'
-                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                      : 'bg-white border-slate-300 text-slate-700 hover:bg-indigo-50 hover:border-indigo-300'
-                  }`}
-                >
-                  <RectangleHorizontal className="w-4 h-4 shrink-0" />
-                  <span>आडवा (Landscape)</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-1.5">
-              {[6, 8, 12, 16, 24, 32].map((count) => (
-                <button
-                  key={count}
-                  type="button"
-                  onClick={() => setPhotoCount(count)}
-                  className={`py-1.5 text-xs font-bold rounded border ${
-                    photoCount === count ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white border-slate-300 text-slate-700'
-                  }`}
-                >
-                  {count} फोटो
-                </button>
-              ))}
-            </div>
-
-            <label className="block text-[10px] font-semibold text-slate-700">
-              <div className="flex justify-between"><span>फोटोंमधील अंतर (Gap)</span><span>{gapMm} mm</span></div>
-              <input
-                type="range"
-                min={1}
-                max={8}
-                value={gapMm}
-                onChange={(e) => setGapMm(Number(e.target.value))}
-                className="w-full accent-indigo-600"
-              />
-            </label>
-
-            <div className="space-y-1.5">
-              <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
-                <input type="checkbox" checked={hasBorder} onChange={(e) => setHasBorder(e.target.checked)} className="rounded" />
-                काळी पातळ बॉर्डर
-              </label>
-              <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
-                <input type="checkbox" checked={hasCutLines} onChange={(e) => setHasCutLines(e.target.checked)} className="rounded" />
-                कापण्यासाठी कोपरा मार्क्स (Crop Marks)
-              </label>
-            </div>
-
-            {activePhotoSrc && (
-              <div className="pt-2 border-t border-slate-200 space-y-2">
-                <div className="flex justify-between text-[11px] font-bold text-emerald-900">
-                  <span>सिंगल फोटो (ऑनलाइन फॉर्म)</span>
-                  <span className="font-mono">≤ {singleTargetKb} KB</span>
+                  <button
+                    type="button"
+                    onClick={() => setOrientation('landscape')}
+                    className={`min-h-[38px] px-2 text-xs font-bold rounded-lg border flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                      orientation === 'landscape'
+                        ? 'bg-indigo-600 text-white border-indigo-600'
+                        : 'bg-white border-slate-200 text-slate-700 hover:border-indigo-400'
+                    }`}
+                  >
+                    <RectangleHorizontal className="w-4 h-4 shrink-0" />
+                    <span>आडवा</span>
+                  </button>
                 </div>
-                <input
-                  type="range"
-                  min={20}
-                  max={100}
-                  step={5}
-                  value={singleTargetKb}
-                  onChange={(e) => setSingleTargetKb(Number(e.target.value))}
-                  className="w-full accent-emerald-600"
-                />
-                <button
-                  type="button"
-                  onClick={handleDownloadSingleKb}
-                  className="w-full py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg flex items-center justify-center gap-1.5"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  सिंगल फोटो ≤ {singleTargetKb} KB डाउनलोड
-                </button>
-                <div className="space-y-1 pt-1">
-                  <div className="text-[10px] font-bold text-slate-600">
-                    सिंगल फोटो HD डाउनलोड (सर्व फॉर्मॅट):
-                  </div>
-                  <div className="grid grid-cols-4 gap-1">
-                    <button
-                      type="button"
-                      onClick={() => handleDownloadSingleFormat('jpg')}
-                      className="py-1.5 bg-slate-900 hover:bg-black text-white text-[10px] font-bold rounded-md flex items-center justify-center gap-0.5"
-                    >
-                      <Download className="w-3 h-3" /> JPG
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDownloadSingleFormat('jpeg')}
-                      className="py-1.5 bg-slate-700 hover:bg-slate-800 text-white text-[10px] font-bold rounded-md flex items-center justify-center gap-0.5"
-                    >
-                      <Download className="w-3 h-3" /> JPEG
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDownloadSingleFormat('png')}
-                      className="py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-[10px] font-bold rounded-md flex items-center justify-center gap-0.5"
-                    >
-                      <Download className="w-3 h-3" /> PNG
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDownloadSingleFormat('pdf')}
-                      className="py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold rounded-md flex items-center justify-center gap-0.5"
-                    >
-                      <Download className="w-3 h-3" /> PDF
-                    </button>
+
+                <div className="space-y-1.5">
+                  <div className="text-xs font-bold text-slate-900">एकूण फोटो संख्या</div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {[6, 8, 12, 16, 24, 32].map((count) => (
+                      <button
+                        key={count}
+                        type="button"
+                        onClick={() => setPhotoCount(count)}
+                        className={`min-h-[34px] text-xs font-bold rounded-lg border cursor-pointer transition-colors ${
+                          photoCount === count
+                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            : 'bg-white border-slate-200 text-slate-700 hover:border-indigo-400'
+                        }`}
+                      >
+                        {count} फोटो
+                      </button>
+                    ))}
                   </div>
                 </div>
+
+                <label className="block text-[11px] font-semibold text-slate-700 space-y-1">
+                  <div className="flex justify-between">
+                    <span>फोटोंमधील अंतर (Gap)</span>
+                    <span className="font-mono font-bold text-slate-900">{gapMm} mm</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={1}
+                    max={8}
+                    value={gapMm}
+                    onChange={(e) => setGapMm(Number(e.target.value))}
+                    className="w-full accent-indigo-600"
+                  />
+                </label>
+
+                {activePhotoSrc && (
+                  <div className="pt-3 border-t border-slate-200 space-y-2.5">
+                    <div className="flex justify-between text-xs font-bold text-emerald-950">
+                      <span>सिंगल फोटो (ऑनलाइन फॉर्म)</span>
+                      <span className="font-mono">≤ {singleTargetKb} KB</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={20}
+                      max={100}
+                      step={5}
+                      value={singleTargetKb}
+                      onChange={(e) => setSingleTargetKb(Number(e.target.value))}
+                      className="w-full accent-emerald-600"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleDownloadSingleKb}
+                      className="w-full min-h-[38px] bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      सिंगल फोटो ≤ {singleTargetKb} KB डाउनलोड
+                    </button>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {(['jpg', 'jpeg', 'png', 'pdf'] as const).map((fmt) => (
+                        <button
+                          key={fmt}
+                          type="button"
+                          onClick={() => handleDownloadSingleFormat(fmt)}
+                          className="min-h-[34px] bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-[11px] font-bold rounded-lg uppercase cursor-pointer"
+                        >
+                          {fmt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
         </div>
 
-        {/* Right Live WYSIWYG 300 DPI Sheet Preview */}
-        <div className="xl:col-span-8 space-y-4">
-          <div className="flex flex-col items-center justify-center p-5 bg-slate-900 rounded-xl min-h-[460px] border border-slate-800">
-            {sheetPreviewUrl ? (
-              <div className="space-y-2.5 text-center w-full flex flex-col items-center">
-                <span className="text-[11px] font-mono text-slate-300">
-                  300 DPI अचूक प्रिंट प्रीव्ह्यू — {getSheetDimensions(paperSize, orientation).spec.label} ({getSheetDimensions(paperSize, orientation).sizeText}) • {getSheetDimensions(paperSize, orientation).orientationLabel} | {photoCount} फोटो ({preset.sub})
-                </span>
-                <img
-                  src={sheetPreviewUrl}
-                  alt="Passport Sheet Preview"
-                  className="max-w-full max-h-[500px] rounded shadow-2xl border border-slate-600 bg-white"
-                />
-              </div>
-            ) : (
-              <div className="text-center text-slate-400 py-14">
-                <Camera className="w-12 h-12 mx-auto mb-2 text-slate-600" />
-                <p className="text-sm font-bold text-slate-300">कृपया आधी पासपोर्ट फोटो अपलोड करा</p>
-                <p className="text-xs text-slate-500 mt-1">
-                  चेहरा न ताणता अचूक 300 DPI शीट आणि 1-Click AI बॅकग्राउंड लगेच तयार होईल.
-                </p>
-              </div>
+        {/* RIGHT: Sticky Always-Visible Live Studio Preview */}
+        <div className="lg:col-span-7 xl:col-span-8 lg:sticky lg:top-20 space-y-3">
+          {/* Active Changes Live Strip */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="text-[11.5px] font-medium text-slate-700 leading-relaxed min-w-0">
+              {activeChanges.join(' · ')}
+            </div>
+            {hasAnyEdits && (
+              <button
+                type="button"
+                onClick={handleResetAdjustments}
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 hover:text-rose-800 shrink-0 cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>बदल रीसेट करा</span>
+              </button>
             )}
+          </div>
+
+          {/* Preview Canvas Card */}
+          <div className="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden">
+            {/* Inline Preview Mode Switcher */}
+            <div className="px-4 py-2.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-semibold text-slate-300">
+                {isUnblurring
+                  ? 'HD स्पष्टता लागू होत आहे...'
+                  : compareOriginal
+                  ? 'मूळ फोटो तुलना मोड सुरू'
+                  : `लाईव्ह प्रिव्ह्यू — 300 DPI · ${sheetDims.spec.label} (${sheetDims.sizeText})`}
+              </div>
+              <div className="inline-flex rounded-lg bg-slate-800 p-0.5 text-[11px] font-bold">
+                {(
+                  [
+                    { id: 'both', label: 'दोन्ही एकत्र' },
+                    { id: 'single', label: 'सिंगल फोटो' },
+                    { id: 'sheet', label: 'प्रिंट शीट' },
+                  ] as const
+                ).map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => setPreviewMode(mode.id)}
+                    className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                      previewMode === mode.id
+                        ? 'bg-amber-400 text-slate-950'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {mode.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="p-4 sm:p-5 min-h-[380px] flex items-center justify-center">
+              {!activePhotoSrc ? (
+                <div className="text-center text-slate-400 py-10 max-w-sm">
+                  <Camera className="w-11 h-11 mx-auto mb-2.5 text-slate-600" />
+                  <p className="text-sm font-bold text-slate-200">वरती पासपोर्ट फोटो किंवा PDF अपलोड करा</p>
+                  <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                    डाव्या बाजूच्या टॅबमधून तुम्ही केलेला प्रत्येक बदल (बॅकग्राउंड, ब्राइटनेस, Unblur, नाव व शीट) येथे लगेच लाईव्ह दिसेल.
+                  </p>
+                </div>
+              ) : previewMode === 'single' ? (
+                <div className="flex flex-col items-center gap-3">
+                  <div
+                    className="rounded-lg shadow-2xl border border-slate-600 overflow-hidden"
+                    style={
+                      bgHex === 'transparent' && !compareOriginal
+                        ? {
+                            background:
+                              'repeating-conic-gradient(#cbd5e1 0% 25%, #ffffff 0% 50%) 50% / 14px 14px',
+                          }
+                        : { backgroundColor: '#ffffff' }
+                    }
+                  >
+                    {singlePreviewUrl && (
+                      <img
+                        src={singlePreviewUrl}
+                        alt="Single Passport Photo Preview"
+                        className="max-h-[420px] w-auto object-contain block"
+                      />
+                    )}
+                  </div>
+                  <span className="text-[11px] font-mono text-slate-400">
+                    {preset.label} · {preset.sub} · {preset.widthPx}×{preset.heightPx} px (300 DPI)
+                  </span>
+                </div>
+              ) : previewMode === 'sheet' ? (
+                <div className="flex flex-col items-center gap-3 w-full">
+                  {sheetPreviewUrl && (
+                    <img
+                      src={sheetPreviewUrl}
+                      alt="Passport Sheet Preview"
+                      className="max-w-full max-h-[460px] rounded shadow-2xl border border-slate-600 bg-white"
+                    />
+                  )}
+                  <span className="text-[11px] font-mono text-slate-400">
+                    {sheetDims.spec.label} ({sheetDims.sizeText}) · {sheetDims.orientationLabel} · {photoCount} फोटो
+                  </span>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center w-full">
+                  <div className="sm:col-span-4 flex flex-col items-center gap-2">
+                    <div
+                      className="rounded-lg shadow-xl border border-slate-600 overflow-hidden"
+                      style={
+                        bgHex === 'transparent' && !compareOriginal
+                          ? {
+                              background:
+                                'repeating-conic-gradient(#cbd5e1 0% 25%, #ffffff 0% 50%) 50% / 12px 12px',
+                            }
+                          : { backgroundColor: '#ffffff' }
+                      }
+                    >
+                      {singlePreviewUrl && (
+                        <img
+                          src={singlePreviewUrl}
+                          alt="Single Passport Close-up"
+                          className="max-h-[260px] w-auto object-contain block"
+                        />
+                      )}
+                    </div>
+                    <span className="text-[10.5px] font-mono text-slate-400">
+                      सिंगल · {preset.sub}
+                    </span>
+                  </div>
+
+                  <div className="sm:col-span-8 flex flex-col items-center gap-2">
+                    {sheetPreviewUrl && (
+                      <img
+                        src={sheetPreviewUrl}
+                        alt="Passport Sheet Preview"
+                        className="max-w-full max-h-[360px] rounded shadow-xl border border-slate-600 bg-white"
+                      />
+                    )}
+                    <span className="text-[10.5px] font-mono text-slate-400">
+                      प्रिंट शीट · {sheetDims.spec.shortLabel} {orientation === 'landscape' ? 'आडवा' : 'उभा'} · {photoCount} फोटो
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           {aiError && (
@@ -1558,15 +1815,23 @@ export const PassportPhotoMakerTool: React.FC = () => {
                 <span className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-indigo-600" /> AI पासपोर्ट तपासणी अहवाल
                 </span>
-                <span className="text-xs font-extrabold px-2.5 py-0.5 rounded bg-indigo-100 text-indigo-800">
+                <span className="text-xs font-extrabold font-mono text-indigo-800">
                   {aiCheck.score}/100
                 </span>
               </div>
               <p className="text-xs text-slate-700">{aiCheck.summary}</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 {aiCheck.checks.map((c, idx) => (
-                  <div key={idx} className={`p-2 rounded border text-[11px] ${c.ok ? 'bg-emerald-50 border-emerald-200' : 'bg-red-50 border-red-200'}`}>
-                    <strong>{c.ok ? '✓' : '✕'} {c.label}:</strong> {c.note}
+                  <div
+                    key={idx}
+                    className={`p-2 rounded-lg border text-[11px] ${
+                      c.ok ? 'bg-emerald-50 border-emerald-200' : 'bg-red-50 border-red-200'
+                    }`}
+                  >
+                    <strong>
+                      {c.ok ? '✓' : '✕'} {c.label}:
+                    </strong>{' '}
+                    {c.note}
                   </div>
                 ))}
               </div>

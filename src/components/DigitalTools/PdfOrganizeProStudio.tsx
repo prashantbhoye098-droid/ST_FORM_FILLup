@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { renderAllPdfPages, cloneBytes, formatBytes, isPdfPasswordError } from '../../utils/pdfWorker';
 import { downloadBlob, downloadDataUrl } from '../../utils/imageProcessors';
+import { SmartUploadZone } from './SmartUploadZone';
 
 export type PdfOrganizeProMode =
   | 'pdf-rearrange'
@@ -413,14 +414,22 @@ export const PdfOrganizeProStudio: React.FC<{ mode: PdfOrganizeProMode }> = ({ m
       )}
 
       {!pages.length ? (
-        <div className="p-8 sm:p-12 text-center">
-          <label className="max-w-xl mx-auto flex flex-col items-center justify-center p-10 border-2 border-dashed border-teal-300 hover:border-teal-500 rounded-2xl bg-slate-50 dark:bg-slate-800/50 cursor-pointer">
-            <Upload className="w-9 h-9 text-teal-600 mb-3" />
-            <div className="text-sm font-extrabold text-slate-900 dark:text-white">
-              {busy ? 'PDF वाचली जात आहे...' : 'PDF फाईल निवडा'}
-            </div>
-            <input type="file" accept="application/pdf" onChange={(e) => { const f = e.target.files?.[0]; if (f) loadFile(f); e.target.value = ''; }} className="hidden" />
-          </label>
+        <div className="p-5 sm:p-6">
+          <SmartUploadZone
+            variant="hero"
+            accent="emerald"
+            icon={<Grid className="w-5 h-5" />}
+            title="PDF फाईल निवडा"
+            subtitle="पानांचा क्रम बदला, नको असलेली पाने काढा, रोटेट करा किंवा कॉन्ट्रास्ट सुधारा — १००% ऑफलाईन."
+            formats="PDF · ड्रॅग-अँड-ड्रॉप सपोर्ट"
+            buttonLabel="PDF निवडा"
+            loading={busy}
+            loadingText="PDF वाचली जात आहे..."
+            accept="application/pdf"
+            onFiles={(files) => {
+              if (files[0]) void loadFile(files[0]);
+            }}
+          />
         </div>
       ) : mode === 'pdf-word-count' && wordStats ? (
         <div className="p-5 space-y-4">

@@ -93,20 +93,6 @@ export const ToolLogoIcon: React.FC<ToolLogoProps> = ({ toolId, className = 'w-1
       return <DualDocIcon leftLabel="PDF" leftColor="#ef4444" rightLabel="ZIP" rightColor="#d97706" />;
 
     /* ─── Seva Kendra Special Illustrated Icons ─── */
-    case 'farmer-id':
-      return (
-        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
-          <rect x="6" y="11" width="44" height="34" rx="6" fill="#ecfdf5" stroke="#065f46" strokeWidth="2.4" />
-          <rect x="6" y="11" width="44" height="10" rx="5" fill="#065f46" />
-          <rect x="11" y="25" width="12" height="15" rx="2.5" fill="#d1fae5" stroke="#065f46" strokeWidth="1.6" />
-          <circle cx="17" cy="30.5" r="2.8" fill="#047857" />
-          <path d="M12.5 39 C13.5 35 20.5 35 21.5 39" fill="#059669" />
-          <rect x="27" y="25" width="18" height="5" rx="1.8" fill="#f59e0b" />
-          <line x1="27" y1="34" x2="44" y2="34" stroke="#065f46" strokeWidth="2" strokeLinecap="round" />
-          <line x1="27" y1="39" x2="39" y2="39" stroke="#64748b" strokeWidth="2" strokeLinecap="round" />
-          <circle cx="43" cy="16" r="2.5" fill="#fde047" />
-        </svg>
-      );
     case 'pvc-crop':
       return (
         <svg viewBox="0 0 56 56" className={className} aria-hidden="true">

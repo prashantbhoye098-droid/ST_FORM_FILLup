@@ -17,6 +17,7 @@ import {
   Image as ImageIcon,
 } from 'lucide-react';
 import { downloadDataUrl } from '../../utils/imageProcessors';
+import { SmartUploadZone } from './SmartUploadZone';
 import {
   AiSegmentationResult,
   BgCompositeMode,
@@ -201,9 +202,7 @@ export const BackgroundRemoverTool: React.FC = () => {
     }
   }, [viewMode, outputCanvas]);
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const processPhotoFile = (file: File) => {
     const reader = new FileReader();
     reader.onload = async () => {
       const src = reader.result as string;
@@ -212,6 +211,13 @@ export const BackgroundRemoverTool: React.FC = () => {
       await runSegmentation(src, engineMode, tolerance, null);
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    processPhotoFile(file);
   };
 
   const handleCustomBgUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -454,14 +460,21 @@ export const BackgroundRemoverTool: React.FC = () => {
             <label className="font-bold text-xs text-slate-800 block">
               १. फोटो निवडा व AI इंजिन
             </label>
-            <label className="flex flex-col items-center justify-center p-3.5 border-2 border-dashed border-purple-300 hover:border-purple-500 rounded-lg cursor-pointer bg-white transition-all text-center">
-              <Upload className="w-6 h-6 text-purple-600 mb-1" />
-              <span className="text-xs font-bold text-slate-900">
-                {originalSrc ? 'दुसरा फोटो निवडा' : 'कोणताही फोटो निवडा (Mobile / DSLR)'}
-              </span>
-              <span className="text-[10px] text-slate-500 mt-0.5">JPG, PNG, WebP</span>
-              <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
-            </label>
+            <SmartUploadZone
+              variant={originalSrc ? 'compact' : 'hero'}
+              accent="indigo"
+              icon={<Wand2 className="w-5 h-5" />}
+              title="कोणताही फोटो निवडा"
+              subtitle="Mobile किंवा DSLR फोटोचे बॅकग्राउंड एका क्लिकमध्ये काढा."
+              formats="JPG · PNG · WEBP"
+              buttonLabel={originalSrc ? 'फोटो बदला' : 'फोटो निवडा'}
+              fileSummary={originalSrc ? 'फोटो लोड झाला आहे' : undefined}
+              accept="image/*"
+              onFiles={(files) => {
+                if (files[0]) processPhotoFile(files[0]);
+              }}
+              onInputChange={handleFileUpload}
+            />
 
             <div className="grid grid-cols-2 gap-1.5">
               <button

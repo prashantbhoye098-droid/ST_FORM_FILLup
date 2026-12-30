@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { ArrowUpRight, Upload, Download, CheckCircle2, FileText, ArrowRight, AlertCircle, KeyRound, Sparkles } from 'lucide-react';
+import { ArrowUpRight, Download, CheckCircle2, FileText, ArrowRight, AlertCircle, KeyRound, Sparkles } from 'lucide-react';
 import { padPdfToTargetKb, downloadBlob } from '../../utils/imageProcessors';
 import { getPdfPageCount, isPdfPasswordError, formatBytes } from '../../utils/pdfWorker';
+import { SmartUploadZone } from './SmartUploadZone';
 
 const PRESETS = [
   { label: '100 KB', kb: 100 },
@@ -124,39 +125,24 @@ export const PdfIncreaserTool: React.FC = () => {
 
       <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-5 space-y-4">
-          <label
-            onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setIsDragging(false);
-              const f = e.dataTransfer.files?.[0];
-              if (f) ingestFile(f);
+          <SmartUploadZone
+            variant={sourceFile ? 'compact' : 'hero'}
+            accent="indigo"
+            icon={<ArrowUpRight className="w-5 h-5" />}
+            title="PDF फाईल निवडा"
+            subtitle="अर्ज पोर्टलच्या किमान साईजप्रमाणे सुरक्षित KB/MB वाढवा."
+            formats="PDF · ड्रॅग-अँड-ड्रॉप"
+            buttonLabel={sourceFile ? 'PDF बदला' : 'PDF निवडा'}
+            fileSummary={
+              sourceFile
+                ? `${sourceFile.name} · ${formatBytes(originalKb * 1024)} · ${pageCount} पाने`
+                : undefined
+            }
+            accept="application/pdf"
+            onFiles={(files) => {
+              if (files[0]) void ingestFile(files[0]);
             }}
-            className={`flex flex-col items-center justify-center p-6 border-2 border-dashed rounded-xl cursor-pointer text-center transition-all ${
-              isDragging ? 'border-indigo-500 bg-indigo-50' : 'border-indigo-300 hover:border-indigo-500 bg-slate-50 dark:bg-slate-800/60'
-            }`}
-          >
-            <Upload className="w-7 h-7 text-indigo-600 mb-1.5" />
-            <span className="text-xs font-bold text-slate-900 dark:text-white truncate max-w-full">
-              {sourceFile ? sourceFile.name : 'PDF फाईल ड्रॉप करा किंवा निवडा'}
-            </span>
-            {originalKb > 0 && (
-              <span className="text-[11px] font-mono text-indigo-700 dark:text-indigo-300 mt-1 tabular-nums">
-                मूळ साईज: {formatBytes(originalKb * 1024)} · {pageCount} पाने
-              </span>
-            )}
-            <input
-              type="file"
-              accept="application/pdf"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) ingestFile(f);
-                e.target.value = '';
-              }}
-              className="hidden"
-            />
-          </label>
+          />
 
           {needsPassword && originalBytes && (
             <div className="flex gap-2 p-3 rounded-xl bg-amber-50 border border-amber-300">

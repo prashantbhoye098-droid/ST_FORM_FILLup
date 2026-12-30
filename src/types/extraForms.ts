@@ -585,6 +585,8 @@ export type ShoksandeshLayout = 1 | 2 | 4 | 6;
 
 export type ShoksandeshBorder = 'double_ornate' | 'single' | 'corner_frame' | 'simple';
 
+export type ShoksandeshOrientation = 'portrait' | 'landscape';
+
 export interface ShoksandeshData {
   topVillage: string;
   topDate: string;
@@ -615,6 +617,7 @@ export interface ShoksandeshData {
   fontFamily: ShoksandeshFont;
   borderStyle: ShoksandeshBorder;
   layout: ShoksandeshLayout;
+  orientation?: ShoksandeshOrientation;
   showCutLines: boolean;
 }
 
@@ -661,6 +664,7 @@ export const INITIAL_SHOKSANDESH_DATA: ShoksandeshData = {
   fontFamily: 'Noto Serif Devanagari',
   borderStyle: 'double_ornate',
   layout: 4,
+  orientation: 'portrait',
   showCutLines: true,
 };
 

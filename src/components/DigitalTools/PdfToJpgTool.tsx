@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import JSZip from 'jszip';
 import {
   FileImage,
-  Upload,
   Download,
   RefreshCw,
   Image as ImageIcon,
@@ -13,6 +12,7 @@ import {
 } from 'lucide-react';
 import { renderAllPdfPages, RenderedPdfPage, isPdfPasswordError, getPdfPageCount } from '../../utils/pdfWorker';
 import { downloadDataUrl, downloadBlob, dataUrlToUint8Array } from '../../utils/imageProcessors';
+import { SmartUploadZone } from './SmartUploadZone';
 
 function parseRange(text: string, max: number): number[] {
   if (!text.trim()) return [];
@@ -149,34 +149,21 @@ export const PdfToJpgTool: React.FC = () => {
 
       <div className="p-5 space-y-5">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
-          <label
-            onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setIsDragging(false);
-              const f = e.dataTransfer.files?.[0];
-              if (f) loadFile(f);
-            }}
-            className={`lg:col-span-4 flex flex-col items-center justify-center p-4 border-2 border-dashed rounded-xl cursor-pointer text-center ${
-              isDragging ? 'border-orange-500 bg-orange-50' : 'border-orange-300 bg-slate-50 dark:bg-slate-800/60 hover:border-orange-500'
-            }`}
-          >
-            <Upload className="w-6 h-6 text-orange-600 mb-1" />
-            <span className="text-xs font-bold text-slate-900 dark:text-white truncate max-w-full">
-              {sourceFile ? `${sourceFile.name} (${pageCount} पाने)` : 'PDF फाईल ड्रॉप करा किंवा निवडा'}
-            </span>
-            <input
-              type="file"
+          <div className="lg:col-span-4">
+            <SmartUploadZone
+              variant="compact"
+              accent="amber"
+              icon={<FileImage className="w-4 h-4" />}
+              title="PDF फाईल निवडा"
+              formats="PDF · ड्रॅग-अँड-ड्रॉप"
+              buttonLabel={sourceFile ? 'बदला' : 'निवडा'}
+              fileSummary={sourceFile ? `${sourceFile.name} · ${pageCount} पाने` : undefined}
               accept="application/pdf"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) loadFile(f);
-                e.target.value = '';
+              onFiles={(files) => {
+                if (files[0]) void loadFile(files[0]);
               }}
-              className="hidden"
             />
-          </label>
+          </div>
 
           <div className="lg:col-span-2">
             <label className="block text-[11px] font-bold text-slate-500 mb-1">फॉरमॅट</label>

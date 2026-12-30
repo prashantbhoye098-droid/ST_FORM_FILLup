@@ -4,8 +4,9 @@ import {
   SHOKSANDESH_FONTS,
   ShoksandeshLayout,
   ShoksandeshBorder,
+  ShoksandeshOrientation,
 } from '../../types/extraForms';
-import { Camera, Type, LayoutGrid, Plus, Trash2, Scissors, Palette } from 'lucide-react';
+import { Camera, Type, LayoutGrid, Plus, Trash2, Scissors, Palette, RectangleVertical, RectangleHorizontal } from 'lucide-react';
 import { getTodayFormatted } from '../../constants/initialData';
 
 interface ShoksandeshTabProps {
@@ -59,8 +60,41 @@ export const ShoksandeshTab: React.FC<ShoksandeshTabProps> = ({ data, onChange }
       <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-3">
         <h3 className="font-black text-xs text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
           <LayoutGrid className="w-3.5 h-3.5" />
-          <span>एका A4 पानावर किती पत्रिका?</span>
+          <span>पानाची दिशा (Page Mode) आणि पत्रिका संख्या</span>
         </h3>
+
+        {/* Portrait / Landscape Switcher */}
+        <div className="grid grid-cols-2 gap-2">
+          {(
+            [
+              { id: 'portrait', label: 'उभे पान (Portrait)', sub: '210 × 297 mm', Icon: RectangleVertical },
+              { id: 'landscape', label: 'आडवे पान (Landscape)', sub: '297 × 210 mm', Icon: RectangleHorizontal },
+            ] as Array<{ id: ShoksandeshOrientation; label: string; sub: string; Icon: React.FC<{ className?: string }> }>
+          ).map(({ id, label, sub, Icon }) => {
+            const active = (data.orientation || 'portrait') === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => onChange({ orientation: id })}
+                className={`flex items-center justify-center gap-2 py-2 px-2 rounded-lg border-2 text-left transition-all cursor-pointer ${
+                  active
+                    ? 'border-slate-900 dark:border-amber-400 bg-slate-900 text-white dark:bg-amber-400 dark:text-slate-950'
+                    : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-400'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <div className="leading-tight">
+                  <div className="text-[11px] font-black">{label}</div>
+                  <div className={`text-[9px] font-mono ${active ? 'opacity-85' : 'text-slate-500 dark:text-slate-400'}`}>
+                    {sub}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
         <div className="grid grid-cols-4 gap-2">
           {([1, 2, 4, 6] as ShoksandeshLayout[]).map((n) => (
             <button
@@ -73,10 +107,17 @@ export const ShoksandeshTab: React.FC<ShoksandeshTabProps> = ({ data, onChange }
                   : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-400'
               }`}
             >
-              {n} {n === 1 ? 'पत्रिका' : 'पत्रिका'}
+              {n} पत्रिका
             </button>
           ))}
         </div>
+        {(data.orientation || 'portrait') === 'landscape' && (data.layout === 2 || data.layout === 6) && (
+          <p className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 rounded-lg px-2.5 py-1.5">
+            {data.layout === 2
+              ? 'आडव्या पानावर २ पत्रिका बाजू-बाजूला (2 × 1) बसतील.'
+              : 'आडव्या पानावर ६ पत्रिका ३ × २ ग्रिडमध्ये छान बसतील.'}
+          </p>
+        )}
 
         <div className="flex flex-wrap items-center gap-3 pt-1 text-xs font-bold">
           <label className="flex items-center gap-1.5 cursor-pointer">

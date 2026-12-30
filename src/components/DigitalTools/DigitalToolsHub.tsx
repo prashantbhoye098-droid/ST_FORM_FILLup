@@ -14,7 +14,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   LayoutGrid,
-  ChevronRight
+  ChevronRight,
+  FileText
 } from 'lucide-react';
 import { AdminSettings } from '../../types/admin';
 import { ToolLogoIcon } from './ToolLogoIcons';
@@ -51,10 +52,8 @@ import { PdfSignEditStudio, PdfSignEditMode } from './PdfSignEditStudio';
 import { PdfOrganizeProStudio, PdfOrganizeProMode } from './PdfOrganizeProStudio';
 import { PdfConvertProStudio, PdfConvertProMode } from './PdfConvertProStudio';
 import { ShippingLabelCropperTool, ShippingPlatform } from './ShippingLabelCropperTool';
-import { FarmerIdCardStudio } from './FarmerIdCardStudio';
 
 export type DigitalToolType =
-  | 'farmer-id'
   | 'pvc-crop'
   | 'passport'
   | 'photo-sig-joiner'
@@ -170,11 +169,6 @@ interface DigitalToolsHubProps {
     amount: number,
     postAction?: 'print' | 'pdf' | 'dual' | 'front' | 'back'
   ) => void;
-  pendingFarmerIdAction?: {
-    action: 'print' | 'pdf' | 'dual' | 'front' | 'back';
-    nonce: number;
-  } | null;
-  onClearFarmerIdAction?: () => void;
   onResetToolUnlock?: (toolId: DigitalToolType) => void;
 }
 
@@ -248,7 +242,6 @@ const SECTION_META: Record<
 
 const TOOLS_CATALOG: ToolDefinition[] = [
   // Essential & Seva
-  { id: 'farmer-id', section: 'seva', name: 'Farmer ID Card Studio', sub: 'AgriStack PDF → Pro PVC कार्ड', keywords: 'farmer id card agristack pdf shetkari gat khata area aadhaar pvc kisan', feeKey: 'farmerIdCardFee' },
   { id: 'doc-scanner', section: 'seva', name: 'AI Document Crop / Scanner', sub: 'ऑटो सरळ, ID Front-Back व A4', keywords: 'ai document crop scanner camscanner xerox aadhaar id front back a4 straighten deskew', feeKey: 'docScannerFee' },
   { id: 'pvc-crop', section: 'seva', name: 'PVC Auto Crop', sub: 'Front व Back स्मार्ट कार्ड', keywords: 'pvc auto crop aadhar pan voter id card', feeKey: 'pvcCropFee' },
   { id: 'passport', section: 'seva', name: 'Passport Photo', sub: '4×6 व A4 फोटो शीट', keywords: 'passport photo sheet print', feeKey: 'passportFee' },
@@ -358,10 +351,9 @@ const CATEGORY_TABS: Array<{ id: ToolCategory; label: string }> = [
 
 const FAVORITES_STORAGE_KEY = 'mauli_favorite_tools_v1';
 const RECENT_STORAGE_KEY = 'mauli_recent_tools_v1';
-const DEFAULT_FAVORITES: DigitalToolType[] = ['farmer-id', 'doc-scanner', 'pvc-crop', 'pdf-compress'];
+const DEFAULT_FAVORITES: DigitalToolType[] = ['doc-scanner', 'pvc-crop', 'passport', 'pdf-compress'];
 
 const NEXT_STEP_MAP: Partial<Record<DigitalToolType, DigitalToolType[]>> = {
-  'farmer-id': ['pvc-crop', 'doc-scanner', 'bill-receipt-maker'],
   'doc-scanner': ['pdf-compress', 'jpg-to-pdf', 'pvc-crop'],
   'pvc-crop': ['doc-scanner', 'passport', 'bill-receipt-maker'],
   passport: ['bg-remover', 'photo-sig-joiner', 'photo-print-sheet'],
@@ -402,8 +394,6 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
   unlockedTools = {},
   allToolsUnlocked = false,
   onRequestToolPayment,
-  pendingFarmerIdAction,
-  onClearFarmerIdAction,
   onResetToolUnlock
 }) => {
   const { t } = useLanguage();
@@ -542,7 +532,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
   const currentToolMeta = TOOLS_CATALOG.find((item) => item.id === activeTool) || TOOLS_CATALOG[0];
   const currentToolFee = getToolFee(currentToolMeta);
   const isCurrentToolLocked =
-    activeTool !== 'farmer-id' && !allToolsUnlocked && currentToolFee > 0 && !unlockedTools[activeTool];
+    !allToolsUnlocked && currentToolFee > 0 && !unlockedTools[activeTool];
   const isCurrentPinned = favoriteIds.includes(activeTool);
 
   const paletteTools = useMemo(
@@ -604,24 +594,6 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
 
   const renderActiveTool = () => {
     switch (activeTool) {
-      case 'farmer-id': {
-        const fidFee = getToolFee(TOOLS_CATALOG.find((t) => t.id === 'farmer-id')!);
-        const fidUnlocked = allToolsUnlocked || fidFee <= 0 || Boolean(unlockedTools['farmer-id']);
-        return (
-          <FarmerIdCardStudio
-            fee={fidFee}
-            isUnlocked={fidUnlocked}
-            allToolsUnlocked={allToolsUnlocked}
-            watermarkSettings={adminSettings?.watermark}
-            onRequirePayment={(action) =>
-              onRequestToolPayment?.('farmer-id', 'Farmer ID Card Studio', fidFee, action)
-            }
-            pendingPaymentAction={pendingFarmerIdAction}
-            onClearPendingAction={onClearFarmerIdAction}
-            onResetSingleCardPayment={() => onResetToolUnlock?.('farmer-id')}
-          />
-        );
-      }
       case 'pvc-crop': return <PvcCardMakerTool />;
       case 'passport': return <PassportPhotoMakerTool />;
       case 'photo-sig-joiner': return <PhotoSignatureJoinerTool />;
@@ -877,6 +849,26 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                    {sec === 'seva' && onBackToForms && !searchQuery.trim() && (
+                      <button
+                        type="button"
+                        onClick={onBackToForms}
+                        className="group bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 rounded-xl border border-slate-900 dark:border-amber-300 hover:bg-slate-800 dark:hover:bg-amber-300 transition-colors flex items-center gap-3 p-3.5 text-left min-w-0 cursor-pointer"
+                      >
+                        <div className="w-11 h-11 rounded-xl bg-amber-400/20 dark:bg-slate-950/15 border border-amber-400/40 dark:border-slate-950/20 flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105">
+                          <FileText className="w-5 h-5 text-amber-300 dark:text-slate-950" />
+                        </div>
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="text-[13px] font-bold truncate">
+                            View Forms
+                          </div>
+                          <div className="text-[11px] text-slate-300 dark:text-slate-800 truncate">
+                            सर्व शासकीय व अर्ज फॉर्म्स पहा
+                          </div>
+                        </div>
+                        <ArrowRight className="w-4 h-4 text-amber-300 dark:text-slate-950 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                      </button>
+                    )}
                     {items.map((tool) => {
                       const fee = getToolFee(tool);
                       const isUnlocked = allToolsUnlocked || Boolean(unlockedTools[tool.id]);
@@ -1124,6 +1116,24 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                 </div>
 
                 <div className="overflow-y-auto p-2.5 space-y-4">
+                  {/* View Forms Shortcut (Replaces removed Farmer ID Card Studio slot) */}
+                  {onBackToForms && (
+                    <button
+                      type="button"
+                      onClick={onBackToForms}
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-slate-900 dark:bg-amber-400 hover:bg-slate-800 dark:hover:bg-amber-300 text-white dark:text-slate-950 transition-colors cursor-pointer text-left"
+                    >
+                      <FileText className="w-4 h-4 text-amber-300 dark:text-slate-950 shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-bold leading-tight truncate">View Forms</div>
+                        <div className="text-[10.5px] text-slate-300 dark:text-slate-800 leading-tight truncate">
+                          सर्व शासकीय फॉर्म्स पहा
+                        </div>
+                      </div>
+                      <ArrowRight className="w-3.5 h-3.5 text-amber-300 dark:text-slate-950 shrink-0" />
+                    </button>
+                  )}
+
                   {/* Pinned Favorites */}
                   {!railSearch.trim() && favoriteToolsList.length > 0 && (
                     <div className="space-y-1">

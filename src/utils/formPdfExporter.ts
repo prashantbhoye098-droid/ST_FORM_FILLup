@@ -80,8 +80,9 @@ async function buildPdfFromCanvases(
     const embedded = await pdfDoc.embedJpg(jpegBytes);
 
     const aspect = canvas.width / Math.max(1, canvas.height);
-    let pageW = A4_WIDTH_PT;
-    let pageH = A4_HEIGHT_PT;
+    const isLandscape = canvas.width > canvas.height;
+    const pageW = isLandscape ? A4_HEIGHT_PT : A4_WIDTH_PT;
+    const pageH = isLandscape ? A4_WIDTH_PT : A4_HEIGHT_PT;
     let drawW = pageW;
     let drawH = drawW / aspect;
     let drawX = 0;

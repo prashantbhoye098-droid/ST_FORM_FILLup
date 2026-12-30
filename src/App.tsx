@@ -409,10 +409,6 @@ export default function App() {
     amount: number;
     postAction?: 'print' | 'pdf' | 'dual' | 'front' | 'back';
   } | null>(null);
-  const [farmerIdQueuedAction, setFarmerIdQueuedAction] = useState<{
-    action: 'print' | 'pdf' | 'dual' | 'front' | 'back';
-    nonce: number;
-  } | null>(null);
   const [activeToolToOpen, setActiveToolToOpen] = useState<DigitalToolType>('pvc-crop');
   const [toolsOpenDirectly, setToolsOpenDirectly] = useState<boolean>(false);
   const [toolsInitialSearch, setToolsInitialSearch] = useState<string>('');
@@ -1636,8 +1632,6 @@ export default function App() {
                 }
                 setIsPaymentModalOpen(true);
               }}
-              pendingFarmerIdAction={farmerIdQueuedAction}
-              onClearFarmerIdAction={() => setFarmerIdQueuedAction(null)}
               onResetToolUnlock={(toolId) => {
                 setUnlockedTools((prev) => {
                   if (!prev[toolId]) return prev;
@@ -1687,7 +1681,7 @@ export default function App() {
                     {formData.activeFormCategory === 'PAN_CARD_49A' && 'पॅन कार्ड (PAN) २-पानी फॉर्म'}
                     {formData.activeFormCategory === 'KRUSHI_FORMS' && `कृषी विभाग संच · ${totalPages} ${totalPages === 1 ? 'पृष्ठ' : 'पृष्ठे'}`}
                     {formData.activeFormCategory === 'GHARKUL_FORMS' && `घरकुल व ग्रामपंचायत संच · ${totalPages} पृष्ठे`}
-                    {formData.activeFormCategory === 'SHOKSANDESH' && `शोकसंदेश पत्रिका · A4 (${shoksandeshData.layout})`}
+                    {formData.activeFormCategory === 'SHOKSANDESH' && `शोकसंदेश पत्रिका · A4 ${shoksandeshData.orientation === 'landscape' ? 'आडवे' : 'उभे'} (${shoksandeshData.layout})`}
                     {formData.activeFormCategory === 'RESUME' && 'रेझ्युमे / बायोडाटा मेकर · A4 (+ फोटो)'}
                   </h1>
                 </div>
@@ -2449,7 +2443,7 @@ export default function App() {
         )}
 
         {formData.activeFormCategory === 'SHOKSANDESH' && (
-          <div className="print-sheet">
+          <div className={`print-sheet ${shoksandeshData.orientation === 'landscape' ? 'print-landscape' : ''}`}>
             <ShoksandeshPreview
               data={shoksandeshData}
               watermarkText={adminSettings.watermark.text}
@@ -2558,18 +2552,12 @@ export default function App() {
               }
               return next;
             });
-            const queuedAction = pendingToolPayment?.postAction;
             setActiveToolToOpen(resolvedToolId as DigitalToolType);
             setToolsOpenDirectly(true);
             setPendingToolPayment(null);
             setPendingMixpayRef(null);
             setIsPaymentModalOpen(false);
             setPaymentConfirmedNotice(true);
-            if (resolvedToolId === 'farmer-id' && queuedAction) {
-              setTimeout(() => {
-                setFarmerIdQueuedAction({ action: queuedAction, nonce: Date.now() });
-              }, 320);
-            }
             return;
           }
           try {

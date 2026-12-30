@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { FileUp, Upload, Download, Trash2, ArrowUp, ArrowDown, FileText, Settings2, RefreshCw } from 'lucide-react';
+import { FileUp, Download, Trash2, ArrowUp, ArrowDown, FileText, Settings2, RefreshCw } from 'lucide-react';
 import { loadImage, downloadBlob } from '../../utils/imageProcessors';
 import { PDFDocument } from 'pdf-lib';
+import { SmartUploadZone } from './SmartUploadZone';
 
 interface ImageItem {
   id: string;
@@ -16,8 +17,7 @@ export const JpgToPdfTool: React.FC = () => {
   const [margin, setMargin] = useState<number>(10); // pt
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
+  const processImageFiles = (files: File[]) => {
     if (files.length === 0) return;
 
     files.forEach((file) => {
@@ -34,6 +34,11 @@ export const JpgToPdfTool: React.FC = () => {
       };
       reader.readAsDataURL(file);
     });
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    processImageFiles(Array.from(e.target.files || []));
+    e.target.value = '';
   };
 
   const handleRemove = (id: string) => {
@@ -163,17 +168,19 @@ export const JpgToPdfTool: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left: Upload & Page Settings */}
         <div className="lg:col-span-4 space-y-4">
-          <div className="border border-slate-200 rounded-xl p-4 bg-slate-50 space-y-3">
-            <label className="font-bold text-xs text-slate-800 block">
-              १. फोटो निवडा (एका वेळी अनेक निवडू शकता)
-            </label>
-            <label className="flex flex-col items-center justify-center p-5 border-2 border-dashed border-rose-300 hover:border-rose-500 rounded-lg cursor-pointer bg-white transition-all text-center">
-              <Upload className="w-7 h-7 text-rose-600 mb-1" />
-              <span className="text-xs font-bold text-slate-900">फोटो निवडा (JPG / PNG)</span>
-              <span className="text-[10px] text-slate-500 mt-0.5">Ctrl दाबून एकाधिक फोटो निवडा</span>
-              <input type="file" multiple accept="image/*" onChange={handleFileUpload} className="hidden" />
-            </label>
-          </div>
+          <SmartUploadZone
+            variant={images.length > 0 ? 'compact' : 'hero'}
+            accent="rose"
+            title="फोटो निवडा (एकाधिक चालतात)"
+            subtitle="अनेक फोटो जोडून एक स्वच्छ A4 PDF तयार करा."
+            formats="JPG · PNG · WEBP · ड्रॅग-अँड-ड्रॉप"
+            buttonLabel={images.length > 0 ? 'आणखी जोडा' : 'फोटो निवडा'}
+            fileSummary={images.length > 0 ? `${images.length} फोटो निवडले आहेत` : undefined}
+            multiple
+            accept="image/*"
+            onFiles={processImageFiles}
+            onInputChange={handleFileUpload}
+          />
 
           <div className="border border-slate-200 rounded-xl p-4 bg-slate-50 space-y-3">
             <div className="font-bold text-xs text-slate-800 flex items-center gap-1.5">

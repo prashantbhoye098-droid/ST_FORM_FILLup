@@ -1,7 +1,6 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import {
   FileArchive,
-  Upload,
   Download,
   RefreshCw,
   Check,
@@ -21,6 +20,7 @@ import {
   cloneBytes
 } from '../../utils/pdfWorker';
 import { downloadBlob } from '../../utils/imageProcessors';
+import { SmartUploadZone } from './SmartUploadZone';
 
 export interface PdfCompressorToolProps {
   initialTargetKb?: number;
@@ -377,39 +377,25 @@ export const PdfCompressorTool: React.FC<PdfCompressorToolProps> = ({
         {/* Controls */}
         <div className="lg:col-span-5 space-y-5">
           {/* Drag & Drop Upload */}
-          <label
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDragging(true);
+          <SmartUploadZone
+            variant={sourceFile ? 'compact' : 'hero'}
+            accent="emerald"
+            icon={<FileArchive className="w-5 h-5" />}
+            title="PDF फाईल निवडा किंवा येथे टाका"
+            subtitle="MahaDBT, पोलीस भरती, नोकरी व ई-मेल साठी अचूक KB मध्ये कॉम्प्रेस करा."
+            formats="PDF · ड्रॅग-अँड-ड्रॉप सपोर्ट"
+            buttonLabel={sourceFile ? 'PDF बदला' : 'PDF निवडा'}
+            fileSummary={
+              sourceFile
+                ? `${sourceFile.name} · ${formatBytes(originalSizeBytes)} · ${pageCount} पाने`
+                : undefined
+            }
+            accept="application/pdf"
+            onFiles={(files) => {
+              if (files[0]) void ingestFile(files[0]);
             }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setIsDragging(false);
-              const f = e.dataTransfer.files?.[0];
-              if (f) ingestFile(f);
-            }}
-            className={`flex flex-col items-center justify-center p-5 border-2 border-dashed rounded-xl cursor-pointer transition-all text-center ${
-              isDragging
-                ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30'
-                : 'border-slate-300 dark:border-slate-700 hover:border-emerald-500 bg-slate-50 dark:bg-slate-800/60'
-            }`}
-          >
-            <Upload className="w-6 h-6 text-emerald-600 mb-1.5" />
-            <span className="text-xs font-bold text-slate-900 dark:text-white truncate max-w-full">
-              {sourceFile ? sourceFile.name : 'PDF फाईल येथे ड्रॉप करा किंवा निवडा'}
-            </span>
-            {originalSizeBytes > 0 ? (
-              <span className="text-[11px] text-slate-600 dark:text-slate-300 font-mono tabular-nums mt-1">
-                मूळ साईज: {formatBytes(originalSizeBytes)} · {pageCount} पाने
-              </span>
-            ) : (
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                MahaDBT, पोलीस भरती, नोकरी व ई-मेल साठी सर्वोत्तम
-              </span>
-            )}
-            <input type="file" accept="application/pdf" onChange={handleFileUpload} className="hidden" />
-          </label>
+            onInputChange={handleFileUpload}
+          />
 
           {/* Inline Password Box */}
           {needsPassword && (

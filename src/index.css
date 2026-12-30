@@ -269,6 +269,11 @@
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
 }
 
+.a4-page.a4-landscape {
+  width: 297mm;
+  min-height: 210mm;
+}
+
 /* Universal Drag & Drop File Upload Feedback */
 .mauli-drag-over {
   outline: 2.5px dashed #4f46e5 !important;
@@ -334,6 +339,11 @@
     margin: 10mm 12mm 10mm 12mm !important;
   }
 
+  @page landscape-a4 {
+    size: A4 landscape;
+    margin: 6mm 6mm 6mm 6mm !important;
+  }
+
   *, *::before, *::after {
     box-sizing: border-box !important;
     -webkit-print-color-adjust: exact !important;
@@ -378,6 +388,10 @@
     background: #ffffff !important;
   }
 
+  .print-sheet.print-landscape {
+    page: landscape-a4;
+  }
+
   .print-sheet:last-child {
     page-break-after: auto !important;
     break-after: auto !important;
@@ -406,22 +420,8 @@
     padding: 0 !important;
     background: #ffffff !important;
   }
-
-  body.printing-farmer-id .print-document-root,
-  body.printing-farmer-id .seva-print-portal {
-    display: none !important;
-  }
-
-  body.printing-farmer-id .farmer-id-print-portal {
-    display: block !important;
-    width: 100% !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    background: #ffffff !important;
-  }
 }
 
-.seva-print-portal,
-.farmer-id-print-portal {
+.seva-print-portal {
   display: none;
 }

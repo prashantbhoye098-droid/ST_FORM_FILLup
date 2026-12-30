@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Scaling, Upload, Download, RefreshCw, CheckCircle2, Lock, Unlock, FileText } from 'lucide-react';
+import { Scaling, Download, RefreshCw, CheckCircle2, Lock, Unlock, FileText } from 'lucide-react';
+import { SmartUploadZone } from './SmartUploadZone';
 import {
   loadImage,
   resizeImageToDataUrl,
@@ -29,10 +30,7 @@ export const PhotoResizerTool: React.FC = () => {
   const [processedKb, setProcessedKb] = useState<number>(0);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  const processPhotoFile = (file: File) => {
     setOriginalKb(Math.round(file.size / 1024));
     const reader = new FileReader();
     reader.onload = async () => {
@@ -48,6 +46,13 @@ export const PhotoResizerTool: React.FC = () => {
       setProcessedKb(Math.round(file.size / 1024));
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    processPhotoFile(file);
   };
 
   const handleWidthChange = (w: number) => {
@@ -146,23 +151,25 @@ export const PhotoResizerTool: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Controls */}
         <div className="lg:col-span-5 space-y-4">
-          <div className="border border-slate-200 rounded-xl p-4 bg-slate-50 space-y-3">
-            <label className="font-bold text-xs text-slate-800 block">
-              १. फोटो निवडा (Upload Photo)
-            </label>
-            <label className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-blue-300 hover:border-blue-500 rounded-lg cursor-pointer bg-white transition-all text-center">
-              <Upload className="w-7 h-7 text-blue-600 mb-1" />
-              <span className="text-xs font-bold text-slate-900">
-                {photoSrc ? 'दुसरा फोटो निवडा' : 'फोटो निवडा (JPG/PNG)'}
-              </span>
-              {originalWidth > 0 && (
-                <span className="text-[10px] text-slate-500 font-mono mt-0.5">
-                  सध्याची साईज: {originalWidth} x {originalHeight} px ({originalKb} KB)
-                </span>
-              )}
-              <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
-            </label>
-          </div>
+          <SmartUploadZone
+            variant={photoSrc ? 'compact' : 'hero'}
+            accent="sky"
+            icon={<Scaling className="w-5 h-5" />}
+            title="रिझाईझ करण्यासाठी फोटो निवडा"
+            subtitle="अचूक Pixels व KB मर्यादेनुसार (20–500 KB) फोटो तयार करा."
+            formats="JPG · PNG · WEBP · ड्रॅग-अँड-ड्रॉप"
+            buttonLabel={photoSrc ? 'फोटो बदला' : 'फोटो निवडा'}
+            fileSummary={
+              originalWidth > 0
+                ? `${originalWidth} × ${originalHeight} px · ${originalKb} KB`
+                : undefined
+            }
+            accept="image/*"
+            onFiles={(files) => {
+              if (files[0]) processPhotoFile(files[0]);
+            }}
+            onInputChange={handleFileUpload}
+          />
 
           {/* Quick Presets */}
           <div className="border border-slate-200 rounded-xl p-4 bg-slate-50 space-y-2.5">

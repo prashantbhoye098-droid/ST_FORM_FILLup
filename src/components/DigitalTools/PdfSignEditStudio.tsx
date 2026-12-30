@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { renderAllPdfPages, formatBytes, cloneBytes, isPdfPasswordError } from '../../utils/pdfWorker';
 import { downloadBlob } from '../../utils/imageProcessors';
+import { SmartUploadZone } from './SmartUploadZone';
 
 export type PdfSignEditMode =
   | 'pdf-edit'
@@ -434,24 +435,22 @@ export const PdfSignEditStudio: React.FC<PdfSignEditStudioProps> = ({ mode }) =>
       )}
 
       {!pages.length ? (
-        <div className="p-8 sm:p-12 text-center">
-          <label className="max-w-xl mx-auto flex flex-col items-center justify-center p-10 border-2 border-dashed border-indigo-300 hover:border-indigo-500 rounded-2xl bg-slate-50 dark:bg-slate-800/50 cursor-pointer transition-all">
-            <Upload className="w-9 h-9 text-indigo-600 mb-3" />
-            <div className="text-sm font-extrabold text-slate-900 dark:text-white">
-              {busy ? 'PDF लोड होत आहे...' : 'सुरू करण्यासाठी PDF फाईल येथे निवडा'}
-            </div>
-            <p className="text-xs text-slate-500 mt-1">कोणतीही फाईल सर्व्हरवर पाठवली जात नाही</p>
-            <input
-              type="file"
-              accept="application/pdf"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) loadPdfFile(f);
-                e.target.value = '';
-              }}
-              className="hidden"
-            />
-          </label>
+        <div className="p-5 sm:p-6">
+          <SmartUploadZone
+            variant="hero"
+            accent="indigo"
+            icon={<PenTool className="w-5 h-5" />}
+            title="सुरू करण्यासाठी PDF फाईल निवडा"
+            subtitle="मजकूर, स्वाक्षरी, तारीख, हायलाईट किंवा शिक्का — सर्व १००% ब्राउझरमध्ये सुरक्षितपणे."
+            formats="PDF · ड्रॅग-अँड-ड्रॉप सपोर्ट"
+            buttonLabel="PDF निवडा"
+            loading={busy}
+            loadingText="PDF लोड होत आहे..."
+            accept="application/pdf"
+            onFiles={(files) => {
+              if (files[0]) void loadPdfFile(files[0]);
+            }}
+          />
         </div>
       ) : mode === 'pdf-verify-sign' && verifyData ? (
         <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-6">

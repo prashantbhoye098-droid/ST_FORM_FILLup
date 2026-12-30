@@ -23,6 +23,7 @@ import {
   isPdfPasswordError,
   formatBytes
 } from '../../utils/pdfWorker';
+import { SmartUploadZone } from './SmartUploadZone';
 import { downloadBlob } from '../../utils/imageProcessors';
 
 interface MergeItem {
@@ -93,9 +94,7 @@ export const PdfMergeSplitTool: React.FC<PdfMergeSplitToolProps> = ({
   const [passwordError, setPasswordError] = useState<string>('');
 
   // ---- MERGE HANDLERS ----
-  const handleAddMergeFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    e.target.value = '';
+  const processMergeFiles = async (files: File[]) => {
     if (files.length === 0) return;
 
     setErrorMsg('');
@@ -234,10 +233,7 @@ export const PdfMergeSplitTool: React.FC<PdfMergeSplitToolProps> = ({
     }
   };
 
-  const handleUploadSplitFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+  const processSplitFile = async (file: File) => {
     setSplitFileName(file.name);
     setPdfPassword('');
     setNeedsPassword(false);
@@ -401,17 +397,24 @@ export const PdfMergeSplitTool: React.FC<PdfMergeSplitToolProps> = ({
       {mode === 'merge' || mode === 'merge-compress' ? (
         <div className="p-5 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <label className="inline-flex items-center justify-center gap-2 px-4 py-2.5 border border-dashed border-slate-400 hover:border-slate-700 rounded-lg bg-slate-50 text-xs font-semibold text-slate-800 cursor-pointer">
-              <Plus className="w-4 h-4" />
-              PDF फाईल्स जोडा (अनेक निवडा)
-              <input
-                type="file"
+            <div className="flex-1 min-w-[260px]">
+              <SmartUploadZone
+                variant={mergeItems.length > 0 ? 'compact' : 'hero'}
+                accent="navy"
+                icon={<Plus className="w-5 h-5" />}
+                title="एकत्र जोडण्यासाठी PDF फाईल्स निवडा"
+                formats="PDF · अनेक फाईल्स · ड्रॅग-अँड-ड्रॉप"
+                buttonLabel={mergeItems.length > 0 ? 'PDF जोडा' : 'PDF निवडा'}
+                fileSummary={
+                  mergeItems.length > 0
+                    ? `${mergeItems.length} फाईल्स · ${totalMergePages} पाने`
+                    : undefined
+                }
                 multiple
                 accept="application/pdf"
-                onChange={handleAddMergeFiles}
-                className="hidden"
+                onFiles={(files) => void processMergeFiles(files)}
               />
-            </label>
+            </div>
 
             {mergeItems.length > 0 && (
               <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-600 tabular-nums">
@@ -510,16 +513,21 @@ export const PdfMergeSplitTool: React.FC<PdfMergeSplitToolProps> = ({
       ) : (
         <div className="p-5 space-y-5">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <label className="inline-flex items-center gap-2 px-4 py-2.5 border border-dashed border-slate-400 hover:border-slate-700 rounded-lg bg-slate-50 text-xs font-semibold text-slate-800 cursor-pointer self-start">
-              <Upload className="w-4 h-4" />
-              {splitFileName || 'PDF फाईल निवडा'}
-              <input
-                type="file"
+            <div className="flex-1 min-w-[260px]">
+              <SmartUploadZone
+                variant={splitPages.length > 0 ? 'compact' : 'hero'}
+                accent="navy"
+                icon={<Scissors className="w-5 h-5" />}
+                title="स्प्लिट किंवा रोटेटसाठी PDF निवडा"
+                formats="PDF · ड्रॅग-अँड-ड्रॉप"
+                buttonLabel={splitFileName ? 'PDF बदला' : 'PDF निवडा'}
+                fileSummary={splitFileName || undefined}
                 accept="application/pdf"
-                onChange={handleUploadSplitFile}
-                className="hidden"
+                onFiles={(files) => {
+                  if (files[0]) void processSplitFile(files[0]);
+                }}
               />
-            </label>
+            </div>
 
             {splitPages.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 text-xs">

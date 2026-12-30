@@ -17,6 +17,7 @@ interface ShoksandeshPreviewProps {
 
 const ShoksandeshCard: React.FC<{ data: ShoksandeshData }> = ({ data }) => {
   const layout = data.layout;
+  const isLandscape = data.orientation === 'landscape';
   const isSix = layout === 6;
   const isFour = layout === 4;
   const isTwo = layout === 2;
@@ -43,17 +44,21 @@ const ShoksandeshCard: React.FC<{ data: ShoksandeshData }> = ({ data }) => {
 
   const photoFilter = `${data.photoGrayscale ? 'grayscale(100%) ' : ''}contrast(${data.photoContrast}%) brightness(${data.photoBrightness}%)`;
 
-  const titleSize = isSix ? 'text-[22px]' : isFour ? 'text-[26px]' : isTwo ? 'text-[34px]' : 'text-[48px]';
-  const nameSize = isSix ? 'text-[14px]' : isFour ? 'text-[16px]' : isTwo ? 'text-[21px]' : 'text-[28px]';
-  const bodySize = isSix ? 'text-[9px] leading-[1.32]' : isFour ? 'text-[10.5px] leading-[1.38]' : isTwo ? 'text-[13px] leading-[1.55]' : 'text-[16px] leading-[1.7]';
-  const photoBoxSize = isSix
-    ? 'w-[58px] h-[70px]'
-    : isFour
-    ? 'w-[72px] h-[88px]'
-    : isTwo
-    ? 'w-[100px] h-[122px]'
-    : 'w-[140px] h-[170px]';
-  const padClass = isSix ? 'p-2.5' : isFour ? 'p-3.5' : isTwo ? 'p-5' : 'p-9';
+  const titleSize = isLandscape
+    ? isSix ? 'text-[19px]' : isFour ? 'text-[22px]' : isTwo ? 'text-[30px]' : 'text-[40px]'
+    : isSix ? 'text-[22px]' : isFour ? 'text-[26px]' : isTwo ? 'text-[34px]' : 'text-[48px]';
+  const nameSize = isLandscape
+    ? isSix ? 'text-[12.5px]' : isFour ? 'text-[14.5px]' : isTwo ? 'text-[19px]' : 'text-[25px]'
+    : isSix ? 'text-[14px]' : isFour ? 'text-[16px]' : isTwo ? 'text-[21px]' : 'text-[28px]';
+  const bodySize = isLandscape
+    ? isSix ? 'text-[8.5px] leading-[1.26]' : isFour ? 'text-[9.5px] leading-[1.28]' : isTwo ? 'text-[12px] leading-[1.45]' : 'text-[14.5px] leading-[1.55]'
+    : isSix ? 'text-[9px] leading-[1.32]' : isFour ? 'text-[10.5px] leading-[1.38]' : isTwo ? 'text-[13px] leading-[1.55]' : 'text-[16px] leading-[1.7]';
+  const photoBoxSize = isLandscape
+    ? isSix ? 'w-[48px] h-[58px]' : isFour ? 'w-[58px] h-[68px]' : isTwo ? 'w-[96px] h-[116px]' : 'w-[126px] h-[150px]'
+    : isSix ? 'w-[58px] h-[70px]' : isFour ? 'w-[72px] h-[88px]' : isTwo ? 'w-[100px] h-[122px]' : 'w-[140px] h-[170px]';
+  const padClass = isLandscape
+    ? isSix ? 'p-2' : isFour ? 'p-2.5' : isTwo ? 'p-4' : 'p-6'
+    : isSix ? 'p-2.5' : isFour ? 'p-3.5' : isTwo ? 'p-5' : 'p-9';
 
   return (
     <div
@@ -172,17 +177,32 @@ export const ShoksandeshPreview: React.FC<ShoksandeshPreviewProps> = ({
   ...wmProps
 }) => {
   const count = data.layout;
-  const gridClass =
-    count === 1
+  const isLandscape = data.orientation === 'landscape';
+  const gridClass = isLandscape
+    ? count === 1
       ? 'grid-cols-1 grid-rows-1'
       : count === 2
-      ? 'grid-cols-1 grid-rows-2'
+      ? 'grid-cols-2 grid-rows-1'
       : count === 4
       ? 'grid-cols-2 grid-rows-2'
-      : 'grid-cols-2 grid-rows-3';
+      : 'grid-cols-3 grid-rows-2'
+    : count === 1
+    ? 'grid-cols-1 grid-rows-1'
+    : count === 2
+    ? 'grid-cols-1 grid-rows-2'
+    : count === 4
+    ? 'grid-cols-2 grid-rows-2'
+    : 'grid-cols-2 grid-rows-3';
 
   return (
-    <div className="a4-page relative bg-white text-black p-4 print:p-3 m-auto overflow-hidden border border-slate-300 print:border-0 print:shadow-none">
+    <div
+      className={`a4-page ${isLandscape ? 'a4-landscape' : ''} relative bg-white text-black p-4 print:p-3 m-auto overflow-hidden border border-slate-300 print:border-0 print:shadow-none`}
+      style={
+        isLandscape
+          ? { width: '297mm', minHeight: '210mm', height: '210mm' }
+          : { width: '210mm', minHeight: '297mm' }
+      }
+    >
       <WatermarkOverlay
         text={wmProps.watermarkText}
         subText={wmProps.watermarkSubText}
@@ -198,7 +218,7 @@ export const ShoksandeshPreview: React.FC<ShoksandeshPreviewProps> = ({
         className={`relative z-10 w-full h-full grid ${gridClass} ${
           data.showCutLines && count > 1 ? 'gap-3' : 'gap-2'
         }`}
-        style={{ height: 'calc(297mm - 8mm)' }}
+        style={{ height: isLandscape ? 'calc(210mm - 16mm)' : 'calc(297mm - 8mm)' }}
       >
         {Array.from({ length: count }).map((_, idx) => (
           <div

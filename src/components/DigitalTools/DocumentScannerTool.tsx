@@ -23,6 +23,7 @@ import {
   RotateCcw,
   ArrowLeftRight,
 } from 'lucide-react';
+import { SmartUploadZone } from './SmartUploadZone';
 import { PDFDocument } from 'pdf-lib';
 import {
   downloadDataUrl,
@@ -1550,14 +1551,18 @@ export const DocumentScannerTool: React.FC = () => {
         <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left Controls */}
           <div className="lg:col-span-4 space-y-4">
-            <label className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-slate-300 hover:border-indigo-500 rounded-xl cursor-pointer bg-slate-50 text-center">
-              <Upload className="w-5 h-5 text-indigo-600 mb-1" />
-              <span className="text-xs font-bold text-slate-900 truncate max-w-full">
-                {fileName || t.scanner.uploadTitle}
-              </span>
-              <span className="text-[11px] text-slate-500 mt-0.5">{t.scanner.uploadHint}</span>
-              <input type="file" accept="image/*" onChange={handleUpload} className="hidden" />
-            </label>
+            <SmartUploadZone
+              variant={rawSourceSrc ? 'compact' : 'hero'}
+              accent="indigo"
+              icon={<ScanLine className="w-5 h-5" />}
+              title={t.scanner.uploadTitle}
+              subtitle={t.scanner.uploadHint}
+              formats="JPG · PNG · WEBP · ड्रॅग-अँड-ड्रॉप"
+              buttonLabel={rawSourceSrc ? 'फोटो बदला' : 'फोटो निवडा'}
+              fileSummary={fileName || undefined}
+              accept="image/*"
+              onInputChange={handleUpload}
+            />
 
             {rawSourceSrc && (
               <div className="space-y-2">
