@@ -184,6 +184,9 @@ export interface AdminSettings {
     showTopBanner: boolean;
     showSidebarBanner: boolean;
     showBottomBanner: boolean;
+    topAdSlot?: string;
+    sidebarAdSlot?: string;
+    bottomAdSlot?: string;
   };
 
   // General Text Overrides dictionary
@@ -268,8 +271,8 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
   },
 
   antiCopy: {
-    disableRightClick: true,
-    disableInspectShortcuts: true,
+    disableRightClick: false,
+    disableInspectShortcuts: false,
     disableTextSelection: false
   },
 
@@ -342,7 +345,10 @@ export const DEFAULT_ADMIN_SETTINGS: AdminSettings = {
     publisherId: 'ca-pub-7119343724100715',
     showTopBanner: true,
     showSidebarBanner: true,
-    showBottomBanner: true
+    showBottomBanner: true,
+    topAdSlot: '',
+    sidebarAdSlot: '',
+    bottomAdSlot: ''
   },
 
   textOverrides: {

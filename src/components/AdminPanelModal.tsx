@@ -2444,11 +2444,11 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                       <label className="flex items-center gap-2 cursor-pointer bg-slate-800 p-2 rounded-lg">
                         <input
                           type="checkbox"
-                          checked={draft.antiCopy?.disableRightClick ?? true}
+                          checked={draft.antiCopy?.disableRightClick ?? false}
                           onChange={(e) =>
                             setDraft((prev) => ({
                               ...prev,
-                              antiCopy: { ...(prev.antiCopy || { disableInspectShortcuts: true, disableTextSelection: true }), disableRightClick: e.target.checked }
+                              antiCopy: { ...(prev.antiCopy || { disableInspectShortcuts: false, disableTextSelection: false }), disableRightClick: e.target.checked }
                             }))
                           }
                           className="w-4 h-4 text-amber-500 rounded"
@@ -2459,11 +2459,11 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                       <label className="flex items-center gap-2 cursor-pointer bg-slate-800 p-2 rounded-lg">
                         <input
                           type="checkbox"
-                          checked={draft.antiCopy?.disableInspectShortcuts ?? true}
+                          checked={draft.antiCopy?.disableInspectShortcuts ?? false}
                           onChange={(e) =>
                             setDraft((prev) => ({
                               ...prev,
-                              antiCopy: { ...(prev.antiCopy || { disableRightClick: true, disableTextSelection: true }), disableInspectShortcuts: e.target.checked }
+                              antiCopy: { ...(prev.antiCopy || { disableRightClick: false, disableTextSelection: false }), disableInspectShortcuts: e.target.checked }
                             }))
                           }
                           className="w-4 h-4 text-amber-500 rounded"
@@ -2474,11 +2474,11 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                       <label className="flex items-center gap-2 cursor-pointer bg-slate-800 p-2 rounded-lg">
                         <input
                           type="checkbox"
-                          checked={draft.antiCopy?.disableTextSelection ?? true}
+                          checked={draft.antiCopy?.disableTextSelection ?? false}
                           onChange={(e) =>
                             setDraft((prev) => ({
                               ...prev,
-                              antiCopy: { ...(prev.antiCopy || { disableRightClick: true, disableInspectShortcuts: true }), disableTextSelection: e.target.checked }
+                              antiCopy: { ...(prev.antiCopy || { disableRightClick: false, disableInspectShortcuts: false }), disableTextSelection: e.target.checked }
                             }))
                           }
                           className="w-4 h-4 text-amber-500 rounded"
@@ -2893,10 +2893,67 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                           </label>
                         </div>
 
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-700 mb-0.5">Top Ad Slot ID (ऐच्छिक)</label>
+                            <input
+                              type="text"
+                              value={draft.adsense?.topAdSlot || ''}
+                              onChange={(e) =>
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  adsense: {
+                                    ...(prev.adsense || { enabled: true, publisherId: '', showTopBanner: true, showSidebarBanner: true, showBottomBanner: true }),
+                                    topAdSlot: e.target.value.replace(/\D/g, '')
+                                  }
+                                }))
+                              }
+                              placeholder="उदा. 8492017365"
+                              className="w-full text-[11px] font-mono px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-900"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-700 mb-0.5">Sidebar Ad Slot ID (ऐच्छिक)</label>
+                            <input
+                              type="text"
+                              value={draft.adsense?.sidebarAdSlot || ''}
+                              onChange={(e) =>
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  adsense: {
+                                    ...(prev.adsense || { enabled: true, publisherId: '', showTopBanner: true, showSidebarBanner: true, showBottomBanner: true }),
+                                    sidebarAdSlot: e.target.value.replace(/\D/g, '')
+                                  }
+                                }))
+                              }
+                              placeholder="उदा. 8492017366"
+                              className="w-full text-[11px] font-mono px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-900"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-700 mb-0.5">Bottom Ad Slot ID (ऐच्छिक)</label>
+                            <input
+                              type="text"
+                              value={draft.adsense?.bottomAdSlot || ''}
+                              onChange={(e) =>
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  adsense: {
+                                    ...(prev.adsense || { enabled: true, publisherId: '', showTopBanner: true, showSidebarBanner: true, showBottomBanner: true }),
+                                    bottomAdSlot: e.target.value.replace(/\D/g, '')
+                                  }
+                                }))
+                              }
+                              placeholder="उदा. 8492017367"
+                              className="w-full text-[11px] font-mono px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-900"
+                            />
+                          </div>
+                        </div>
+
                         <div className="p-2.5 bg-white/80 border border-amber-300 rounded-xl text-[11px] text-amber-950 flex items-center gap-2">
                           <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
                           <span>
-                            प्रिंट सुरक्षितता: शासकीय दाखल्यांची प्रिंट काढताना कोणत्याही जाहिराती कागदावर येणार नाहीत!
+                            Slot ID रिकामा ठेवल्यास कोणताही रिकामा बॉक्स दिसणार नाही; फक्त Google Auto Ads आणि प्रिंट-सुरक्षितता आपोआप सुरू राहील.
                           </span>
                         </div>
                       </div>

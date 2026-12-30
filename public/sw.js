@@ -32,14 +32,19 @@ self.addEventListener('fetch', (event) => {
   // Never cache API calls, payment webhooks, AdSense, or cross-origin dynamic calls
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
-  if (url.pathname === '/ads.txt' || url.pathname === '/robots.txt' || url.pathname === '/sitemap.xml') return;
+  if (
+    url.pathname === '/ads.txt' ||
+    url.pathname === '/robots.txt' ||
+    url.pathname === '/sitemap.xml' ||
+    /^\/(privacy-policy|terms|disclaimer|about|contact|guides)(\/|$)/.test(url.pathname)
+  ) return;
 
   // Navigation requests: network first, fallback to cached shell when offline
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          if (res && res.ok) {
+          if (res && res.ok && url.pathname === '/') {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put('/', copy)).catch(() => {});
           }

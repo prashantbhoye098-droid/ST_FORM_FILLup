@@ -114,58 +114,63 @@ export const Footer: React.FC<FooterProps> = ({
             </>
           )}
 
-          <button
-            type="button"
-            onClick={onOpenGuides}
-            className="text-amber-400 hover:text-amber-300 font-bold transition-colors cursor-pointer flex items-center gap-1 hover:underline"
+          <a
+            href="/guides/"
+            className="text-amber-400 hover:text-amber-300 font-bold transition-colors flex items-center gap-1 hover:underline"
           >
             <BookOpen className="w-3.5 h-3.5" />
             <span>{t.footer.guidesFaq}</span>
-          </button>
+          </a>
 
           <span className="text-slate-700 hidden sm:inline">|</span>
 
-          <button
-            type="button"
-            onClick={onOpenPrivacy}
-            className="text-slate-300 hover:text-white transition-colors cursor-pointer flex items-center gap-1 hover:underline"
+          <a
+            href="/privacy-policy/"
+            className="text-slate-300 hover:text-white transition-colors flex items-center gap-1 hover:underline"
           >
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
             <span>{t.footer.privacy}</span>
-          </button>
+          </a>
 
           <span className="text-slate-700 hidden sm:inline">|</span>
 
-          <button
-            type="button"
-            onClick={onOpenTerms}
-            className="text-slate-300 hover:text-white transition-colors cursor-pointer flex items-center gap-1 hover:underline"
+          <a
+            href="/terms/"
+            className="text-slate-300 hover:text-white transition-colors flex items-center gap-1 hover:underline"
           >
             <Scale className="w-3.5 h-3.5 text-indigo-400" />
             <span>{t.footer.terms}</span>
-          </button>
+          </a>
 
           <span className="text-slate-700 hidden sm:inline">|</span>
 
-          <button
-            type="button"
-            onClick={onOpenDisclaimer}
-            className="text-amber-300 hover:text-amber-200 transition-colors cursor-pointer flex items-center gap-1 hover:underline font-semibold"
+          <a
+            href="/disclaimer/"
+            className="text-amber-300 hover:text-amber-200 transition-colors flex items-center gap-1 hover:underline font-semibold"
           >
             <FileText className="w-3.5 h-3.5 text-amber-400" />
             <span>{t.footer.disclaimer}</span>
-          </button>
+          </a>
 
           <span className="text-slate-700 hidden sm:inline">|</span>
 
-          <button
-            type="button"
-            onClick={onOpenAbout}
-            className="text-slate-300 hover:text-white transition-colors cursor-pointer flex items-center gap-1 hover:underline"
+          <a
+            href="/about/"
+            className="text-slate-300 hover:text-white transition-colors flex items-center gap-1 hover:underline"
           >
             <Building2 className="w-3.5 h-3.5 text-blue-400" />
             <span>{t.footer.about}</span>
-          </button>
+          </a>
+
+          <span className="text-slate-700 hidden sm:inline">|</span>
+
+          <a
+            href="/contact/"
+            className="text-slate-300 hover:text-white transition-colors flex items-center gap-1 hover:underline"
+          >
+            <Phone className="w-3.5 h-3.5 text-teal-400" />
+            <span>संपर्क</span>
+          </a>
         </div>
       </div>
 

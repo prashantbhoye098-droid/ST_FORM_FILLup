@@ -31,7 +31,7 @@
       "destination": "/api/index?__path=$1"
     },
     {
-      "source": "/((?!api/|ads\\.txt$|robots\\.txt$|sitemap\\.xml$|manifest\\.webmanifest$|sw\\.js$|icon\\.svg$|pwa-.*\\.png$|apple-touch-icon\\.png$|assets/).*)",
+      "source": "/((?!api/|ads\\.txt$|robots\\.txt$|sitemap\\.xml$|manifest\\.webmanifest$|sw\\.js$|icon\\.svg$|pwa-.*\\.png$|apple-touch-icon\\.png$|assets/|privacy-policy(?:/|$)|terms(?:/|$)|disclaimer(?:/|$)|about(?:/|$)|contact(?:/|$)|guides(?:/|$)).*)",
       "destination": "/index.html"
     }
   ]

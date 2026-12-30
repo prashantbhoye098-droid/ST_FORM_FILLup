@@ -220,8 +220,8 @@ export function buildPublicPortalConfigPayload(settings: AdminSettings, uid: str
       },
     },
     antiCopy: {
-      disableRightClick: toBool(a.disableRightClick, true),
-      disableInspectShortcuts: toBool(a.disableInspectShortcuts, true),
+      disableRightClick: toBool(a.disableRightClick, false),
+      disableInspectShortcuts: toBool(a.disableInspectShortcuts, false),
       disableTextSelection: toBool(a.disableTextSelection, false),
     },
     branding: {
@@ -320,6 +320,9 @@ export function buildPublicPortalConfigPayload(settings: AdminSettings, uid: str
       showTopBanner: toBool(ad.showTopBanner, true),
       showSidebarBanner: toBool(ad.showSidebarBanner, true),
       showBottomBanner: toBool(ad.showBottomBanner, true),
+      topAdSlot: clampStr(ad.topAdSlot, 40, ''),
+      sidebarAdSlot: clampStr(ad.sidebarAdSlot, 40, ''),
+      bottomAdSlot: clampStr(ad.bottomAdSlot, 40, ''),
     },
     textOverrides: {
       governmentTitle: clampStr(to.governmentTitle, 160, 'महाराष्ट्र शासन'),
