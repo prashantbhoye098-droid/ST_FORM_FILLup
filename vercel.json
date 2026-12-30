@@ -31,7 +31,7 @@
       "destination": "/api/index?__path=$1"
     },
     {
-      "source": "/((?!api/|ads\\.txt$|robots\\.txt$|sitemap\\.xml$|manifest\\.webmanifest$|sw\\.js$|icon\\.svg$|pwa-.*\\.png$|apple-touch-icon\\.png$|assets/|privacy-policy(?:/|$)|terms(?:/|$)|disclaimer(?:/|$)|about(?:/|$)|contact(?:/|$)|guides(?:/|$)).*)",
+      "source": "/((?!api/|ads\\.txt$|robots\\.txt$|sitemap\\.xml$|manifest\\.webmanifest$|sw\\.js$|icon\\.svg$|pwa-.*\\.png$|apple-touch-icon\\.png$|assets/|privacy-policy(?:/|$)|terms(?:/|$)|disclaimer(?:/|$)|about(?:/|$)|contact(?:/|$)|guides(?:/|$)|marathi-font-converter(?:/|$)|tools(?:/|$)|pdf-compress(?:/|$)|pdf-merge-split(?:/|$)|pdf-to-jpg(?:/|$)|jpg-to-pdf(?:/|$)|passport-photo-maker(?:/|$)|pvc-card-crop(?:/|$)|background-remover(?:/|$)|signature-cleaner(?:/|$)|festival-poster-maker(?:/|$)|st-caste-form(?:/|$)|obc-sc-caste-form(?:/|$)|income-certificate-form(?:/|$)|pan-card-form(?:/|$)|self-declaration-forms(?:/|$)|resume-biodata-maker(?:/|$)|shoksandesh-maker(?:/|$)).*)",
       "destination": "/index.html"
     }
   ]

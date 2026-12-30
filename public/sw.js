@@ -36,7 +36,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname === '/ads.txt' ||
     url.pathname === '/robots.txt' ||
     url.pathname === '/sitemap.xml' ||
-    /^\/(privacy-policy|terms|disclaimer|about|contact|guides)(\/|$)/.test(url.pathname)
+    /^\/(privacy-policy|terms|disclaimer|about|contact|guides|marathi-font-converter|tools|pdf-compress|pdf-merge-split|pdf-to-jpg|jpg-to-pdf|passport-photo-maker|pvc-card-crop|background-remover|signature-cleaner|festival-poster-maker|st-caste-form|obc-sc-caste-form|income-certificate-form|pan-card-form|self-declaration-forms|resume-biodata-maker|shoksandesh-maker)(\/|$)/.test(url.pathname)
   ) return;
 
   // Navigation requests: network first, fallback to cached shell when offline

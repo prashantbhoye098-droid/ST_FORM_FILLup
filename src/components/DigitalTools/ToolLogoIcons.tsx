@@ -494,7 +494,7 @@ export const ToolLogoIcon: React.FC<ToolLogoProps> = ({ toolId, className = 'w-1
           <line x1="29" y1="40" x2="39" y2="40" stroke={S} strokeWidth="2.2" strokeLinecap="round" />
         </svg>
       );
-    case 'marathi-typing-tool':
+      case 'marathi-typing-tool':
       return (
         <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
           <rect x="6" y="15" width="44" height="28" rx="6" fill="#f3e8ff" stroke={S} strokeWidth="2.2" />
@@ -503,6 +503,28 @@ export const ToolLogoIcon: React.FC<ToolLogoProps> = ({ toolId, className = 'w-1
           <rect x="30" y="21" width="7" height="6" rx="1.5" fill="#7c3aed" stroke={S} strokeWidth="1.5" />
           <rect x="39" y="21" width="6" height="6" rx="1.5" fill="#fff" stroke={S} strokeWidth="1.5" />
           <rect x="16" y="31" width="24" height="6" rx="2" fill="#7c3aed" stroke={S} strokeWidth="1.6" />
+        </svg>
+      );
+    case 'font-converter':
+      return (
+        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+          <rect x="5" y="12" width="21" height="32" rx="4" fill="#e0e7ff" stroke={S} strokeWidth="2" />
+          <text x="15.5" y="33" textAnchor="middle" fill="#312e81" fontSize="14" fontWeight="900" fontFamily="sans-serif">क</text>
+          <path d="M27 24 H31 M29 21 L32 24 L29 27" fill="none" stroke="#4f46e5" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M31 32 H27 M29 29 L26 32 L29 35" fill="none" stroke="#059669" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          <rect x="30" y="12" width="21" height="32" rx="4" fill="#d1fae5" stroke={S} strokeWidth="2" />
+          <text x="40.5" y="33" textAnchor="middle" fill="#065f46" fontSize="13" fontWeight="900" fontFamily="Arial, sans-serif">A</text>
+        </svg>
+      );
+    case 'festival-poster-maker':
+      return (
+        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+          <rect x="10" y="7" width="36" height="42" rx="5" fill="#7c2d12" stroke={S} strokeWidth="2.2" />
+          <rect x="14" y="11" width="28" height="34" rx="3" fill="none" stroke="#fde047" strokeWidth="1.8" />
+          <circle cx="28" cy="23" r="6" fill="#fbbf24" stroke="#7c2d12" strokeWidth="1.4" />
+          <path d="M28 15 L29.5 19 L33.5 19.5 L30.5 22 L31.2 26 L28 24 L24.8 26 L25.5 22 L22.5 19.5 L26.5 19 Z" fill="#dc2626" />
+          <rect x="17" y="33" width="22" height="4" rx="2" fill="#fde047" />
+          <rect x="20" y="39" width="16" height="3" rx="1.5" fill="#fed7aa" />
         </svg>
       );
     case 'invitation-maker':

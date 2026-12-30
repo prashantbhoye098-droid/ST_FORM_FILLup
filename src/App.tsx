@@ -1272,6 +1272,39 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const toolParam = params.get('tool')?.trim();
+      const formParam = params.get('form')?.trim();
+      if (toolParam) {
+        setActiveToolToOpen(toolParam as DigitalToolType);
+        setFormData((prev) => ({ ...prev, activeFormCategory: 'DIGITAL_TOOLS' }));
+        setActiveView('workspace');
+        setToolsOpenDirectly(true);
+      } else if (
+        formParam &&
+        [
+          'ST_CASTE',
+          'OBC_SC_CASTE',
+          'INCOME_DECLARATION',
+          'SELF_DECLARATIONS_16',
+          'PAN_CARD_49A',
+          'KRUSHI_FORMS',
+          'GHARKUL_FORMS',
+          'SHOKSANDESH',
+          'RESUME',
+          'DIGITAL_TOOLS'
+        ].includes(formParam)
+      ) {
+        handleCategoryChange(formParam as FormCategory);
+      }
+    } catch {
+      // Ignore malformed query strings
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleApplyVillageProfile = (p: VillageProfile) => {
     updateFormData({
       village: p.village,

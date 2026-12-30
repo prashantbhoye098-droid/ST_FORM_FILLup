@@ -115,6 +115,24 @@ export const Footer: React.FC<FooterProps> = ({
           )}
 
           <a
+            href="/tools/"
+            className="text-violet-300 hover:text-violet-200 font-bold transition-colors flex items-center gap-1 hover:underline"
+          >
+            <span>सर्व टूल्स व फॉर्म्स</span>
+          </a>
+
+          <span className="text-slate-700 hidden sm:inline">|</span>
+
+          <a
+            href="/marathi-font-converter/"
+            className="text-sky-400 hover:text-sky-300 font-bold transition-colors flex items-center gap-1 hover:underline"
+          >
+            <span>फॉन्ट कन्व्हर्टर</span>
+          </a>
+
+          <span className="text-slate-700 hidden sm:inline">|</span>
+
+          <a
             href="/guides/"
             className="text-amber-400 hover:text-amber-300 font-bold transition-colors flex items-center gap-1 hover:underline"
           >

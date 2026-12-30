@@ -52,6 +52,8 @@ import { PdfSignEditStudio, PdfSignEditMode } from './PdfSignEditStudio';
 import { PdfOrganizeProStudio, PdfOrganizeProMode } from './PdfOrganizeProStudio';
 import { PdfConvertProStudio, PdfConvertProMode } from './PdfConvertProStudio';
 import { ShippingLabelCropperTool, ShippingPlatform } from './ShippingLabelCropperTool';
+import { MarathiFontConverterTool } from './MarathiFontConverterTool';
+import { FestivalOfferPosterTool } from './FestivalOfferPosterTool';
 
 export type DigitalToolType =
   | 'pvc-crop'
@@ -138,7 +140,9 @@ export type DigitalToolType =
   | 'pdf-crop-image'
   | 'meesho-label-crop'
   | 'flipkart-label-crop'
-  | 'amazon-label-crop';
+  | 'amazon-label-crop'
+  | 'font-converter'
+  | 'festival-poster-maker';
 
 type ToolSection = 'seva' | 'photo' | 'creative' | 'pdf' | 'image' | 'utility';
 type ToolCategory = 'all' | ToolSection;
@@ -271,6 +275,7 @@ const TOOLS_CATALOG: ToolDefinition[] = [
   { id: 'id-card-maker', section: 'creative', name: 'Pro ID Maker', sub: 'CR80 PVC ओळखपत्र तयार', keywords: 'pro id card maker school employee', feeKey: 'creativeStudioFee' },
   { id: 'application-maker', section: 'creative', name: 'Application Maker', sub: 'तयार मराठी शासकीय अर्ज', keywords: 'application maker arj leave bank ration', feeKey: 'creativeStudioFee' },
   { id: 'poster-maker', section: 'creative', name: 'Shop Poster Maker', sub: 'दुकानाचे प्रमोशन व WhatsApp पोस्टर', keywords: 'shop poster promotion banner maker', feeKey: 'creativeStudioFee' },
+  { id: 'festival-poster-maker', section: 'creative', name: 'सण व ऑफर पोस्टर मेकर', sub: 'दिवाळी, गुढीपाडवा, जयंती व ऑफर', keywords: 'festival offer poster diwali gudhipadwa shivjayanti ambedkar ganesh whatsapp status banner shop', feeKey: 'creativeStudioFee' },
 
   // Smart PDF Tools — Pro+ Suite
   { id: 'pdf-compress', section: 'pdf', name: 'Compress PDF (Pro+)', sub: '20KB ते 10MB + Keeps Text सर्व एकाच टूलमध्ये', keywords: 'compress pdf keeps text reduce resize kb mb 20kb 25kb 30kb 40kb 50kb 100kb 150kb 200kb 250kb 300kb 400kb 500kb 1mb 2mb 3mb 4mb 5mb 10mb mahadbt', feeKey: 'pdfCompressFee' },
@@ -336,7 +341,8 @@ const TOOLS_CATALOG: ToolDefinition[] = [
   { id: 'ai-translator', section: 'utility', name: 'AI मराठी↔इंग्रजी भाषांतर', sub: 'अर्ज सुधारणा व शासकीय भाषा', keywords: 'ai translate marathi english polish grammar', feeKey: 'utilitiesFee' },
   { id: 'smart-calculators', section: 'utility', name: 'स्मार्ट कॅल्क्युलेटर्स', sub: 'वय, गुंठे-एकर व व्याज/EMI', keywords: 'age dob calculator land guntha acre hectare bigha interest emi', feeKey: 'utilitiesFee' },
   { id: 'form-checklist-validator', section: 'utility', name: 'चेकलिस्ट व Validator', sub: 'PAN/आधार/IFSC तपासणी', keywords: 'checklist validator pan aadhaar ifsc mobile pincode verify', feeKey: 'utilitiesFee' },
-  { id: 'marathi-typing-tool', section: 'utility', name: 'मराठी टायपिंग पॅड', sub: 'इंग्रजी → मराठी युनिकोड', keywords: 'marathi typing phonetic unicode manglish word', feeKey: 'utilitiesFee' }
+  { id: 'marathi-typing-tool', section: 'utility', name: 'मराठी टायपिंग पॅड', sub: 'इंग्रजी → मराठी युनिकोड', keywords: 'marathi typing phonetic unicode manglish word', feeKey: 'utilitiesFee' },
+  { id: 'font-converter', section: 'utility', name: 'मराठी फॉन्ट कन्व्हर्टर', sub: 'KrutiDev / ShreeLipi ↔ Unicode', keywords: 'font converter krutidev shreelipi unicode devlys ism marathi hindi mangal dtp', feeKey: 'utilitiesFee' }
 ];
 
 const CATEGORY_TABS: Array<{ id: ToolCategory; label: string }> = [
@@ -687,6 +693,8 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
       case 'daily-cashbook': return <DailyCashbookTool />;
       case 'gov-complaint-pack': return <GovComplaintPackTool />;
       case 'envelope-token-printer': return <EnvelopeTokenPrinterTool />;
+      case 'font-converter': return <MarathiFontConverterTool />;
+      case 'festival-poster-maker': return <FestivalOfferPosterTool />;
       default:
         return <DocumentScannerTool />;
     }
