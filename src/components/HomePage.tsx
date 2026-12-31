@@ -642,20 +642,23 @@ export const HomePage: React.FC<HomePageProps> = ({
                 )}
               </div>
 
-              {/* Prominent website colour picker (home page) */}
-              <div className="rounded-2xl border border-white/20 bg-white/10 backdrop-blur-md p-3.5 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-2 text-sm font-black text-white">
-                    <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center shrink-0">
-                      <Palette className="w-5 h-5 text-white" />
+              {/* Compact website colour picker (home page) — one slim row on mobile */}
+              <div className="rounded-2xl border border-white/20 bg-white/10 backdrop-blur-md px-2.5 py-2 sm:p-3 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-black text-white min-w-0">
+                    <span className="w-6 h-6 sm:w-8 sm:h-8 rounded-lg bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center shrink-0">
+                      <Palette className="w-3.5 h-3.5 sm:w-4.5 sm:h-4.5 text-white" />
                     </span>
-                    {L('वेबसाइटचा रंग बदला','वेबसाइट का रंग बदलें','Change website colour')}
+                    <span className="truncate">{L('वेबसाइटचा रंग बदला','वेबसाइट का रंग बदलें','Change website colour')}</span>
+                    <span className="hidden min-[420px]:inline text-[11px] font-bold text-amber-300 truncate">
+                      · {ACCENT_THEMES.find((item) => item.id === accentTheme)?.label}
+                    </span>
                   </span>
-                  <span className="text-[11px] font-bold text-amber-300">
+                  <span className="hidden sm:inline text-[11px] font-bold text-amber-300 shrink-0">
                     {L('निवड आपोआप सेव्ह होते','चयन अपने आप सेव होता है','Choice is saved automatically')}
                   </span>
                 </div>
-                <div className="flex flex-wrap gap-2 mt-3" role="group" aria-label={L('वेबसाइटचा रंग निवडा','वेबसाइट का रंग चुनें','Choose website colour')}>
+                <div className="flex flex-nowrap sm:flex-wrap gap-1.5 sm:gap-2 mt-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label={L('वेबसाइटचा रंग निवडा','वेबसाइट का रंग चुनें','Choose website colour')}>
                   {ACCENT_THEMES.map((themeItem) => {
                     const isSelected = accentTheme === themeItem.id;
                     return (
@@ -663,21 +666,23 @@ export const HomePage: React.FC<HomePageProps> = ({
                         key={themeItem.id}
                         type="button"
                         onClick={() => onSelectAccentTheme(themeItem.id)}
-                        className={`inline-flex items-center gap-2 min-h-[44px] px-3 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap border ${
+                        className={`relative inline-flex items-center justify-center sm:justify-start gap-1.5 min-h-[40px] min-w-[40px] sm:min-h-[38px] px-0 sm:px-2.5 py-1.5 rounded-full sm:rounded-xl text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap border shrink-0 ${
                           isSelected
                             ? 'bg-white text-slate-950 border-amber-300 ring-2 ring-amber-400 shadow-md'
                             : 'bg-white/10 text-white border-white/20 hover:bg-white/20'
                         }`}
                         aria-pressed={isSelected}
+                        aria-label={themeItem.label}
                         title={themeItem.label}
                       >
                         <span
-                          className="w-6 h-6 rounded-full shrink-0 border-2 border-white/70 shadow"
+                          className="w-7 h-7 sm:w-5 sm:h-5 rounded-full shrink-0 border-2 border-white/70 shadow flex items-center justify-center text-[11px] text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.8)]"
                           style={{ background: themeItem.heroPreview }}
                           aria-hidden="true"
-                        />
-                        <span>{themeItem.label}</span>
-                        {isSelected && <span aria-hidden="true">✓</span>}
+                        >
+                          {isSelected ? '✓' : ''}
+                        </span>
+                        <span className="hidden sm:inline">{themeItem.label}</span>
                       </button>
                     );
                   })}
