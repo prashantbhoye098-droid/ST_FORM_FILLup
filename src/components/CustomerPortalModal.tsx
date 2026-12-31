@@ -184,6 +184,15 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
   } | null>(null);
   const [payError, setPayError] = useState('');
   const [activationSuccess, setActivationSuccess] = useState('');
+
+  // Payment receipt/success auto-closes after 5s, back to workspace
+  useEffect(() => {
+    if (!activationSuccess) return;
+    const t = window.setTimeout(() => onClose(), 5000);
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => { window.clearTimeout(t); window.removeEventListener('keydown', onKey); };
+  }, [activationSuccess, onClose]);
   const [redirectWarningOrigin, setRedirectWarningOrigin] = useState('');
 
   const resolvedUserEmail = (
@@ -898,9 +907,10 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
               </div>
 
               {activationSuccess && (
-                <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-emerald-100 border border-emerald-300 text-emerald-950 text-xs font-bold">
+                <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-emerald-100 border border-emerald-300 text-emerald-950 text-xs font-bold" role="status">
                   <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
-                  <span>{activationSuccess}</span>
+                  <span className="flex-1">{activationSuccess} ही पावती ५ सेकंदांत आपोआप बंद होईल.</span>
+                  <button type="button" onClick={onClose} className="px-3 py-2 min-h-[44px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black cursor-pointer shrink-0">बंद करा</button>
                 </div>
               )}
 

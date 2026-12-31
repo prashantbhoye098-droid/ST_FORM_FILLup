@@ -1339,3 +1339,88 @@
     .edit-popup-open .studio-control-panel { animation: none; transition: none; }
   }
 }
+
+/* ============================================================
+   Phase 6 — PAN-style pro design for ALL form workspaces +
+   home-page colour theme actually recolours forms/tools.
+   Screen only, scoped to workspace shells; A4 sheet (.a4-page)
+   and print output are never targeted.
+   ============================================================ */
+@media screen {
+  /* Section cards in every form tab: white card, accent edge, soft shadow */
+  .mauli-form-studio > div > div[class*='border'],
+  .mauli-form-studio > div > section,
+  .mauli-form-studio > div > fieldset {
+    border-radius: 20px;
+    box-shadow: inset 4px 0 0 var(--brand-primary), 0 16px 38px -30px rgba(8, 20, 38, 0.55);
+  }
+  .dark .mauli-form-studio > div > div[class*='border'] {
+    box-shadow: inset 4px 0 0 var(--brand-primary), 0 16px 38px -28px rgba(0, 0, 0, 0.85);
+  }
+  /* First banner of a tab reads as the navy selector card */
+  .mauli-form-studio > div > div:first-child[class*='bg-gradient'] {
+    border-radius: 20px;
+    border: 1px solid rgba(251, 146, 60, 0.35);
+    box-shadow: 0 18px 40px -24px rgba(8, 20, 38, 0.9);
+  }
+  /* Headings: navy, bold, accent bar */
+  .mauli-form-studio h3, .mauli-form-studio h4 {
+    font-weight: 900;
+    font-size: 13px;
+    color: #081426;
+  }
+  .dark .mauli-form-studio h3, .dark .mauli-form-studio h4 { color: #f1f5f9; }
+  /* Upload boxes = preview-style dashed stage, everywhere in forms */
+  .mauli-form-studio [class*='border-dashed'] {
+    border-color: var(--brand-primary) !important;
+    border-radius: 18px;
+    background-color: var(--brand-soft);
+    background-image: radial-gradient(rgba(249, 115, 22, 0.10) 1px, transparent 1px);
+    background-size: 18px 18px;
+    transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+  }
+  .mauli-form-studio label[class*='border-dashed']:hover,
+  .mauli-form-studio div[class*='border-dashed']:hover {
+    background-color: #fff;
+    transform: translateY(-1px);
+  }
+  /* Sliders: smart accent panel feel */
+  .mauli-form-studio input[type='range'],
+  .mauli-studio-canvas input[type='range'] {
+    accent-color: var(--brand-primary);
+    height: 28px;
+    cursor: pointer;
+  }
+  .mauli-form-studio input[type='checkbox'],
+  .mauli-form-studio input[type='radio'] {
+    accent-color: var(--brand-primary);
+    width: 18px; height: 18px;
+  }
+  /* Focus ring follows chosen colour */
+  .mauli-form-studio input:focus-visible,
+  .mauli-form-studio select:focus-visible,
+  .mauli-form-studio textarea:focus-visible {
+    border-color: var(--brand-primary);
+    box-shadow: 0 0 0 4px var(--brand-soft);
+  }
+  /* Chosen colour recolours legacy orange accents in forms + tools + home CTA.
+     Default accent (mauli) is the same orange, so default look is unchanged. */
+  .mauli-form-studio [class*='bg-orange-500'],
+  .mauli-form-studio [class*='bg-orange-600'],
+  .mauli-studio-canvas button[class*='bg-orange-600'] {
+    background-color: var(--brand-primary);
+  }
+  .mauli-form-studio [class*='text-orange-500'],
+  .mauli-form-studio [class*='text-orange-600'],
+  .mauli-form-studio [class*='text-orange-700'] {
+    color: var(--brand-primary-hover);
+  }
+  .mauli-form-studio [class*='border-orange-'] { border-color: var(--brand-primary); }
+  .mauli-form-studio [class*='bg-orange-50'] { background-color: var(--brand-soft); }
+  .mauli-home .studio-cta {
+    background-image: linear-gradient(120deg, var(--brand-primary-hover), var(--brand-primary) 55%, var(--brand-accent-gold));
+  }
+  .studio-form-tab-active {
+    background-image: linear-gradient(120deg, var(--brand-hero-a), var(--brand-hero-b));
+  }
+}

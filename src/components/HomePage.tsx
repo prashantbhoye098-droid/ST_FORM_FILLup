@@ -615,35 +615,46 @@ export const HomePage: React.FC<HomePageProps> = ({
                 )}
               </div>
 
-              {/* Subtle Live Accent Theme Row */}
-              <div className="flex flex-wrap items-center gap-3 pt-2 text-xs text-slate-300">
-                <span className="inline-flex items-center gap-1.5 font-medium">
-                  <Palette className="w-3.5 h-3.5" />
-                  <span>{t.home.themeColor}</span>
-                </span>
-                {ACCENT_THEMES.map((themeItem) => {
-                  const isSelected = accentTheme === themeItem.id;
-                  return (
-                    <button
-                      key={themeItem.id}
-                      type="button"
-                      onClick={() => onSelectAccentTheme(themeItem.id)}
-                      className={`inline-flex items-center gap-1.5 text-xs transition-colors cursor-pointer whitespace-nowrap pb-0.5 border-b ${
-                        isSelected
-                          ? 'text-white font-bold border-amber-400'
-                          : 'text-slate-300 border-transparent hover:text-white'
-                      }`}
-                      aria-pressed={isSelected}
-                    >
-                      <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: themeItem.swatch }}
-                        aria-hidden="true"
-                      />
-                      <span>{themeItem.label}</span>
-                    </button>
-                  );
-                })}
+              {/* Prominent website colour picker (home page) */}
+              <div className="rounded-2xl border border-white/20 bg-white/10 backdrop-blur-md p-3.5 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 text-sm font-black text-white">
+                    <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center shrink-0">
+                      <Palette className="w-5 h-5 text-white" />
+                    </span>
+                    {L('वेबसाइटचा रंग बदला','वेबसाइट का रंग बदलें','Change website colour')}
+                  </span>
+                  <span className="text-[11px] font-bold text-amber-300">
+                    {L('निवड आपोआप सेव्ह होते','चयन अपने आप सेव होता है','Choice is saved automatically')}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2 mt-3" role="group" aria-label={L('वेबसाइटचा रंग निवडा','वेबसाइट का रंग चुनें','Choose website colour')}>
+                  {ACCENT_THEMES.map((themeItem) => {
+                    const isSelected = accentTheme === themeItem.id;
+                    return (
+                      <button
+                        key={themeItem.id}
+                        type="button"
+                        onClick={() => onSelectAccentTheme(themeItem.id)}
+                        className={`inline-flex items-center gap-2 min-h-[44px] px-3 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap border ${
+                          isSelected
+                            ? 'bg-white text-slate-950 border-amber-300 ring-2 ring-amber-400 shadow-md'
+                            : 'bg-white/10 text-white border-white/20 hover:bg-white/20'
+                        }`}
+                        aria-pressed={isSelected}
+                        title={themeItem.label}
+                      >
+                        <span
+                          className="w-6 h-6 rounded-full shrink-0 border-2 border-white/70 shadow"
+                          style={{ background: themeItem.heroPreview }}
+                          aria-hidden="true"
+                        />
+                        <span>{themeItem.label}</span>
+                        {isSelected && <span aria-hidden="true">✓</span>}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
