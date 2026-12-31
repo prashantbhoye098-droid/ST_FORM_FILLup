@@ -6,6 +6,8 @@ import {
   ArrowLeft,
   ArrowRight,
   Bookmark,
+  Star,
+  Flame,
   Clock,
   HelpCircle,
   Lock,
@@ -151,6 +153,13 @@ export type DigitalToolType =
 
 type ToolSection = 'crop' | 'image' | 'pdf' | 'design' | 'smart';
 const SECTION_ORDER: ToolSection[] = ['crop', 'image', 'pdf', 'design', 'smart'];
+const SECTION_TILE: Record<ToolSection, string> = {
+  crop: 'from-sky-100 via-white to-blue-100 border-sky-200 dark:from-sky-500/20 dark:via-slate-800 dark:to-blue-500/15 dark:border-sky-400/30',
+  image: 'from-emerald-100 via-white to-teal-100 border-emerald-200 dark:from-emerald-500/20 dark:via-slate-800 dark:to-teal-500/15 dark:border-emerald-400/30',
+  pdf: 'from-orange-100 via-white to-red-100 border-orange-200 dark:from-orange-500/20 dark:via-slate-800 dark:to-red-500/15 dark:border-orange-400/30',
+  design: 'from-purple-100 via-white to-pink-100 border-purple-200 dark:from-purple-500/20 dark:via-slate-800 dark:to-pink-500/15 dark:border-purple-400/30',
+  smart: 'from-amber-100 via-white to-yellow-100 border-amber-200 dark:from-amber-500/20 dark:via-slate-800 dark:to-yellow-500/15 dark:border-amber-400/30'
+};
 type ToolCategory = 'all' | ToolSection;
 type ToolFeeKey = keyof NonNullable<AdminSettings['payment']['toolFees']>;
 
@@ -342,6 +351,97 @@ const TOOLS_CATALOG: ToolDefinition[] = [
   { id: 'font-converter', section: 'smart', name: 'मराठी फॉन्ट कन्व्हर्टर', sub: 'KrutiDev / ShreeLipi ↔ Unicode', keywords: 'font converter krutidev shreelipi unicode devlys ism marathi hindi mangal dtp', feeKey: 'utilitiesFee' }
 ];
 
+/** Localized tool names/subs. Marathi is the catalog default; EN/HI override here. */
+const TOOL_I18N: Record<string, { en?: [string, string]; hi?: [string, string] }> = {
+  'doc-scanner': { en: ['AI Document Crop / Scanner', 'Auto straighten, ID Front-Back & A4'], hi: ['AI डॉक्यूमेंट क्रॉप / स्कैनर', 'ऑटो सीधा, ID Front-Back व A4'] },
+  'pvc-crop': { en: ['PVC Auto Crop', 'Front & Back smart card'], hi: ['PVC ऑटो क्रॉप', 'Front व Back स्मार्ट कार्ड'] },
+  'passport': { en: ['Passport Photo', '4×6 & A4 photo sheet'], hi: ['पासपोर्ट फोटो', '4×6 व A4 फोटो शीट'] },
+  'photo-resizer': { en: ['Photo Crop & Resize', 'Pixels & exact KB fixer'], hi: ['फोटो क्रॉप व रिसाइज़', 'Pixels व सटीक KB फिक्सर'] },
+  'payment-qr-maker': { en: ['Payment Lock QR', 'Fixed-amount UPI QR standee'], hi: ['पेमेंट लॉक QR', 'फिक्स रकम UPI QR स्टैंडी'] },
+  'document-album': { en: ['Document Album', 'All documents in one PDF album'], hi: ['डॉक्यूमेंट अल्बम', 'सभी दस्तावेज़ एक PDF अल्बम में'] },
+  'gov-draft-suite': { en: ['Government Drafts (Domicile/EWS)', 'Residence, NCL, rent agreement & 7/12'], hi: ['सरकारी ड्राफ्ट (Domicile/EWS)', 'निवास, NCL, किराया करार व 7/12'] },
+  'bill-receipt-maker': { en: ['Bill / Receipt Maker', 'GST / Non-GST customer bill PDF'], hi: ['बिल / रसीद मेकर', 'GST / Non-GST ग्राहक बिल PDF'] },
+  'rate-card-maker': { en: ['Service Rate Card Poster', 'Shop A4 rate card PNG'], hi: ['सेवा रेट कार्ड पोस्टर', 'दुकान का A4 रेट कार्ड PNG'] },
+  'bond-paper-printer': { en: ['Bond Paper Print Setup', '₹100 / ₹500 / e-stamp calibration'], hi: ['बॉन्ड पेपर प्रिंट सेटअप', '₹100 / ₹500 / ई-स्टैंप कैलिब्रेशन'] },
+  'daily-cashbook': { en: ['Smart Daily Cashbook', 'Income, expense, credit ledger & WhatsApp'], hi: ['स्मार्ट दैनिक कैशबुक', 'आय, खर्च, उधार खाता व WhatsApp'] },
+  'gov-complaint-pack': { en: ['RTI & Complaint Application Pack', 'RTI, police lost report, power bill & bank KYC'], hi: ['RTI व शिकायत आवेदन पैक', 'RTI, पुलिस गुमशुदगी, बिजली बिल व बैंक KYC'] },
+  'envelope-token-printer': { en: ['Postal Envelope & Token Slip', 'DL/A5 labels & customer job receipt'], hi: ['डाक लिफाफा व टोकन स्लिप', 'DL/A5 लेबल व ग्राहक जॉब रसीद'] },
+  'bg-remover': { en: ['Remove BG', 'White / Blue / Transparent'], hi: ['Remove BG', 'White / Blue / Transparent'] },
+  'photo-print-sheet': { en: ['4×6 & A4 Photo Print', '4×6 on A4 with cut lines'], hi: ['4×6 व A4 फोटो प्रिंट', 'A4 पर 4×6 कट-लाइन सहित'] },
+  'notary-photo': { en: ['Notary Photo Maker', 'Round notary stamp & date'], hi: ['नोटरी फोटो मेकर', 'गोल नोटरी स्टैंप व तारीख'] },
+  'joint-photo': { en: ['Joint Photo Maker', 'Couple / family 2-photo'], hi: ['जॉइंट फोटो मेकर', 'पति-पत्नी / परिवार 2-फोटो'] },
+  'photo-sig-joiner': { en: ['Photo & Signature Join', 'Name-date DOP & signature'], hi: ['फोटो व हस्ताक्षर जॉइन', 'नाम-तारीख DOP व हस्ताक्षर'] },
+  'signature-cleaner': { en: ['Signature & Thumb Cleaner', 'Transparent PNG & PAN/SSC KB'], hi: ['हस्ताक्षर व अंगूठा क्लीनर', 'Transparent PNG व PAN/SSC KB'] },
+  'invitation-maker': { en: ['Colourful Invitation Card', 'Wedding, birthday, naming & housewarming'], hi: ['रंगीन निमंत्रण पत्रिका', 'शादी, जन्मदिन, नामकरण व गृहप्रवेश'] },
+  'resume-maker': { en: ['Pro Resume Maker', '2-column ATS-friendly CV PDF'], hi: ['Pro Resume Maker', '2-कॉलम ATS-फ्रेंडली CV PDF'] },
+  'marriage-biodata': { en: ['Marriage Biodata', 'Vivah intro with photo & border'], hi: ['Marriage Biodata', 'फोटो व बॉर्डर सहित विवाह परिचय'] },
+  'id-card-maker': { en: ['Pro ID Maker', 'CR80 PVC identity card'], hi: ['Pro ID Maker', 'CR80 PVC पहचान पत्र'] },
+  'application-maker': { en: ['Application Maker', 'Ready Marathi government applications'], hi: ['Application Maker', 'तैयार मराठी सरकारी आवेदन'] },
+  'poster-maker': { en: ['Shop Poster Maker', 'Shop promotion & WhatsApp poster'], hi: ['Shop Poster Maker', 'दुकान प्रमोशन व WhatsApp पोस्टर'] },
+  'festival-poster-maker': { en: ['Festival & Offer Poster Maker', 'Diwali, Gudhipadwa, Jayanti & offers'], hi: ['त्योहार व ऑफर पोस्टर मेकर', 'दिवाली, गुड़ीपाड़वा, जयंती व ऑफर'] },
+  'ai-translator': { en: ['AI Marathi↔English Translator', 'Application polish & official language'], hi: ['AI मराठी↔अंग्रेज़ी अनुवादक', 'आवेदन सुधार व सरकारी भाषा'] },
+  'smart-calculators': { en: ['Smart Calculators', 'Age, guntha-acre & interest/EMI'], hi: ['स्मार्ट कैलकुलेटर', 'उम्र, गुंठा-एकड़ व ब्याज/EMI'] },
+  'form-checklist-validator': { en: ['Checklist & Validator', 'PAN/Aadhaar/IFSC verification'], hi: ['चेकलिस्ट व Validator', 'PAN/आधार/IFSC जांच'] },
+  'marathi-typing-tool': { en: ['Marathi Typing Pad', 'English → Marathi Unicode'], hi: ['मराठी टाइपिंग पैड', 'अंग्रेज़ी → मराठी यूनिकोड'] },
+  'font-converter': { en: ['Marathi Font Converter', 'KrutiDev / ShreeLipi ↔ Unicode'], hi: ['मराठी फॉन्ट कन्वर्टर', 'KrutiDev / ShreeLipi ↔ Unicode'] },
+  'pdf-compress': { en: ['Compress PDF — Make PDF Smaller', '20KB to 10MB + Keeps Text, all in one tool'], hi: ['PDF कंप्रेस — PDF छोटा करें', '20KB to 10MB + Keeps Text, all in one tool'] },
+  'pdf-increase': { en: ['Increase PDF Size (KB to MB)', 'Safely increase to 100KB, 500KB, 1MB'], hi: ['PDF साइज़ बढ़ाएं (KB से MB)', 'Safely increase to 100KB, 500KB, 1MB'] },
+  'pdf-merge-split': { en: ['Merge & Split PDF', 'Merge, range split, rotate & ZIP'], hi: ['PDF जोड़ें व अलग करें', 'Merge, range split, rotate & ZIP'] },
+  'pdf-merge-compress': { en: ['Merge & Compress PDF', 'Combine and bring to exact KB'], hi: ['PDF जोड़कर कंप्रेस करें', 'Combine and bring to exact KB'] },
+  'pdf-merge-image': { en: ['Merge PDF & Image', 'Combine PDF and photos'], hi: ['PDF व फोटो जोड़ें', 'Combine PDF and photos'] },
+  'jpg-to-pdf': { en: ['Image / JPG to PDF', 'Combine photos into A4 PDF'], hi: ['फोटो / JPG से PDF', 'Combine photos into A4 PDF'] },
+  'pdf-to-jpg': { en: ['PDF to JPG / PNG', 'HD DPI, range & all pages ZIP'], hi: ['PDF से JPG / PNG', 'HD DPI, range & all pages ZIP'] },
+  'word-to-pdf': { en: ['Word to PDF (.docx)', 'Offline clean Word → PDF'], hi: ['Word से PDF (.docx)', 'Offline clean Word → PDF'] },
+  'excel-to-pdf': { en: ['Excel to PDF (.xlsx)', 'Fit all columns on one page PDF'], hi: ['Excel से PDF (.xlsx)', 'Fit all columns on one page PDF'] },
+  'pdf-to-excel': { en: ['PDF to Excel (.xlsx)', 'Extract PDF tables to Excel'], hi: ['PDF से Excel (.xlsx)', 'Extract PDF tables to Excel'] },
+  'pdf-to-text': { en: ['PDF to Text / Word', 'Extract .TXT & Word (.doc)'], hi: ['PDF से Text / Word', 'Extract .TXT & Word (.doc)'] },
+  'text-to-pdf': { en: ['Text to PDF', 'Marathi Unicode to A4 PDF'], hi: ['Text से PDF', 'Marathi Unicode to A4 PDF'] },
+  'ppt-to-pdf': { en: ['PowerPoint to PDF', 'Convert .pptx slides to PDF'], hi: ['PowerPoint से PDF', 'Convert .pptx slides to PDF'] },
+  'ppt-viewer': { en: ['PPT Viewer (Online)', 'View slides without PowerPoint'], hi: ['PPT Viewer (ऑनलाइन)', 'View slides without PowerPoint'] },
+  'epub-to-pdf': { en: ['EPUB to PDF', 'Make printable PDF from e-book'], hi: ['EPUB से PDF', 'Make printable PDF from e-book'] },
+  'pdf-to-epub': { en: ['PDF to EPUB', 'Make .EPUB e-book from PDF'], hi: ['PDF से EPUB', 'Make .EPUB e-book from PDF'] },
+  'pdf-ocr': { en: ['OCR PDF — Read Scanned Text', 'Read text in scanned PDF'], hi: ['OCR PDF — स्कैन टेक्स्ट पढ़ें', 'Read text in scanned PDF'] },
+  'pdf-word-count': { en: ['Count Words in PDF', 'Count words, characters & reading time'], hi: ['PDF में शब्द गिनें', 'Count words, characters & reading time'] },
+  'pdf-edit': { en: ['Edit PDF Online', 'Text, signature, photo, highlight & redact'], hi: ['PDF ऑनलाइन एडिट करें', 'Text, signature, photo, highlight & redact'] },
+  'pdf-sign': { en: ['Sign PDF', 'Sign by drawing, typing or upload'], hi: ['PDF पर हस्ताक्षर करें', 'Sign by drawing, typing or upload'] },
+  'pdf-fill-form': { en: ['Fill PDF Form', 'Fill text, ✓ tick, date & signature'], hi: ['PDF फॉर्म भरें', 'Fill text, ✓ tick, date & signature'] },
+  'pdf-add-image': { en: ['Add Image / Stamp to PDF', 'Place photo, logo or stamp'], hi: ['PDF में फोटो / स्टैंप जोड़ें', 'Place photo, logo or stamp'] },
+  'pdf-highlight': { en: ['PDF Highlighter', 'Highlight text in your colour'], hi: ['PDF हाईलाइटर', 'Highlight text in your colour'] },
+  'pdf-redact': { en: ['PDF Redactor — Hide Private Text', 'Permanently black out private parts'], hi: ['PDF Redactor — निजी टेक्स्ट छिपाएं', 'Permanently black out private parts'] },
+  'pdf-watermark': { en: ['PDF Watermark', 'Marathi/English watermark stamp'], hi: ['PDF वॉटरमार्क', 'Marathi/English watermark stamp'] },
+  'pdf-verify-sign': { en: ['Verify Signed PDF', 'Check signature mark & SHA-256'], hi: ['हस्ताक्षरित PDF जांचें', 'Check signature mark & SHA-256'] },
+  'pdf-contrast': { en: ['PDF Contrast Editor', 'Brighten and darken faded scans'], hi: ['PDF कंट्रास्ट एडिटर', 'Brighten and darken faded scans'] },
+  'pdf-bw': { en: ['PDF to Black & White', 'Grayscale or pure B&W xerox'], hi: ['PDF ब्लैक एंड व्हाइट', 'Grayscale or pure B&W xerox'] },
+  'pdf-rearrange': { en: ['Rearrange PDF Pages', 'Change page order and save'], hi: ['PDF पेज क्रम बदलें', 'Change page order and save'] },
+  'pdf-delete-pages': { en: ['Delete PDF Pages', 'Remove unwanted pages'], hi: ['PDF पेज हटाएं', 'Remove unwanted pages'] },
+  'pdf-rotate-pages': { en: ['Rotate PDF Pages', 'Rotate one or all pages 90°'], hi: ['PDF पेज घुमाएं', 'Rotate one or all pages 90°'] },
+  'pdf-crop': { en: ['Crop PDF Page', 'Trim outer margins'], hi: ['PDF पेज क्रॉप करें', 'Trim outer margins'] },
+  'pdf-crop-image': { en: ['Crop Image from PDF', 'Cut photo from page as PNG'], hi: ['PDF से फोटो क्रॉप करें', 'Cut photo from page as PNG'] },
+  'pdf-page-size': { en: ['Change PDF Page Size', 'A4, Letter, Legal, A3 or A5'], hi: ['PDF पेज साइज़ बदलें', 'A4, Letter, Legal, A3 or A5'] },
+  'pdf-n-up': { en: ['Multiple Pages Per Sheet', '2, 4, 6 or 9 pages on one sheet'], hi: ['एक शीट पर कई पेज', '2, 4, 6 or 9 pages on one sheet'] },
+  'pdf-page-number': { en: ['Add Page Number to PDF', 'Add neat page numbers'], hi: ['PDF में पेज नंबर जोड़ें', 'Add neat page numbers'] },
+  'pdf-bates': { en: ['Bates Numbering PDF', 'Bates numbers for court & legal work'], hi: ['Bates नंबरिंग PDF', 'Bates numbers for court & legal work'] },
+  'pdf-extract-images': { en: ['Extract PDF Images', 'Extract all pages in ZIP'], hi: ['PDF फोटो निकालें', 'Extract all pages in ZIP'] },
+  'pdf-unlock': { en: ['Unlock PDF — Remove Password', 'Open password-locked PDF'], hi: ['PDF अनलॉक — पासवर्ड हटाएं', 'Open password-locked PDF'] },
+  'pdf-protect': { en: ['Protect PDF', 'Read-only flatten security'], hi: ['PDF सुरक्षित करें', 'Read-only flatten security'] },
+  'meesho-label-crop': { en: ['Meesho Label Cropper', '4×6 thermal or 4 labels on A4'], hi: ['Meesho लेबल क्रॉपर', '4×6 thermal or 4 labels on A4'] },
+  'flipkart-label-crop': { en: ['Flipkart Label Cropper', 'Unlimited-size Flipkart labels'], hi: ['Flipkart लेबल क्रॉपर', 'Unlimited-size Flipkart labels'] },
+  'amazon-label-crop': { en: ['Amazon Label Cropper', 'Easy/Self Ship 4×6 + skip invoice'], hi: ['Amazon लेबल क्रॉपर', 'Easy/Self Ship 4×6 + skip invoice'] },
+  'img-compress': { en: ['Compress Image (Batch)', 'JPG/PNG/WEBP + ZIP'], hi: ['फोटो कंप्रेस (बैच)', 'JPG/PNG/WEBP + ZIP'] },
+  'img-convert': { en: ['Image Converter (Batch)', 'PNG ↔ JPG ↔ WEBP'], hi: ['फोटो कन्वर्टर (बैच)', 'PNG ↔ JPG ↔ WEBP'] },
+  'img-crop': { en: ['Image Crop', 'Crop exactly the part you want'], hi: ['फोटो क्रॉप', 'Crop exactly the part you want'] },
+  'img-crop-circle': { en: ['Image Crop Circle', 'Round DP/logo PNG'], hi: ['गोल फोटो क्रॉप', 'Round DP/logo PNG'] },
+  'img-rotate': { en: ['Image Rotate & Flip', 'Rotate 90° or flip'], hi: ['फोटो घुमाएं व पलटें', 'Rotate 90° or flip'] },
+  'img-merge': { en: ['Image Merge / Collage', 'Horizontal, vertical or grid photos'], hi: ['फोटो जोड़ें / कोलाज', 'Horizontal, vertical or grid photos'] },
+  'images-to-gif': { en: ['Images to GIF', 'Create animated .GIF'], hi: ['फोटो से GIF', 'Create animated .GIF'] },
+  'gif-to-images': { en: ['GIF to Images', 'Separate frames into ZIP'], hi: ['GIF से फोटो', 'Separate frames into ZIP'] },
+  'zip-maker': { en: ['ZIP Maker', 'Make one .ZIP of files'], hi: ['ZIP बनाएं', 'Make one .ZIP of files'] },
+  'zip-extractor': { en: ['ZIP Extractor', 'Open & download .ZIP'], hi: ['ZIP खोलें', 'Open & download .ZIP'] },
+  'barcode-generator': { en: ['Barcode Generator', 'CODE128/EAN13 PNG & SVG'], hi: ['बारकोड बनाएं', 'CODE128/EAN13 PNG & SVG'] },
+  'password-generator': { en: ['Password Generator', 'Highly secure random password'], hi: ['पासवर्ड बनाएं', 'Highly secure random password'] },
+  'color-extractor': { en: ['Color Extractor', 'HEX/RGB colour picker from photo'], hi: ['रंग निकालें', 'HEX/RGB colour picker from photo'] },
+};
+
 const CATEGORY_TABS: Array<{ id: ToolCategory; label: string }> = [
   { id: 'all', label: 'सर्व टूल्स' },
   { id: 'crop', label: 'क्रॉपिंग' },
@@ -353,6 +453,7 @@ const CATEGORY_TABS: Array<{ id: ToolCategory; label: string }> = [
 
 const FAVORITES_STORAGE_KEY = 'mauli_favorite_tools_v1';
 const RECENT_STORAGE_KEY = 'mauli_recent_tools_v1';
+const USAGE_STORAGE_KEY = 'mauli_tool_usage_counts_v1';
 const DEFAULT_FAVORITES: DigitalToolType[] = ['doc-scanner', 'pvc-crop', 'passport', 'pdf-compress'];
 
 /** Editors whose controls live in a popup drawer / bottom-sheet
@@ -409,7 +510,16 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
   onRequestToolPayment,
   onResetToolUnlock
 }) => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const L = (mr: string, hi: string, en: string) => (lang === 'en' ? en : lang === 'hi' ? hi : mr);
+  const toolName = (tool: ToolDefinition) => {
+    const loc = TOOL_I18N[tool.id]?.[lang === 'mr' ? 'en' : lang];
+    return lang !== 'mr' && loc?.[0] ? loc[0] : tool.name;
+  };
+  const toolSub = (tool: ToolDefinition) => {
+    const loc = TOOL_I18N[tool.id]?.[lang === 'mr' ? 'en' : lang];
+    return lang !== 'mr' && loc?.[1] ? loc[1] : tool.sub;
+  };
   const [activeTool, setActiveTool] = useState<DigitalToolType>(initialTool);
   const [categoryFilter, setCategoryFilter] = useState<ToolCategory>(initialSection);
   const [searchQuery, setSearchQuery] = useState(initialSearch);
@@ -495,11 +605,20 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
     []
   );
   const [favoriteIds, setFavoriteIds] = useState<DigitalToolType[]>(() =>
-    loadStoredToolIds(FAVORITES_STORAGE_KEY, DEFAULT_FAVORITES, 4)
+    loadStoredToolIds(FAVORITES_STORAGE_KEY, DEFAULT_FAVORITES, 12)
   );
   const [recentIds, setRecentIds] = useState<DigitalToolType[]>(() =>
     loadStoredToolIds(RECENT_STORAGE_KEY, [], 6)
   );
+  const [usageCounts, setUsageCounts] = useState<Record<string, number>>(() => {
+    try {
+      const raw = localStorage.getItem(USAGE_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  });
 
   const sectionLabels: Record<ToolSection, { title: string; subtitle: string }> = {
     crop: { title: t.toolsHub.sections.cropTitle, subtitle: t.toolsHub.sections.cropSub },
@@ -510,6 +629,15 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
   };
 
   const recordRecentTool = useCallback((id: DigitalToolType) => {
+    setUsageCounts((prev) => {
+      const next = { ...prev, [id]: (prev[id] || 0) + 1 };
+      try {
+        localStorage.setItem(USAGE_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage restrictions
+      }
+      return next;
+    });
     setRecentIds((prev) => {
       const next = [id, ...prev.filter((item) => item !== id)].slice(0, 6);
       try {
@@ -650,7 +778,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
       if (categoryFilter !== 'all' && tool.section !== categoryFilter) return false;
       if (!q) return true;
       return (
-        tool.name.toLowerCase().includes(q) ||
+        tool.name.toLowerCase().includes(q) || toolName(tool).toLowerCase().includes(q) ||
         tool.sub.toLowerCase().includes(q) ||
         tool.keywords.includes(q)
       );
@@ -674,8 +802,8 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
       TOOLS_CATALOG.map((item) => ({
         id: item.id,
         sectionLabel: t.toolsHub.tabs[item.section],
-        name: item.name,
-        sub: item.sub,
+        name: toolName(item),
+        sub: toolSub(item),
         keywords: item.keywords,
         fee: getToolFee(item),
         isUnlocked: allToolsUnlocked || Boolean(unlockedTools[item.id])
@@ -685,10 +813,20 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
 
   const recentToolsList = useMemo(
     () =>
-      recentIds
+      [...recentIds]
+        .sort((a, b) => (usageCounts[b] || 0) - (usageCounts[a] || 0))
         .map((id) => TOOLS_CATALOG.find((item) => item.id === id))
         .filter((item): item is ToolDefinition => Boolean(item)),
-    [recentIds]
+    [recentIds, usageCounts]
+  );
+  const mostUsedIds = useMemo(
+    () =>
+      Object.entries(usageCounts)
+        .filter(([, count]) => count >= 3)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6)
+        .map(([id]) => id),
+    [usageCounts]
   );
 
   const favoriteToolsList = useMemo(
@@ -704,7 +842,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
     if (!q) return TOOLS_CATALOG;
     return TOOLS_CATALOG.filter(
       (item) =>
-        item.name.toLowerCase().includes(q) ||
+        item.name.toLowerCase().includes(q) || toolName(item).toLowerCase().includes(q) ||
         item.sub.toLowerCase().includes(q) ||
         item.keywords.includes(q)
     );
@@ -869,7 +1007,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                   className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/15 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Search className="w-3.5 h-3.5 text-amber-300" />
-                  <span>त्वरित शोधा</span>
+                  <span>{L('त्वरित शोधा','तुरंत खोजें','Quick search')}</span>
                   <span className="hidden sm:inline font-mono text-[10px] text-white/60 border border-white/20 rounded px-1.5 py-0.5">
                     Ctrl+K
                   </span>
@@ -931,12 +1069,43 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
             </div>
           </div>
 
+          {favoriteToolsList.length > 0 && !searchQuery.trim() && categoryFilter === 'all' && (
+            <section className="space-y-3">
+              <div className="flex items-center gap-2 text-sm font-extrabold text-slate-700 dark:text-slate-200">
+                <Star className="w-5 h-5 text-amber-500 fill-amber-500" />
+                <span>{L('माझे फेवरेट टूल्स', 'मेरे फेवरेट टूल्स', 'My Favorite tools')}</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                {favoriteToolsList.map((tool) => (
+                  <button
+                    key={`fav-${tool.id}`}
+                    type="button"
+                    onClick={() => openTool(tool.id)}
+                    className="mauli-tool-card studio-tool-card group flex items-center gap-3 p-3.5 min-h-[76px] rounded-[20px] bg-amber-50/70 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-400/30 hover:border-amber-400 transition-all text-left cursor-pointer"
+                  >
+                    <span className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${SECTION_TILE[tool.section]} border flex items-center justify-center shrink-0`}>
+                      <ToolLogoIcon toolId={tool.id} className="w-10 h-10" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-extrabold text-slate-900 dark:text-slate-100 leading-snug">
+                        {toolName(tool)}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        {toolSub(tool)}
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* Recent Used Quick Launch Row (only when operator has real history and no search active) */}
           {recentToolsList.length > 0 && !searchQuery.trim() && categoryFilter === 'all' && (
             <section className="space-y-3">
               <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
                 <Clock className="w-3.5 h-3.5" />
-                <span>अलीकडे वापरलेली टूल्स</span>
+                <span>{L('जास्त वापरलेली टूल्स', 'सबसे ज़्यादा उपयोग किए टूल्स', 'Most used tools')}</span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
                 {recentToolsList.map((tool) => (
@@ -946,13 +1115,13 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                     onClick={() => openTool(tool.id)}
                     className="mauli-tool-card studio-tool-card group flex items-center gap-3 p-3.5 min-h-[64px] rounded-[20px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-orange-400 dark:hover:border-orange-400/70 transition-all text-left cursor-pointer"
                   >
-                    <ToolLogoIcon toolId={tool.id} className="w-8 h-8 shrink-0" />
+                    <span className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${SECTION_TILE[tool.section]} border flex items-center justify-center shrink-0`}><ToolLogoIcon toolId={tool.id} className="w-10 h-10" /></span>
                     <div className="min-w-0 flex-1">
                       <div className="text-[12px] font-bold text-slate-900 dark:text-slate-100 truncate">
-                        {tool.name}
+                        {toolName(tool)}
                       </div>
                       <div className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
-                        {tool.sub}
+                        {toolSub(tool)}
                       </div>
                     </div>
                   </button>
@@ -997,7 +1166,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                             View Forms
                           </div>
                           <div className="text-[11px] text-slate-300 dark:text-slate-800 truncate">
-                            सर्व शासकीय व अर्ज फॉर्म्स पहा
+                            {L('सर्व शासकीय व अर्ज फॉर्म्स पहा','सभी सरकारी व आवेदन फॉर्म देखें','View all government & application forms')}
                           </div>
                         </div>
                         <ArrowRight className="w-4 h-4 text-amber-300 dark:text-slate-950 shrink-0 group-hover:translate-x-0.5 transition-transform" />
@@ -1015,38 +1184,50 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                           <button
                             type="button"
                             onClick={() => openTool(tool.id)}
-                            className="flex-1 flex items-center gap-3.5 p-4 text-left min-w-0 cursor-pointer min-h-[76px]"
+                            className="flex-1 flex items-center gap-4 p-4 text-left min-w-0 cursor-pointer min-h-[96px]"
                           >
-                            <div className="studio-icon-tile w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-50 via-white to-amber-100 dark:from-orange-500/15 dark:via-slate-800 dark:to-amber-500/10 border border-orange-100 dark:border-orange-400/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_10px_22px_-14px_rgba(249,115,22,0.8)] flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105">
-                              <ToolLogoIcon toolId={tool.id} className="w-7 h-7" />
+                            <div className={`studio-icon-tile w-[68px] h-[68px] rounded-[20px] bg-gradient-to-br ${SECTION_TILE[tool.section]} border shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_14px_26px_-14px_rgba(8,20,38,0.55)] flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-110`}>
+                              <ToolLogoIcon toolId={tool.id} className="w-12 h-12" />
                             </div>
                             <div className="min-w-0 flex-1 space-y-0.5">
-                              <div className="text-sm font-extrabold text-slate-900 dark:text-slate-100 truncate">
-                                {tool.name}
+                              <div className="text-[15px] font-extrabold text-slate-900 dark:text-slate-100 leading-snug">
+                                {toolName(tool)}
                               </div>
                               <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                                {tool.sub}
+                                {toolSub(tool)}
                               </div>
-                              {fee > 0 && (
-                                <div className="inline-flex w-fit items-center rounded-full bg-orange-50 dark:bg-orange-500/10 border border-orange-100 dark:border-orange-400/20 px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-orange-700 dark:text-amber-300">
-                                  {isUnlocked ? t.toolsHub.unlocked : `₹${fee}`}
-                                </div>
-                              )}
+                              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                {fee > 0 ? (
+                                  <span className="inline-flex w-fit items-center rounded-full bg-orange-50 dark:bg-orange-500/10 border border-orange-100 dark:border-orange-400/20 px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-orange-700 dark:text-amber-300">
+                                    {isUnlocked ? t.toolsHub.unlocked : `₹${fee}`}
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex w-fit items-center rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-400/20 px-2 py-0.5 text-[11px] font-extrabold text-emerald-700 dark:text-emerald-300">
+                                    {L('मोफत', 'मुफ़्त', 'Free')}
+                                  </span>
+                                )}
+                                {mostUsedIds.includes(tool.id) && (
+                                  <span className="inline-flex w-fit items-center gap-1 rounded-full bg-red-50 dark:bg-red-500/10 border border-red-100 dark:border-red-400/20 px-2 py-0.5 text-[11px] font-extrabold text-red-600 dark:text-red-300">
+                                    <Flame className="w-3.5 h-3.5" />
+                                    {L('जास्त वापरलेले', 'सबसे ज़्यादा उपयोग', 'Most used')}
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </button>
 
                           <button
                             type="button"
                             onClick={() => toggleFavorite(tool.id)}
-                            title={pinned ? 'होम डेस्कवरून काढा' : 'होम डेस्कवर पिन करा'}
-                            aria-label={pinned ? 'होम डेस्कवरून काढा' : 'होम डेस्कवर पिन करा'}
-                            className={`mr-2.5 p-1.5 rounded-lg transition-colors cursor-pointer shrink-0 ${
+                            title={pinned ? L('फेवरेटमधून काढा','फेवरेट से हटाएं','Remove from Favorites') : L('फेवरेटमध्ये जोडा','फेवरेट में जोड़ें','Add to Favorites')}
+                            aria-label={pinned ? L('फेवरेटमधून काढा','फेवरेट से हटाएं','Remove from Favorites') : L('फेवरेटमध्ये जोडा','फेवरेट में जोड़ें','Add to Favorites')}
+                            className={`mr-3 p-2.5 rounded-xl transition-colors cursor-pointer shrink-0 ${
                               pinned
-                                ? 'text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/50'
-                                : 'text-slate-300 dark:text-slate-600 opacity-0 group-hover:opacity-100 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                ? 'text-amber-500 bg-amber-50 dark:bg-amber-950/50'
+                                : 'text-slate-400 dark:text-slate-500 hover:text-amber-500 hover:bg-amber-50 dark:hover:bg-slate-800'
                             }`}
                           >
-                            <Bookmark className={`w-3.5 h-3.5 ${pinned ? 'fill-amber-500' : ''}`} />
+                            <Star className={`w-6 h-6 ${pinned ? 'fill-amber-500' : ''}`} />
                           </button>
                         </div>
                       );
@@ -1103,14 +1284,14 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                     {t.toolsHub.tabs[currentToolMeta.section]} · mauliservices.in
                   </div>
                   <h1 className="text-sm sm:text-base font-bold text-white truncate leading-tight">
-                    {currentToolMeta.name}
+                    {toolName(currentToolMeta)}
                   </h1>
                   <div className="hidden sm:flex items-center gap-2 mt-0.5 min-w-0">
-                    <span className="text-[11px] text-slate-300 truncate">{currentToolMeta.sub}</span>
+                    <span className="text-[11px] text-slate-300 truncate">{toolSub(currentToolMeta)}</span>
                     {currentToolFee > 0 ? (
                       <span className="shrink-0 text-[10px] font-extrabold tabular-nums px-1.5 py-0.5 rounded-full bg-orange-500/20 text-amber-300 border border-orange-400/30">₹{currentToolFee}</span>
                     ) : (
-                      <span className="shrink-0 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">मोफत</span>
+                      <span className="shrink-0 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">{L('मोफत','मुफ़्त','Free')}</span>
                     )}
                   </div>
                 </div>
@@ -1123,10 +1304,10 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                 type="button"
                 onClick={() => setIsPaletteOpen(true)}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-                title="दुसऱ्या टूलवर जा (Ctrl+K)"
+                title={L('दुसऱ्या टूलवर जा (Ctrl+K)','दूसरे टूल पर जाएं (Ctrl+K)','Switch tool (Ctrl+K)')}
               >
                 <Search className="w-3.5 h-3.5 text-amber-300" />
-                <span className="hidden md:inline">टूल बदला</span>
+                <span className="hidden md:inline">{L('टूल बदला','टूल बदलें','Switch tool')}</span>
                 <span className="hidden lg:inline font-mono text-[10px] text-white/60 border border-white/20 rounded px-1">
                   Ctrl+K
                 </span>
@@ -1140,8 +1321,8 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                     ? 'bg-amber-400/20 border-amber-400/50 text-amber-300'
                     : 'bg-white/10 border-white/10 text-slate-200 hover:bg-white/20'
                 }`}
-                title={isCurrentPinned ? 'होम डेस्कवरून काढा' : 'होम डेस्कवर पिन करा'}
-                aria-label={isCurrentPinned ? 'होम डेस्कवरून काढा' : 'होम डेस्कवर पिन करा'}
+                title={isCurrentPinned ? L('फेवरेटमधून काढा','फेवरेट से हटाएं','Remove from Favorites') : L('फेवरेटमध्ये जोडा','फेवरेट में जोड़ें','Add to Favorites')}
+                aria-label={isCurrentPinned ? L('फेवरेटमधून काढा','फेवरेट से हटाएं','Remove from Favorites') : L('फेवरेटमध्ये जोडा','फेवरेट में जोड़ें','Add to Favorites')}
               >
                 <Bookmark className={`w-3.5 h-3.5 ${isCurrentPinned ? 'fill-amber-300' : ''}`} />
               </button>
@@ -1154,27 +1335,27 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                     ? 'bg-gradient-to-r from-orange-500 to-amber-400 text-white shadow-[0_10px_24px_-10px_rgba(249,115,22,0.95)]'
                     : 'bg-white/10 hover:bg-white/20 text-white'
                 }`}
-                title="वापरण्याची सोपी माहिती"
+                title={L('वापरण्याची सोपी माहिती','उपयोग की आसान जानकारी','How to use')}
               >
                 <HelpCircle className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">मार्गदर्शक</span>
+                <span className="hidden sm:inline">{L('मार्गदर्शक','गाइड','Guide')}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsFocusMode((v) => !v)}
                 className="hidden lg:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-                title={isFocusMode ? 'साईडबार पुन्हा दाखवा' : 'फुल स्क्रीन फोकस मोड'}
+                title={isFocusMode ? L('साईडबार पुन्हा दाखवा','साइडबार फिर दिखाएं','Show sidebar again') : L('फुल स्क्रीन फोकस मोड','फुल स्क्रीन फोकस मोड','Full-screen focus mode')}
               >
                 {isFocusMode ? (
                   <>
                     <Minimize2 className="w-3.5 h-3.5 text-amber-300" />
-                    <span>साईडबार</span>
+                    <span>{L('साईडबार','साइडबार','Sidebar')}</span>
                   </>
                 ) : (
                   <>
                     <Maximize2 className="w-3.5 h-3.5 text-amber-300" />
-                    <span>फोकस मोड</span>
+                    <span>{L('फोकस मोड','फोकस मोड','Focus mode')}</span>
                   </>
                 )}
               </button>
@@ -1183,8 +1364,8 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                 type="button"
                 onClick={() => setIsMobileRailOpen((v) => !v)}
                 className="xl:hidden p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-                aria-label="इतर टूल्स"
-                title="इतर टूल्स"
+                aria-label={L('इतर टूल्स','अन्य टूल्स','Other tools')}
+                title={L('इतर टूल्स','अन्य टूल्स','Other tools')}
               >
                 {isMobileRailOpen ? (
                   <PanelLeftClose className="w-4 h-4" />
@@ -1198,9 +1379,9 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
           {/* Studio workflow steps (visual guide to the existing flow) */}
           <div className="studio-steps-strip flex items-center gap-2 sm:gap-3 rounded-[16px] border border-slate-200/80 dark:border-slate-800 bg-white/85 dark:bg-slate-900/85 backdrop-blur px-3 sm:px-4 py-1.5 shadow-[0_16px_38px_-30px_rgba(8,20,38,0.6)]" aria-label="कामाची पद्धत">
             {[
-              { icon: Upload, label: '१ · अपलोड', hint: 'फाईल निवडा' },
-              { icon: SlidersHorizontal, label: '२ · एडिट', hint: 'सेटिंग्ज तपासा' },
-              { icon: Download, label: '३ · डाउनलोड / प्रिंट', hint: 'आउटपुट मिळवा' }
+              { icon: Upload, label: L('१ · अपलोड','१ · अपलोड','1 · Upload'), hint: L('फाईल निवडा','फ़ाइल चुनें','Choose file') },
+              { icon: SlidersHorizontal, label: L('२ · एडिट','२ · एडिट','2 · Edit'), hint: L('सेटिंग्ज तपासा','सेटिंग्स जांचें','Check settings') },
+              { icon: Download, label: L('३ · डाउनलोड / प्रिंट','३ · डाउनलोड / प्रिंट','3 · Download / Print'), hint: L('आउटपुट मिळवा','आउटपुट पाएं','Get output') }
             ].map((step, i) => (
               <React.Fragment key={step.label}>
                 {i > 0 && <span className="h-px flex-1 bg-gradient-to-r from-orange-200 to-amber-200 dark:from-orange-500/30 dark:to-amber-500/30" aria-hidden="true" />}
@@ -1236,7 +1417,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                   type="text"
                   value={railSearch}
                   onChange={(e) => setRailSearch(e.target.value)}
-                  placeholder="इतर टूल शोधा..."
+                  placeholder={L('इतर टूल शोधा...', 'अन्य टूल खोजें...', 'Search other tools...')}
                   className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg border border-slate-200 dark:border-slate-700 focus:outline-none"
                 />
               </div>
@@ -1262,8 +1443,8 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                                 : 'bg-slate-50 dark:bg-slate-800/70 text-slate-800 dark:text-slate-200'
                             }`}
                           >
-                            <ToolLogoIcon toolId={item.id} className="w-5 h-5 shrink-0" />
-                            <span className="truncate">{item.name}</span>
+                            <span className={`w-11 h-11 rounded-xl bg-gradient-to-br ${SECTION_TILE[item.section]} border flex items-center justify-center shrink-0`}><ToolLogoIcon toolId={item.id} className="w-8 h-8" /></span>
+                            <span className="truncate">{toolName(item)}</span>
                           </button>
                         ))}
                       </div>
@@ -1272,7 +1453,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                 })}
                 {railTools.length === 0 && (
                   <div className="px-2 py-4 text-xs text-slate-500 dark:text-slate-400 text-center">
-                    टूल सापडले नाही
+                    {L('टूल सापडले नाही', 'टूल नहीं मिला', 'Tool not found')}
                   </div>
                 )}
               </div>
@@ -1292,7 +1473,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                       type="text"
                       value={railSearch}
                       onChange={(e) => setRailSearch(e.target.value)}
-                      placeholder="या स्टुडिओत शोधा..."
+                      placeholder={L('या स्टुडिओत शोधा...', 'इस स्टूडियो में खोजें...', 'Search in this studio...')}
                       className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-400"
                     />
                   </div>
@@ -1310,7 +1491,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                       <div className="min-w-0 flex-1">
                         <div className="text-xs font-bold leading-tight truncate">View Forms</div>
                         <div className="text-[10.5px] text-slate-300 dark:text-slate-800 leading-tight truncate">
-                          सर्व शासकीय फॉर्म्स पहा
+                          {L('सर्व शासकीय फॉर्म्स पहा','सभी सरकारी फॉर्म देखें','View all government forms')}
                         </div>
                       </div>
                       <ArrowRight className="w-3.5 h-3.5 text-amber-300 dark:text-slate-950 shrink-0" />
@@ -1322,7 +1503,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                     <div className="space-y-1">
                       <div className="px-2 pb-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                         <Bookmark className="w-3 h-3 text-amber-500" />
-                        <span>पिन केलेली टूल्स</span>
+                        <span>{L('पिन केलेली टूल्स', 'पिन किए टूल्स', 'Pinned tools')}</span>
                       </div>
                       {favoriteToolsList.map((item) => {
                         const isActive = item.id === activeTool;
@@ -1337,8 +1518,8 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                                 : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
                             }`}
                           >
-                            <ToolLogoIcon toolId={item.id} className="w-5 h-5 shrink-0" />
-                            <span className="text-xs font-semibold truncate">{item.name}</span>
+                            <span className={`w-11 h-11 rounded-xl bg-gradient-to-br ${SECTION_TILE[item.section]} border flex items-center justify-center shrink-0`}><ToolLogoIcon toolId={item.id} className="w-8 h-8" /></span>
+                            <span className="text-xs font-semibold truncate">{toolName(item)}</span>
                           </button>
                         );
                       })}
@@ -1376,9 +1557,9 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                                     : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
                                 }`}
                               >
-                                <ToolLogoIcon toolId={item.id} className="w-5 h-5 shrink-0" />
+                                <span className={`w-11 h-11 rounded-xl bg-gradient-to-br ${SECTION_TILE[item.section]} border flex items-center justify-center shrink-0`}><ToolLogoIcon toolId={item.id} className="w-8 h-8" /></span>
                                 <div className="min-w-0 flex-1">
-                                  <div className="text-xs font-semibold truncate">{item.name}</div>
+                                  <div className="text-sm font-bold leading-snug">{toolName(item)}</div>
                                 </div>
                               </button>
                             );
@@ -1389,7 +1570,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                   })}
                   {railTools.length === 0 && (
                     <div className="px-2 py-4 text-xs text-slate-500 dark:text-slate-400 text-center">
-                      टूल सापडले नाही
+                      {L('टूल सापडले नाही', 'टूल नहीं मिला', 'Tool not found')}
                     </div>
                   )}
                 </div>
@@ -1402,7 +1583,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                 <div className="bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 rounded-xl px-4 py-2.5 flex items-center gap-2 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>
-                    {currentToolMeta.name} —{' '}
+                    {toolName(currentToolMeta)} —{' '}
                     {allToolsUnlocked ? t.toolsHub.subUnlocked : t.toolsHub.paidUnlocked}
                   </span>
                 </div>
@@ -1419,10 +1600,10 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                     </div>
                     <div className="space-y-1">
                       <h2 className="font-editorial text-xl font-bold text-slate-900 dark:text-white">
-                        {currentToolMeta.name}
+                        {toolName(currentToolMeta)}
                       </h2>
                       <p className="text-sm text-slate-600 dark:text-slate-400">
-                        {currentToolMeta.sub}
+                        {toolSub(currentToolMeta)}
                       </p>
                     </div>
                     <div className="text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
@@ -1431,7 +1612,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                     <button
                       type="button"
                       onClick={() =>
-                        onRequestToolPayment?.(activeTool, currentToolMeta.name, currentToolFee)
+                        onRequestToolPayment?.(activeTool, toolName(currentToolMeta), currentToolFee)
                       }
                       className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 bg-slate-900 dark:bg-amber-400 hover:bg-slate-800 dark:hover:bg-amber-300 text-white dark:text-slate-950 font-bold text-sm rounded-xl transition-colors cursor-pointer"
                     >
@@ -1468,14 +1649,14 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                   className="edit-popup-trigger"
                 >
                   <SlidersHorizontal className="w-5 h-5" />
-                  एडिट करा
+                  {L('एडिट करा','एडिट करें','Edit')}
                 </button>
               )}
               {hasPopupEditor && isEditPopupOpen && (
                 <>
                   <button
                     type="button"
-                    aria-label="एडिट पॅनेल बंद करा"
+                    aria-label={L('एडिट पॅनेल बंद करा','एडिट पैनल बंद करें','Close edit panel')}
                     onClick={() => setIsEditPopupOpen(false)}
                     className="edit-popup-backdrop"
                   />
@@ -1483,7 +1664,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                     ref={editPopupChromeRef}
                     className="edit-popup-chrome"
                     role="dialog"
-                    aria-label="एडिट पॅनेल — ड्रॅग करून हलवा"
+                    aria-label={L('एडिट पॅनेल — ड्रॅग करून हलवा','एडिट पैनल — ड्रैग करके हटाएं','Edit panel — drag to move')}
                     onPointerDown={handleEditPopupPointerDown}
                     onPointerMove={handleEditPopupPointerMove}
                     onPointerUp={handleEditPopupPointerUp}
@@ -1492,15 +1673,15 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                   >
                     <span className="edit-popup-chrome-title">
                       <GripVertical className="w-4 h-4 text-orange-400 shrink-0" />
-                      एडिट पॅनेल
-                      <span className="edit-popup-chrome-sub">{currentToolMeta.name}</span>
-                      <span className="edit-popup-drag-hint">⋮⋮ ड्रॅग करा</span>
+                      {L('एडिट पॅनेल','एडिट पैनल','Edit panel')}
+                      <span className="edit-popup-chrome-sub">{toolName(currentToolMeta)}</span>
+                      <span className="edit-popup-drag-hint">⋮⋮ {L('ड्रॅग करा','ड्रैग करें','Drag')}</span>
                     </span>
                     <button
                       ref={editPopupCloseRef}
                       type="button"
                       onClick={() => setIsEditPopupOpen(false)}
-                      aria-label="बंद करा"
+                      aria-label={L('बंद करा','बंद करें','Close')}
                       className="edit-popup-close"
                     >
                       <X className="w-5 h-5" />
@@ -1513,7 +1694,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
               {nextStepTools.length > 0 && (
                 <div className="studio-next-step bg-gradient-to-r from-white via-orange-50/60 to-white dark:from-slate-900 dark:via-slate-900 dark:to-slate-900 rounded-[22px] border border-orange-100 dark:border-slate-800 shadow-[0_20px_44px_-34px_rgba(249,115,22,0.6)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0">
-                    यानंतर पुढे काय करायचे?
+                    {L('यानंतर पुढे काय करायचे?','इसके बाद क्या करना है?','What would you like to do next?')}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {nextStepTools.map((next) => (
@@ -1523,8 +1704,8 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                         onClick={() => openTool(next.id)}
                         className="group inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 transition-colors cursor-pointer"
                       >
-                        <ToolLogoIcon toolId={next.id} className="w-4 h-4 shrink-0" />
-                        <span>{next.name}</span>
+                        <ToolLogoIcon toolId={next.id} className="w-7 h-7 shrink-0" />
+                        <span>{toolName(next)}</span>
                         <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
                       </button>
                     ))}

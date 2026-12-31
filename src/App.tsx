@@ -7,6 +7,7 @@ import {
   DEFAULT_VILLAGE_PROFILES
 } from './constants/initialData';
 import { Header } from './components/Header';
+import { useLanguage } from './i18n/LanguageContext';
 import { HomePage } from './components/HomePage';
 
 import { CenterTab } from './components/LeftFormTabs/CenterTab';
@@ -168,6 +169,8 @@ const DEFAULT_USER: UserProfile = {
 };
 
 export default function App() {
+  const { lang } = useLanguage();
+  const L = (mr: string, hi: string, en: string) => (lang === 'en' ? en : lang === 'hi' ? hi : mr);
   // Master Admin Settings State
   const [adminSettings, setAdminSettings] = useState<AdminSettings>(() => {
     try {
@@ -1712,27 +1715,27 @@ export default function App() {
                   type="button"
                   onClick={handleGoHome}
                   className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
-                  title="मुख्य पानावर जा"
+                  title={L('मुख्य पानावर जा','मुख्य पेज पर जाएं','Go to home page')}
                 >
                   <ArrowLeft className="w-3.5 h-3.5 text-amber-300" />
-                  <span className="hidden sm:inline">होम</span>
+                  <span className="hidden sm:inline">{L('होम','होम','Home')}</span>
                 </button>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-amber-300/90 font-medium">
                     <span>mauliservices.in</span>
                     <span aria-hidden="true">·</span>
-                    <span>सर्टिफिकेट फॉर्म स्टुडिओ</span>
+                    <span>{L('सर्टिफिकेट फॉर्म स्टुडिओ','सर्टिफिकेट फॉर्म स्टूडियो','Certificate Form Studio')}</span>
                   </div>
                   <h1 className="font-editorial text-base sm:text-lg font-bold text-white truncate leading-tight">
-                    {formData.activeFormCategory === 'ST_CASTE' && 'अनुसूचित जमाती (ST) दाखला संच · ६ पृष्ठे'}
-                    {formData.activeFormCategory === 'OBC_SC_CASTE' && 'OBC / SC / VJNT / SBC संच · ७ पृष्ठे'}
-                    {formData.activeFormCategory === 'INCOME_DECLARATION' && 'उत्पन्नाचा दाखला (प्रपत्र-अ)'}
+                    {formData.activeFormCategory === 'ST_CASTE' && L('अनुसूचित जमाती (ST) दाखला संच · ६ पृष्ठे','अनुसूचित जनजाति (ST) प्रमाणपत्र सेट · ६ पेज','Scheduled Tribe (ST) Certificate Set · 6 pages')}
+                    {formData.activeFormCategory === 'OBC_SC_CASTE' && L('OBC / SC / VJNT / SBC संच · ७ पृष्ठे','OBC / SC / VJNT / SBC सेट · ७ पेज','OBC / SC / VJNT / SBC Set · 7 pages')}
+                    {formData.activeFormCategory === 'INCOME_DECLARATION' && L('उत्पन्नाचा दाखला (प्रपत्र-अ)','आय प्रमाणपत्र (प्रपत्र-अ)','Income Certificate (Form-A)')}
                     {formData.activeFormCategory === 'SELF_DECLARATIONS_16' && formData.activeSelfDeclarationType}
-                    {formData.activeFormCategory === 'PAN_CARD_49A' && 'पॅन कार्ड (PAN) २-पानी फॉर्म'}
-                    {formData.activeFormCategory === 'KRUSHI_FORMS' && `कृषी विभाग संच · ${totalPages} ${totalPages === 1 ? 'पृष्ठ' : 'पृष्ठे'}`}
-                    {formData.activeFormCategory === 'GHARKUL_FORMS' && `घरकुल व ग्रामपंचायत संच · ${totalPages} पृष्ठे`}
-                    {formData.activeFormCategory === 'SHOKSANDESH' && `शोकसंदेश पत्रिका · A4 ${shoksandeshData.orientation === 'landscape' ? 'आडवे' : 'उभे'} (${shoksandeshData.layout})`}
-                    {formData.activeFormCategory === 'RESUME' && 'रेझ्युमे / बायोडाटा मेकर · A4 (+ फोटो)'}
+                    {formData.activeFormCategory === 'PAN_CARD_49A' && L('पॅन कार्ड (PAN) २-पानी फॉर्म','पैन कार्ड (PAN) २-पेज फॉर्म','PAN Card 2-Page Form')}
+                    {formData.activeFormCategory === 'KRUSHI_FORMS' && `${L('कृषी विभाग संच','कृषि विभाग सेट','Agriculture Dept Set')} · ${totalPages} ${L(totalPages === 1 ? 'पृष्ठ' : 'पृष्ठे', 'पेज', totalPages === 1 ? 'page' : 'pages')}`}
+                    {formData.activeFormCategory === 'GHARKUL_FORMS' && `${L('घरकुल व ग्रामपंचायत संच','आवास व ग्राम पंचायत सेट','Housing & Gram Panchayat Set')} · ${totalPages} ${L('पृष्ठे','पेज','pages')}`}
+                    {formData.activeFormCategory === 'SHOKSANDESH' && `${L('शोकसंदेश पत्रिका','शोक संदेश पत्रिका','Condolence Card')} · A4 ${shoksandeshData.orientation === 'landscape' ? L('आडवे','आड़ा','Landscape') : L('उभे','खड़ा','Portrait')} (${shoksandeshData.layout})`}
+                    {formData.activeFormCategory === 'RESUME' && L('रेझ्युमे / बायोडाटा मेकर · A4 (+ फोटो)','रिज्यूमे / बायोडाटा मेकर · A4 (+ फोटो)','Resume / Biodata Maker · A4 (+ Photo)')}
                   </h1>
                 </div>
               </div>
@@ -1741,12 +1744,12 @@ export default function App() {
               <div className="flex items-center gap-1 overflow-x-auto pb-0.5 xl:pb-0">
                 {(
                   [
-                    { id: 'ST_CASTE' as FormCategory, label: 'महसूल / जात' },
-                    { id: 'KRUSHI_FORMS' as FormCategory, label: 'कृषी विभाग' },
-                    { id: 'GHARKUL_FORMS' as FormCategory, label: 'घरकुल संच' },
-                    { id: 'PAN_CARD_49A' as FormCategory, label: 'पॅन कार्ड' },
-                    { id: 'SHOKSANDESH' as FormCategory, label: 'शोकसंदेश' },
-                    { id: 'RESUME' as FormCategory, label: 'रेझ्युमे' }
+                    { id: 'ST_CASTE' as FormCategory, label: L('महसूल / जात','राजस्व / जाति','Revenue / Caste') },
+                    { id: 'KRUSHI_FORMS' as FormCategory, label: L('कृषी विभाग','कृषि विभाग','Agriculture') },
+                    { id: 'GHARKUL_FORMS' as FormCategory, label: L('घरकुल संच','आवास सेट','Housing Set') },
+                    { id: 'PAN_CARD_49A' as FormCategory, label: L('पॅन कार्ड','पैन कार्ड','PAN Card') },
+                    { id: 'SHOKSANDESH' as FormCategory, label: L('शोकसंदेश','शोक संदेश','Condolence') },
+                    { id: 'RESUME' as FormCategory, label: L('रेझ्युमे','रिज्यूमे','Resume') }
                   ]
                 ).map((dept) => {
                   const isDeptActive =
@@ -1783,10 +1786,10 @@ export default function App() {
                       ? 'bg-amber-400 text-slate-950'
                       : 'bg-white/10 hover:bg-white/20 text-white'
                   }`}
-                  title="वापरण्याची सोपी माहिती"
+                  title={L('वापरण्याची सोपी माहिती','उपयोग की आसान जानकारी','How to use')}
                 >
                   <HelpCircle className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">मार्गदर्शक</span>
+                  <span className="hidden sm:inline">{L('मार्गदर्शक','गाइड','Guide')}</span>
                 </button>
                 <button
                   type="button"
@@ -1797,12 +1800,12 @@ export default function App() {
                   {isFormPreviewFocus ? (
                     <>
                       <Columns2 className="w-3.5 h-3.5 text-amber-300" />
-                      <span>स्प्लिट व्ह्यू</span>
+                      <span>{L('स्प्लिट व्ह्यू','स्प्लिट व्यू','Split view')}</span>
                     </>
                   ) : (
                     <>
                       <Maximize2 className="w-3.5 h-3.5 text-amber-300" />
-                      <span>फुल प्रिव्ह्यू</span>
+                      <span>{L('फुल प्रिव्ह्यू','फुल प्रिव्यू','Full preview')}</span>
                     </>
                   )}
                 </button>
@@ -1816,7 +1819,7 @@ export default function App() {
                   title="काम रजिस्टर, पावती, दरपत्रक, चेकलिस्ट व कॅल्क्युलेटर"
                 >
                   <Briefcase className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">सेवा डेस्क प्रो</span>
+                  <span className="hidden sm:inline">{L('सेवा डेस्क प्रो','सेवा डेस्क प्रो','Seva Desk Pro')}</span>
                 </button>
                 <button
                   type="button"
@@ -1836,27 +1839,27 @@ export default function App() {
             <div className="studio-stage-enter shrink-0 rounded-[22px] border border-orange-200 dark:border-orange-500/30 bg-white dark:bg-slate-900 shadow-[0_22px_50px_-34px_rgba(249,115,22,0.65)] p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div className="text-sm font-extrabold text-slate-900 dark:text-white">
-                  २ · आता फॉर्म निवडा
-                  <span className="ml-2 text-xs font-semibold text-slate-500 dark:text-slate-400">विभाग निवडला आहे — फॉर्मवर क्लिक केल्यावरच तो उघडेल</span>
+                  {L('२ · आता फॉर्म निवडा','२ · अब फॉर्म चुनें','2 · Now choose a form')}
+                  <span className="ml-2 text-xs font-semibold text-slate-500 dark:text-slate-400">{L('विभाग निवडला आहे — फॉर्मवर क्लिक केल्यावरच तो उघडेल','विभाग चुना है — फॉर्म पर क्लिक करने पर ही खुलेगा','Department selected — form opens only when clicked')}</span>
                 </div>
                 <button type="button" onClick={() => setPendingDept(null)} className="px-3 py-2 min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">बंद करा</button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                 {(pendingDept === 'ST_CASTE'
                   ? [
-                      { id: 'ST_CASTE' as FormCategory, label: 'ST जात प्रमाणपत्र संच' },
-                      { id: 'OBC_SC_CASTE' as FormCategory, label: 'OBC / SC जात प्रमाणपत्र संच' },
-                      { id: 'INCOME_DECLARATION' as FormCategory, label: 'उत्पन्नाचा दाखला (प्रपत्र-अ)' },
-                      { id: 'SELF_DECLARATIONS_16' as FormCategory, label: 'स्वयं घोषणापत्रे' }
+                      { id: 'ST_CASTE' as FormCategory, label: L('ST जात प्रमाणपत्र संच','ST जाति प्रमाणपत्र सेट','ST Caste Certificate Set') },
+                      { id: 'OBC_SC_CASTE' as FormCategory, label: L('OBC / SC जात प्रमाणपत्र संच','OBC / SC जाति प्रमाणपत्र सेट','OBC / SC Caste Certificate Set') },
+                      { id: 'INCOME_DECLARATION' as FormCategory, label: L('उत्पन्नाचा दाखला (प्रपत्र-अ)','आय प्रमाणपत्र (प्रपत्र-अ)','Income Certificate (Form-A)') },
+                      { id: 'SELF_DECLARATIONS_16' as FormCategory, label: L('स्वयं घोषणापत्रे','स्वयं घोषणापत्र','Self-Declarations') }
                     ]
                   : [
                       {
                         id: pendingDept,
                         label:
-                          pendingDept === 'KRUSHI_FORMS' ? 'कृषी विभाग — हमीपत्र व संमतीपत्र संच' :
-                          pendingDept === 'GHARKUL_FORMS' ? 'घरकुल व ग्रामपंचायत संच' :
-                          pendingDept === 'PAN_CARD_49A' ? 'पॅन कार्ड फॉर्म' :
-                          pendingDept === 'SHOKSANDESH' ? 'शोकसंदेश पत्रिका' : 'रेझ्युमे / बायोडाटा'
+                          pendingDept === 'KRUSHI_FORMS' ? L('कृषी विभाग — हमीपत्र व संमतीपत्र संच','कृषि विभाग — हमीपत्र व सहमति पत्र सेट','Agriculture Dept — Undertaking & Consent Set') :
+                          pendingDept === 'GHARKUL_FORMS' ? L('घरकुल व ग्रामपंचायत संच','आवास व ग्राम पंचायत सेट','Housing & Gram Panchayat Set') :
+                          pendingDept === 'PAN_CARD_49A' ? L('पॅन कार्ड फॉर्म','पैन कार्ड फॉर्म','PAN Card Form') :
+                          pendingDept === 'SHOKSANDESH' ? L('शोकसंदेश पत्रिका','शोक संदेश पत्रिका','Condolence Card') : L('रेझ्युमे / बायोडाटा','रिज्यूमे / बायोडाटा','Resume / Biodata')
                       }
                     ]
                 ).map((f) => (
@@ -1901,7 +1904,7 @@ export default function App() {
                   : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
-              माहिती भरा (Edit)
+              {L('माहिती भरा (Edit)','जानकारी भरें (Edit)','Fill details (Edit)')}
             </button>
             <button
               type="button"
@@ -1912,7 +1915,7 @@ export default function App() {
                   : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
-              थेट प्रिव्ह्यू ({totalPages > 1 ? `${totalPages} पाने` : 'A4'})
+              {L('थेट प्रिव्ह्यू','लाइव प्रिव्यू','Live preview')} ({totalPages > 1 ? `${totalPages} ${L('पाने','पेज','pages')}` : 'A4'})
             </button>
           </div>
 
@@ -2053,7 +2056,7 @@ export default function App() {
                   ) : (
                     <Download className="w-3.5 h-3.5" />
                   )}
-                  <span>PDF डाउनलोड</span>
+                  <span>{L('PDF डाउनलोड','PDF डाउनलोड','Download PDF')}</span>
                 </button>
                 <button
                   type="button"
@@ -2061,7 +2064,7 @@ export default function App() {
                   className="studio-cta inline-flex items-center gap-1.5 px-5 py-2.5 min-h-[44px] bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-white font-extrabold text-xs rounded-xl shadow-[0_16px_34px_-14px_rgba(249,115,22,0.95)] transition-all cursor-pointer whitespace-nowrap"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  <span>{adminSettings.textOverrides.printButtonText || 'प्रिंट करा'}</span>
+                  <span>{adminSettings.textOverrides.printButtonText || L('प्रिंट करा','प्रिंट करें','Print')}</span>
                 </button>
               </div>
             </div>
@@ -2108,7 +2111,7 @@ export default function App() {
                   </div>
                 ) : (
                   <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    थेट A4 प्रिव्ह्यू
+                    {L('थेट A4 प्रिव्ह्यू','लाइव A4 प्रिव्यू','Live A4 preview')}
                   </span>
                 )}
 
