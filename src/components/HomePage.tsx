@@ -32,6 +32,15 @@ import heroStudioImg from '../assets/images/hero_seva_studio_1798293483540.jpg';
 import scanAfterImg from '../assets/images/demo_scan_after_1798293481564.jpg';
 import pvcShowcaseImg from '../assets/images/demo_pvc_showcase_1798293483326.jpg';
 
+const MUSIC_CATEGORIES = [
+  { id: 'marathi', label: 'मराठी', playlistId: 'PLkGET02LBPLoivcaCBvxg2P9lU4eCq-18' },
+  { id: 'hindi', label: 'हिंदी', playlistId: 'PLGgReQE-p_54-GeZA38Ltqg8C52-aYIcj' },
+  { id: 'khandeshi', label: 'खानदेशी', playlistId: 'PL6F93BhDQEMSDKRWsLnZKhItFi-hK2bM-' },
+  { id: 'old-songs', label: 'जुनी गाणी', playlistId: 'PLbN4o30dcPIus5E4Ot8EDIiCpRN7MSXBa' }
+] as const;
+
+type MusicCategoryId = (typeof MUSIC_CATEGORIES)[number]['id'];
+
 type ToolFeeKey = keyof NonNullable<AdminSettings['payment']['toolFees']>;
 
 interface FeaturedToolItem {
@@ -319,6 +328,9 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [activeDept, setActiveDept] = useState<FormDept>('ALL');
   const [selectedForm, setSelectedForm] = useState<FormCategory | null>(null);
+  const [activeMusicCategory, setActiveMusicCategory] = useState<MusicCategoryId>('marathi');
+  const activeMusic =
+    MUSIC_CATEGORIES.find((category) => category.id === activeMusicCategory) ?? MUSIC_CATEGORIES[0];
   const krushiInfoRef = useRef<HTMLDivElement | null>(null);
 
   // Krushi (agriculture) forms ONLY: a single click/tap must stay on the
@@ -1287,12 +1299,31 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="rounded-[24px] border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-[0_18px_44px_-32px_rgba(8,20,38,0.55)]">
           <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">🎵 {L('गाणी ऐका', 'गाने सुनें', 'Listen to music')}</h2>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 mb-3">
-            {L('नवीन मराठी गाणी — YouTube वरून पूर्ण गाणी थेट इथेच ऐका, फक्त preview नाही.', 'नए मराठी गाने — YouTube से पूरे गाने सीधे यहीं सुनें, सिर्फ preview नहीं।', 'New Marathi songs — play full songs right here via YouTube, not just previews.')}
+            {L('आवडीची category निवडा — YouTube वरून पूर्ण गाणी थेट इथेच ऐका, फक्त preview नाही.', 'पसंदीदा category चुनें — YouTube से पूरे गाने सीधे यहीं सुनें, सिर्फ preview नहीं।', 'Pick a category — play full songs right here via YouTube, not just previews.')}
           </p>
+          <div className="flex flex-wrap gap-1.5 mb-3" role="tablist" aria-label={L('गाण्यांची category', 'गानों की category', 'Music category')}>
+            {MUSIC_CATEGORIES.map((category) => (
+              <button
+                key={category.id}
+                type="button"
+                role="tab"
+                aria-selected={activeMusicCategory === category.id}
+                onClick={() => setActiveMusicCategory(category.id)}
+                className={`rounded-full px-3 py-1.5 text-xs sm:text-sm font-bold border transition-colors ${
+                  activeMusicCategory === category.id
+                    ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white'
+                    : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-700'
+                }`}
+              >
+                {category.label}
+              </button>
+            ))}
+          </div>
           <div className="w-full aspect-video overflow-hidden rounded-2xl bg-black">
             <iframe
-              title="YouTube नवीन मराठी गाणी playlist"
-              src="https://www.youtube-nocookie.com/embed/videoseries?list=PLkGET02LBPLoivcaCBvxg2P9lU4eCq-18"
+              key={activeMusic.id}
+              title={`YouTube ${activeMusic.label} playlist`}
+              src={`https://www.youtube-nocookie.com/embed/videoseries?list=${activeMusic.playlistId}`}
               width="100%"
               height="100%"
               loading="lazy"
