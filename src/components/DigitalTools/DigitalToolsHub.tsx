@@ -149,7 +149,8 @@ export type DigitalToolType =
   | 'font-converter'
   | 'festival-poster-maker';
 
-type ToolSection = 'seva' | 'photo' | 'creative' | 'pdf' | 'image' | 'utility';
+type ToolSection = 'crop' | 'image' | 'pdf' | 'design' | 'smart';
+const SECTION_ORDER: ToolSection[] = ['crop', 'image', 'pdf', 'design', 'smart'];
 type ToolCategory = 'all' | ToolSection;
 type ToolFeeKey = keyof NonNullable<AdminSettings['payment']['toolFees']>;
 
@@ -193,27 +194,27 @@ const SECTION_META: Record<
     tabActive: string;
   }
 > = {
-  seva: {
-    title: 'Essential आणि सेवा केंद्र टूल्स',
-    subtitle: 'PVC कार्ड, स्कॅनर, पासपोर्ट फोटो, बिल व शासकीय मसुदे',
+  crop: {
+    title: 'क्रॉपिंग टूल्स',
+    subtitle: 'डॉक्युमेंट, PVC, फोटो व लेबल क्रॉप',
     barColor: 'bg-blue-600',
     headerTint: 'bg-blue-50/80 dark:bg-blue-950/30 border-blue-200/80 dark:border-blue-800/60',
     pedestal: 'bg-blue-50 dark:bg-blue-950/50',
     cardHover: 'hover:border-blue-400 dark:hover:border-blue-500 hover:bg-blue-50/30 hover:shadow-lg',
     tabActive: 'bg-blue-600 text-white'
   },
-  photo: {
-    title: 'Photo Print आणि स्मार्ट फोटो टूल्स',
-    subtitle: 'बॅकग्राउंड रिमूव्ह, नोटरी फोटो, जॉईंट फोटो व 4×6 प्रिंट शीट',
+  image: {
+    title: 'इमेज एडिटिंग टूल्स',
+    subtitle: 'पासपोर्ट फोटो, बॅकग्राउंड, सही व फोटो प्रिंट',
     barColor: 'bg-emerald-600',
     headerTint: 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200/80 dark:border-emerald-800/60',
     pedestal: 'bg-emerald-50 dark:bg-emerald-950/50',
     cardHover: 'hover:border-emerald-400 dark:hover:border-emerald-500 hover:bg-emerald-50/30 hover:shadow-lg',
     tabActive: 'bg-emerald-600 text-white'
   },
-  creative: {
-    title: 'Creative Design स्टुडिओ',
-    subtitle: 'बायोडेटा, रेझ्युमे CV, ID कार्ड, अर्ज व दुकान पोस्टर',
+  design: {
+    title: 'डिझाईन टूल्स',
+    subtitle: 'पोस्टर, निमंत्रण, बायोडेटा, रेझ्युमे व ID कार्ड',
     barColor: 'bg-purple-600',
     headerTint: 'bg-purple-50/80 dark:bg-purple-950/30 border-purple-200/80 dark:border-purple-800/60',
     pedestal: 'bg-purple-50 dark:bg-purple-950/50',
@@ -221,26 +222,17 @@ const SECTION_META: Record<
     tabActive: 'bg-purple-600 text-white'
   },
   pdf: {
-    title: 'Smart PDF टूल्स',
-    subtitle: 'कॉम्प्रेस KB, मर्ज, स्प्लिट, क्रॉप, वॉटरमार्क व अनलॉक',
+    title: 'PDF टूल्स',
+    subtitle: 'कॉम्प्रेस, मर्ज, स्प्लिट, कन्व्हर्ट व वॉटरमार्क',
     barColor: 'bg-orange-500',
     headerTint: 'bg-orange-50/85 dark:bg-orange-950/30 border-orange-200/80 dark:border-orange-800/60',
     pedestal: 'bg-orange-50 dark:bg-orange-950/50',
     cardHover: 'hover:border-orange-400 dark:hover:border-orange-500 hover:bg-orange-50/30 hover:shadow-lg',
     tabActive: 'bg-orange-500 text-white'
   },
-  image: {
-    title: 'Image एडिट व कन्व्हर्ट टूल्स',
-    subtitle: 'बॅच कॉम्प्रेस, फॉरमॅट बदल, क्रॉप, सर्कल व कोलाज',
-    barColor: 'bg-sky-600',
-    headerTint: 'bg-sky-50/80 dark:bg-sky-950/30 border-sky-200/80 dark:border-sky-800/60',
-    pedestal: 'bg-sky-50 dark:bg-sky-950/50',
-    cardHover: 'hover:border-sky-400 dark:hover:border-sky-500 hover:bg-sky-50/30 hover:shadow-lg',
-    tabActive: 'bg-sky-600 text-white'
-  },
-  utility: {
-    title: 'GIF, ZIP व युटिलिटी टूल्स',
-    subtitle: 'ट्रान्सलेटर, कॅल्क्युलेटर्स, मराठी टायपिंग, बारकोड व ZIP',
+  smart: {
+    title: 'स्मार्ट टूल्स / सेवा डेस्क',
+    subtitle: 'पेमेंट QR, बिल, कॅशबुक, टोकन व सरकारी मसुदे',
     barColor: 'bg-amber-500',
     headerTint: 'bg-amber-50/85 dark:bg-amber-950/30 border-amber-200/80 dark:border-amber-800/60',
     pedestal: 'bg-amber-50 dark:bg-amber-950/50',
@@ -251,36 +243,36 @@ const SECTION_META: Record<
 
 const TOOLS_CATALOG: ToolDefinition[] = [
   // Essential & Seva
-  { id: 'doc-scanner', section: 'seva', name: 'AI Document Crop / Scanner', sub: 'ऑटो सरळ, ID Front-Back व A4', keywords: 'ai document crop scanner camscanner xerox aadhaar id front back a4 straighten deskew', feeKey: 'docScannerFee' },
-  { id: 'pvc-crop', section: 'seva', name: 'PVC Auto Crop', sub: 'Front व Back स्मार्ट कार्ड', keywords: 'pvc auto crop aadhar pan voter id card', feeKey: 'pvcCropFee' },
-  { id: 'passport', section: 'seva', name: 'Passport Photo', sub: '4×6 व A4 फोटो शीट', keywords: 'passport photo sheet print', feeKey: 'passportFee' },
-  { id: 'photo-resizer', section: 'seva', name: 'Photo Crop & Resize', sub: 'Pixels व अचूक KB फिक्सर', keywords: 'photo crop resize kb fixer', feeKey: 'photoResizerFee' },
-  { id: 'payment-qr-maker', section: 'seva', name: 'Payment Lock QR', sub: 'फिक्स रक्कम UPI QR स्टँडी', keywords: 'payment lock qr upi phonepe gpay paytm', feeKey: 'photoPrintFee' },
-  { id: 'document-album', section: 'seva', name: 'Document Album', sub: 'सर्व कागदपत्रे एक PDF अल्बम', keywords: 'document album pdf print pack', feeKey: 'photoPrintFee' },
-  { id: 'gov-draft-suite', section: 'seva', name: 'सरकारी मसुदे (Domicile/EWS)', sub: 'रहिवासी, NCL, भाडेकरार व ७/१२', keywords: 'domicile ews ncl non creamy layer rent agreement farmer satbara pikvima varas', feeKey: 'creativeStudioFee' },
-  { id: 'bill-receipt-maker', section: 'seva', name: 'Bill / पावती मेकर', sub: 'GST / Non-GST ग्राहक बिल PDF', keywords: 'bill receipt invoice gst paavti shop csc', feeKey: 'creativeStudioFee' },
-  { id: 'rate-card-maker', section: 'seva', name: 'सेवा दरपत्रक पोस्टर', sub: 'दुकानाचे A4 रेट कार्ड PNG', keywords: 'rate card poster darpatrak shop price list', feeKey: 'creativeStudioFee' },
-  { id: 'bond-paper-printer', section: 'seva', name: 'बॉण्ड पेपर प्रिंट सेटअप', sub: '₹१०० / ₹५०० / ई-स्टॅम्प कॅलिब्रेशन', keywords: 'bond stamp paper 100 500 e-stamp affidavit print setup calibration', feeKey: 'creativeStudioFee' },
-  { id: 'daily-cashbook', section: 'seva', name: 'स्मार्ट दैनिक कॅशबुक', sub: 'उत्पन्न, खर्च, उधारी वही व WhatsApp', keywords: 'daily cashbook udhar khata ledger account hisob whatsapp', feeKey: 'utilitiesFee' },
-  { id: 'gov-complaint-pack', section: 'seva', name: 'RTI व तक्रार अर्ज संच', sub: 'RTI, पोलीस गहाळ, वीजबिल व बँक KYC', keywords: 'rti complaint police missing lost document msedcl vijbil bank kyc', feeKey: 'creativeStudioFee' },
-  { id: 'envelope-token-printer', section: 'seva', name: 'टपाल पाकीट व टोकन स्लिप', sub: 'DL/A5 लेबल व ग्राहक जॉब पावती', keywords: 'envelope label post token job slip receipt customer', feeKey: 'creativeStudioFee' },
+  { id: 'doc-scanner', section: 'crop', name: 'AI Document Crop / Scanner', sub: 'ऑटो सरळ, ID Front-Back व A4', keywords: 'ai document crop scanner camscanner xerox aadhaar id front back a4 straighten deskew', feeKey: 'docScannerFee' },
+  { id: 'pvc-crop', section: 'crop', name: 'PVC Auto Crop', sub: 'Front व Back स्मार्ट कार्ड', keywords: 'pvc auto crop aadhar pan voter id card', feeKey: 'pvcCropFee' },
+  { id: 'passport', section: 'image', name: 'Passport Photo', sub: '4×6 व A4 फोटो शीट', keywords: 'passport photo sheet print', feeKey: 'passportFee' },
+  { id: 'photo-resizer', section: 'crop', name: 'Photo Crop & Resize', sub: 'Pixels व अचूक KB फिक्सर', keywords: 'photo crop resize kb fixer', feeKey: 'photoResizerFee' },
+  { id: 'payment-qr-maker', section: 'smart', name: 'Payment Lock QR', sub: 'फिक्स रक्कम UPI QR स्टँडी', keywords: 'payment lock qr upi phonepe gpay paytm', feeKey: 'photoPrintFee' },
+  { id: 'document-album', section: 'smart', name: 'Document Album', sub: 'सर्व कागदपत्रे एक PDF अल्बम', keywords: 'document album pdf print pack', feeKey: 'photoPrintFee' },
+  { id: 'gov-draft-suite', section: 'smart', name: 'सरकारी मसुदे (Domicile/EWS)', sub: 'रहिवासी, NCL, भाडेकरार व ७/१२', keywords: 'domicile ews ncl non creamy layer rent agreement farmer satbara pikvima varas', feeKey: 'creativeStudioFee' },
+  { id: 'bill-receipt-maker', section: 'smart', name: 'Bill / पावती मेकर', sub: 'GST / Non-GST ग्राहक बिल PDF', keywords: 'bill receipt invoice gst paavti shop csc', feeKey: 'creativeStudioFee' },
+  { id: 'rate-card-maker', section: 'smart', name: 'सेवा दरपत्रक पोस्टर', sub: 'दुकानाचे A4 रेट कार्ड PNG', keywords: 'rate card poster darpatrak shop price list', feeKey: 'creativeStudioFee' },
+  { id: 'bond-paper-printer', section: 'smart', name: 'बॉण्ड पेपर प्रिंट सेटअप', sub: '₹१०० / ₹५०० / ई-स्टॅम्प कॅलिब्रेशन', keywords: 'bond stamp paper 100 500 e-stamp affidavit print setup calibration', feeKey: 'creativeStudioFee' },
+  { id: 'daily-cashbook', section: 'smart', name: 'स्मार्ट दैनिक कॅशबुक', sub: 'उत्पन्न, खर्च, उधारी वही व WhatsApp', keywords: 'daily cashbook udhar khata ledger account hisob whatsapp', feeKey: 'utilitiesFee' },
+  { id: 'gov-complaint-pack', section: 'smart', name: 'RTI व तक्रार अर्ज संच', sub: 'RTI, पोलीस गहाळ, वीजबिल व बँक KYC', keywords: 'rti complaint police missing lost document msedcl vijbil bank kyc', feeKey: 'creativeStudioFee' },
+  { id: 'envelope-token-printer', section: 'smart', name: 'टपाल पाकीट व टोकन स्लिप', sub: 'DL/A5 लेबल व ग्राहक जॉब पावती', keywords: 'envelope label post token job slip receipt customer', feeKey: 'creativeStudioFee' },
 
   // Photo Print Tools
-  { id: 'bg-remover', section: 'photo', name: 'Remove BG', sub: 'White / Blue / Transparent', keywords: 'remove bg background eraser', feeKey: 'bgRemoverFee' },
-  { id: 'photo-print-sheet', section: 'photo', name: '4×6 व A4 Photo Print', sub: '4×6 on A4 कट-लाईन्ससह', keywords: 'a4 photo print 4x6 photos on a4 sheet', feeKey: 'photoPrintFee' },
-  { id: 'notary-photo', section: 'photo', name: 'Notary Photo Maker', sub: 'गोल नोटरी स्टॅम्प व तारीख', keywords: 'notary photo maker stamp attested', feeKey: 'photoPrintFee' },
-  { id: 'joint-photo', section: 'photo', name: 'Joint Photo Maker', sub: 'पती-पत्नी / कुटुंब २-फोटो', keywords: 'joint photo maker couple family kyc pf', feeKey: 'photoPrintFee' },
-  { id: 'photo-sig-joiner', section: 'photo', name: 'Photo & Signature Join', sub: 'नाव-तारीख DOP व सही', keywords: 'photo signature dop name date joiner', feeKey: 'photoSigJoinerFee' },
-  { id: 'signature-cleaner', section: 'photo', name: 'स्वाक्षरी व ठसा क्लीनर', sub: 'Transparent PNG व PAN/SSC KB', keywords: 'signature thumb cleaner transparent png pan mahadbt ssc police bharati sahi', feeKey: 'photoSigJoinerFee' },
+  { id: 'bg-remover', section: 'image', name: 'Remove BG', sub: 'White / Blue / Transparent', keywords: 'remove bg background eraser', feeKey: 'bgRemoverFee' },
+  { id: 'photo-print-sheet', section: 'image', name: '4×6 व A4 Photo Print', sub: '4×6 on A4 कट-लाईन्ससह', keywords: 'a4 photo print 4x6 photos on a4 sheet', feeKey: 'photoPrintFee' },
+  { id: 'notary-photo', section: 'image', name: 'Notary Photo Maker', sub: 'गोल नोटरी स्टॅम्प व तारीख', keywords: 'notary photo maker stamp attested', feeKey: 'photoPrintFee' },
+  { id: 'joint-photo', section: 'image', name: 'Joint Photo Maker', sub: 'पती-पत्नी / कुटुंब २-फोटो', keywords: 'joint photo maker couple family kyc pf', feeKey: 'photoPrintFee' },
+  { id: 'photo-sig-joiner', section: 'image', name: 'Photo & Signature Join', sub: 'नाव-तारीख DOP व सही', keywords: 'photo signature dop name date joiner', feeKey: 'photoSigJoinerFee' },
+  { id: 'signature-cleaner', section: 'image', name: 'स्वाक्षरी व ठसा क्लीनर', sub: 'Transparent PNG व PAN/SSC KB', keywords: 'signature thumb cleaner transparent png pan mahadbt ssc police bharati sahi', feeKey: 'photoSigJoinerFee' },
 
   // Creative Design Studio
-  { id: 'invitation-maker', section: 'creative', name: 'रंगीत निमंत्रण पत्रिका', sub: 'लग्न, वाढदिवस, बारसे व वास्तूशांती', keywords: 'lagna patrika invitation card wedding birthday engagement naming vastu satyanarayan marathi colorful', feeKey: 'creativeStudioFee' },
-  { id: 'resume-maker', section: 'creative', name: 'Pro Resume Maker', sub: '२-कॉलम ATS-फ्रेंडली CV PDF', keywords: 'resume cv maker biodata job', feeKey: 'creativeStudioFee' },
-  { id: 'marriage-biodata', section: 'creative', name: 'Marriage Biodata', sub: 'फोटो व बॉर्डरसह विवाह परिचय', keywords: 'marriage biodata maker vivah marathi', feeKey: 'creativeStudioFee' },
-  { id: 'id-card-maker', section: 'creative', name: 'Pro ID Maker', sub: 'CR80 PVC ओळखपत्र तयार', keywords: 'pro id card maker school employee', feeKey: 'creativeStudioFee' },
-  { id: 'application-maker', section: 'creative', name: 'Application Maker', sub: 'तयार मराठी शासकीय अर्ज', keywords: 'application maker arj leave bank ration', feeKey: 'creativeStudioFee' },
-  { id: 'poster-maker', section: 'creative', name: 'Shop Poster Maker', sub: 'दुकानाचे प्रमोशन व WhatsApp पोस्टर', keywords: 'shop poster promotion banner maker', feeKey: 'creativeStudioFee' },
-  { id: 'festival-poster-maker', section: 'creative', name: 'सण व ऑफर पोस्टर मेकर', sub: 'दिवाळी, गुढीपाडवा, जयंती व ऑफर', keywords: 'festival offer poster diwali gudhipadwa shivjayanti ambedkar ganesh whatsapp status banner shop', feeKey: 'creativeStudioFee' },
+  { id: 'invitation-maker', section: 'design', name: 'रंगीत निमंत्रण पत्रिका', sub: 'लग्न, वाढदिवस, बारसे व वास्तूशांती', keywords: 'lagna patrika invitation card wedding birthday engagement naming vastu satyanarayan marathi colorful', feeKey: 'creativeStudioFee' },
+  { id: 'resume-maker', section: 'design', name: 'Pro Resume Maker', sub: '२-कॉलम ATS-फ्रेंडली CV PDF', keywords: 'resume cv maker biodata job', feeKey: 'creativeStudioFee' },
+  { id: 'marriage-biodata', section: 'design', name: 'Marriage Biodata', sub: 'फोटो व बॉर्डरसह विवाह परिचय', keywords: 'marriage biodata maker vivah marathi', feeKey: 'creativeStudioFee' },
+  { id: 'id-card-maker', section: 'design', name: 'Pro ID Maker', sub: 'CR80 PVC ओळखपत्र तयार', keywords: 'pro id card maker school employee', feeKey: 'creativeStudioFee' },
+  { id: 'application-maker', section: 'smart', name: 'Application Maker', sub: 'तयार मराठी शासकीय अर्ज', keywords: 'application maker arj leave bank ration', feeKey: 'creativeStudioFee' },
+  { id: 'poster-maker', section: 'design', name: 'Shop Poster Maker', sub: 'दुकानाचे प्रमोशन व WhatsApp पोस्टर', keywords: 'shop poster promotion banner maker', feeKey: 'creativeStudioFee' },
+  { id: 'festival-poster-maker', section: 'design', name: 'सण व ऑफर पोस्टर मेकर', sub: 'दिवाळी, गुढीपाडवा, जयंती व ऑफर', keywords: 'festival offer poster diwali gudhipadwa shivjayanti ambedkar ganesh whatsapp status banner shop', feeKey: 'creativeStudioFee' },
 
   // Smart PDF Tools — Pro+ Suite
   { id: 'pdf-compress', section: 'pdf', name: 'Compress PDF (Pro+)', sub: '20KB ते 10MB + Keeps Text सर्व एकाच टूलमध्ये', keywords: 'compress pdf keeps text reduce resize kb mb 20kb 25kb 30kb 40kb 50kb 100kb 150kb 200kb 250kb 300kb 400kb 500kb 1mb 2mb 3mb 4mb 5mb 10mb mahadbt', feeKey: 'pdfCompressFee' },
@@ -314,8 +306,8 @@ const TOOLS_CATALOG: ToolDefinition[] = [
   { id: 'pdf-rearrange', section: 'pdf', name: 'Rearrange PDF Pages', sub: 'पानांचा क्रम बदला व सेव्ह करा', keywords: 'rearrange reorder organize pdf pages', feeKey: 'pdfProFee' },
   { id: 'pdf-delete-pages', section: 'pdf', name: 'Delete PDF Pages', sub: 'नको असलेली पाने काढून टाका', keywords: 'delete remove pdf pages', feeKey: 'pdfProFee' },
   { id: 'pdf-rotate-pages', section: 'pdf', name: 'Rotate PDF Pages', sub: 'एकच किंवा सर्व पाने 90° फिरवा', keywords: 'rotate turn pdf pages 90 180', feeKey: 'pdfProFee' },
-  { id: 'pdf-crop', section: 'pdf', name: 'Crop PDF Page', sub: 'बाहेरील मार्जिन कट करा', keywords: 'crop pdf page trim margin single', feeKey: 'pdfProFee' },
-  { id: 'pdf-crop-image', section: 'pdf', name: 'Crop Image from PDF', sub: 'पानातून फोटो कट करून PNG घ्या', keywords: 'crop image picture from pdf cut png', feeKey: 'pdfProFee' },
+  { id: 'pdf-crop', section: 'crop', name: 'Crop PDF Page', sub: 'बाहेरील मार्जिन कट करा', keywords: 'crop pdf page trim margin single', feeKey: 'pdfProFee' },
+  { id: 'pdf-crop-image', section: 'crop', name: 'Crop Image from PDF', sub: 'पानातून फोटो कट करून PNG घ्या', keywords: 'crop image picture from pdf cut png', feeKey: 'pdfProFee' },
   { id: 'pdf-page-size', section: 'pdf', name: 'Change PDF Page Size', sub: 'A4, Letter, Legal, A3 किंवा A5', keywords: 'change pdf page size a4 letter legal a3 a5', feeKey: 'pdfProFee' },
   { id: 'pdf-n-up', section: 'pdf', name: 'Multiple Pages Per Sheet', sub: '2, 4, 6 किंवा 9 पाने एका शीटवर', keywords: 'multiple pages per sheet 2 pages n-up print', feeKey: 'pdfProFee' },
   { id: 'pdf-page-number', section: 'pdf', name: 'Add Page Number', sub: 'सुबक पान क्रमांक जोडा', keywords: 'add page number pdf style position', feeKey: 'pdfProFee' },
@@ -323,41 +315,40 @@ const TOOLS_CATALOG: ToolDefinition[] = [
   { id: 'pdf-extract-images', section: 'pdf', name: 'Extract PDF Images', sub: 'सर्व पाने ZIP मध्ये काढा', keywords: 'extract pdf images zip', feeKey: 'pdfProFee' },
   { id: 'pdf-unlock', section: 'pdf', name: 'Unlock PDF', sub: 'पासवर्डने लॉक PDF उघडा', keywords: 'unlock pdf remove password aadhar', feeKey: 'pdfProFee' },
   { id: 'pdf-protect', section: 'pdf', name: 'Protect PDF', sub: 'रीड-ओन्ली फ्लॅटन सुरक्षा', keywords: 'protect pdf password flatten secure', feeKey: 'pdfProFee' },
-  { id: 'meesho-label-crop', section: 'pdf', name: 'Meesho Label Cropper', sub: '4×6 थर्मल किंवा A4 वर ४ लेबल्स', keywords: 'meesho shipping label cropper thermal 4x6 a4', feeKey: 'pdfProFee' },
-  { id: 'flipkart-label-crop', section: 'pdf', name: 'Flipkart Label Cropper', sub: 'अमर्यादित साईज Flipkart लेबल्स', keywords: 'flipkart shipping label cropper thermal 4x6 a4', feeKey: 'pdfProFee' },
-  { id: 'amazon-label-crop', section: 'pdf', name: 'Amazon Label Cropper', sub: 'Easy/Self Ship 4×6 + इनव्हॉईस वगळा', keywords: 'amazon easy ship self ship label cropper 4x6 invoice', feeKey: 'pdfProFee' },
+  { id: 'meesho-label-crop', section: 'crop', name: 'Meesho Label Cropper', sub: '4×6 थर्मल किंवा A4 वर ४ लेबल्स', keywords: 'meesho shipping label cropper thermal 4x6 a4', feeKey: 'pdfProFee' },
+  { id: 'flipkart-label-crop', section: 'crop', name: 'Flipkart Label Cropper', sub: 'अमर्यादित साईज Flipkart लेबल्स', keywords: 'flipkart shipping label cropper thermal 4x6 a4', feeKey: 'pdfProFee' },
+  { id: 'amazon-label-crop', section: 'crop', name: 'Amazon Label Cropper', sub: 'Easy/Self Ship 4×6 + इनव्हॉईस वगळा', keywords: 'amazon easy ship self ship label cropper 4x6 invoice', feeKey: 'pdfProFee' },
 
   // Image Tools
   { id: 'img-compress', section: 'image', name: 'Compress Image (बॅच)', sub: 'JPG/PNG/WEBP + ZIP', keywords: 'compress image jpg png jpeg webp batch', feeKey: 'imageProFee' },
   { id: 'img-convert', section: 'image', name: 'Image Converter (बॅच)', sub: 'PNG ↔ JPG ↔ WEBP', keywords: 'image converter png to jpg jpg to png webp', feeKey: 'imageProFee' },
-  { id: 'img-crop', section: 'image', name: 'Image Crop', sub: 'हवा तेवढा भाग क्रॉप करा', keywords: 'image crop cut', feeKey: 'imageProFee' },
-  { id: 'img-crop-circle', section: 'image', name: 'Image Crop Circle', sub: 'गोल DP/लोगो PNG बनवा', keywords: 'image crop circle round avatar', feeKey: 'imageProFee' },
+  { id: 'img-crop', section: 'crop', name: 'Image Crop', sub: 'हवा तेवढा भाग क्रॉप करा', keywords: 'image crop cut', feeKey: 'imageProFee' },
+  { id: 'img-crop-circle', section: 'crop', name: 'Image Crop Circle', sub: 'गोल DP/लोगो PNG बनवा', keywords: 'image crop circle round avatar', feeKey: 'imageProFee' },
   { id: 'img-rotate', section: 'image', name: 'Image Rotate & Flip', sub: '90° फिरवा किंवा उलटा करा', keywords: 'image rotate flip angle', feeKey: 'imageProFee' },
   { id: 'img-merge', section: 'image', name: 'Image Merge / Collage', sub: 'आडवे, उभे किंवा ग्रिड फोटो', keywords: 'image merge collage join', feeKey: 'imageProFee' },
 
   // GIF, ZIP & Utility Tools
-  { id: 'images-to-gif', section: 'utility', name: 'Images to GIF', sub: 'अॅनिमेटेड .GIF तयार करा', keywords: 'images to gif animation', feeKey: 'utilitiesFee' },
-  { id: 'gif-to-images', section: 'utility', name: 'GIF to Images', sub: 'फ्रेम्स वेगळ्या करून ZIP', keywords: 'gif to images frames zip', feeKey: 'utilitiesFee' },
-  { id: 'zip-maker', section: 'utility', name: 'ZIP Maker', sub: 'फाईल्सची एक .ZIP बनवा', keywords: 'zip maker archive compress', feeKey: 'utilitiesFee' },
-  { id: 'zip-extractor', section: 'utility', name: 'ZIP Extractor', sub: '.ZIP उघडून डाउनलोड करा', keywords: 'zip extractor unzip open', feeKey: 'utilitiesFee' },
-  { id: 'barcode-generator', section: 'utility', name: 'Barcode Generator', sub: 'CODE128/EAN13 PNG & SVG', keywords: 'barcode generator code128 ean13', feeKey: 'utilitiesFee' },
-  { id: 'password-generator', section: 'utility', name: 'Password Generator', sub: 'अतिसुरक्षित रँडम पासवर्ड', keywords: 'password generator secure random', feeKey: 'utilitiesFee' },
-  { id: 'color-extractor', section: 'utility', name: 'Color Extractor', sub: 'फोटोतील HEX/RGB रंग पिकर', keywords: 'color extractor palette hex rgb', feeKey: 'utilitiesFee' },
-  { id: 'ai-translator', section: 'utility', name: 'AI मराठी↔इंग्रजी भाषांतर', sub: 'अर्ज सुधारणा व शासकीय भाषा', keywords: 'ai translate marathi english polish grammar', feeKey: 'utilitiesFee' },
-  { id: 'smart-calculators', section: 'utility', name: 'स्मार्ट कॅल्क्युलेटर्स', sub: 'वय, गुंठे-एकर व व्याज/EMI', keywords: 'age dob calculator land guntha acre hectare bigha interest emi', feeKey: 'utilitiesFee' },
-  { id: 'form-checklist-validator', section: 'utility', name: 'चेकलिस्ट व Validator', sub: 'PAN/आधार/IFSC तपासणी', keywords: 'checklist validator pan aadhaar ifsc mobile pincode verify', feeKey: 'utilitiesFee' },
-  { id: 'marathi-typing-tool', section: 'utility', name: 'मराठी टायपिंग पॅड', sub: 'इंग्रजी → मराठी युनिकोड', keywords: 'marathi typing phonetic unicode manglish word', feeKey: 'utilitiesFee' },
-  { id: 'font-converter', section: 'utility', name: 'मराठी फॉन्ट कन्व्हर्टर', sub: 'KrutiDev / ShreeLipi ↔ Unicode', keywords: 'font converter krutidev shreelipi unicode devlys ism marathi hindi mangal dtp', feeKey: 'utilitiesFee' }
+  { id: 'images-to-gif', section: 'image', name: 'Images to GIF', sub: 'अॅनिमेटेड .GIF तयार करा', keywords: 'images to gif animation', feeKey: 'utilitiesFee' },
+  { id: 'gif-to-images', section: 'image', name: 'GIF to Images', sub: 'फ्रेम्स वेगळ्या करून ZIP', keywords: 'gif to images frames zip', feeKey: 'utilitiesFee' },
+  { id: 'zip-maker', section: 'smart', name: 'ZIP Maker', sub: 'फाईल्सची एक .ZIP बनवा', keywords: 'zip maker archive compress', feeKey: 'utilitiesFee' },
+  { id: 'zip-extractor', section: 'smart', name: 'ZIP Extractor', sub: '.ZIP उघडून डाउनलोड करा', keywords: 'zip extractor unzip open', feeKey: 'utilitiesFee' },
+  { id: 'barcode-generator', section: 'smart', name: 'Barcode Generator', sub: 'CODE128/EAN13 PNG & SVG', keywords: 'barcode generator code128 ean13', feeKey: 'utilitiesFee' },
+  { id: 'password-generator', section: 'smart', name: 'Password Generator', sub: 'अतिसुरक्षित रँडम पासवर्ड', keywords: 'password generator secure random', feeKey: 'utilitiesFee' },
+  { id: 'color-extractor', section: 'image', name: 'Color Extractor', sub: 'फोटोतील HEX/RGB रंग पिकर', keywords: 'color extractor palette hex rgb', feeKey: 'utilitiesFee' },
+  { id: 'ai-translator', section: 'smart', name: 'AI मराठी↔इंग्रजी भाषांतर', sub: 'अर्ज सुधारणा व शासकीय भाषा', keywords: 'ai translate marathi english polish grammar', feeKey: 'utilitiesFee' },
+  { id: 'smart-calculators', section: 'smart', name: 'स्मार्ट कॅल्क्युलेटर्स', sub: 'वय, गुंठे-एकर व व्याज/EMI', keywords: 'age dob calculator land guntha acre hectare bigha interest emi', feeKey: 'utilitiesFee' },
+  { id: 'form-checklist-validator', section: 'smart', name: 'चेकलिस्ट व Validator', sub: 'PAN/आधार/IFSC तपासणी', keywords: 'checklist validator pan aadhaar ifsc mobile pincode verify', feeKey: 'utilitiesFee' },
+  { id: 'marathi-typing-tool', section: 'smart', name: 'मराठी टायपिंग पॅड', sub: 'इंग्रजी → मराठी युनिकोड', keywords: 'marathi typing phonetic unicode manglish word', feeKey: 'utilitiesFee' },
+  { id: 'font-converter', section: 'smart', name: 'मराठी फॉन्ट कन्व्हर्टर', sub: 'KrutiDev / ShreeLipi ↔ Unicode', keywords: 'font converter krutidev shreelipi unicode devlys ism marathi hindi mangal dtp', feeKey: 'utilitiesFee' }
 ];
 
 const CATEGORY_TABS: Array<{ id: ToolCategory; label: string }> = [
   { id: 'all', label: 'सर्व टूल्स' },
-  { id: 'seva', label: 'सेवा केंद्र' },
-  { id: 'photo', label: 'फोटो प्रिंट' },
-  { id: 'creative', label: 'डिझाइन स्टुडिओ' },
-  { id: 'pdf', label: 'Smart PDF' },
-  { id: 'image', label: 'इमेज टूल्स' },
-  { id: 'utility', label: 'GIF / ZIP / इतर' }
+  { id: 'crop', label: 'क्रॉपिंग' },
+  { id: 'image', label: 'इमेज एडिटिंग' },
+  { id: 'pdf', label: 'PDF टूल्स' },
+  { id: 'design', label: 'डिझाईन' },
+  { id: 'smart', label: 'स्मार्ट टूल्स' }
 ];
 
 const FAVORITES_STORAGE_KEY = 'mauli_favorite_tools_v1';
@@ -511,12 +502,11 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
   );
 
   const sectionLabels: Record<ToolSection, { title: string; subtitle: string }> = {
-    seva: { title: t.toolsHub.sections.sevaTitle, subtitle: t.toolsHub.sections.sevaSub },
-    photo: { title: t.toolsHub.sections.photoTitle, subtitle: t.toolsHub.sections.photoSub },
-    creative: { title: t.toolsHub.sections.creativeTitle, subtitle: t.toolsHub.sections.creativeSub },
-    pdf: { title: t.toolsHub.sections.pdfTitle, subtitle: t.toolsHub.sections.pdfSub },
+    crop: { title: t.toolsHub.sections.cropTitle, subtitle: t.toolsHub.sections.cropSub },
     image: { title: t.toolsHub.sections.imageTitle, subtitle: t.toolsHub.sections.imageSub },
-    utility: { title: t.toolsHub.sections.utilityTitle, subtitle: t.toolsHub.sections.utilitySub }
+    pdf: { title: t.toolsHub.sections.pdfTitle, subtitle: t.toolsHub.sections.pdfSub },
+    design: { title: t.toolsHub.sections.designTitle, subtitle: t.toolsHub.sections.designSub },
+    smart: { title: t.toolsHub.sections.smartTitle, subtitle: t.toolsHub.sections.smartSub }
   };
 
   const recordRecentTool = useCallback((id: DigitalToolType) => {
@@ -669,7 +659,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
 
   const sectionsToRender: ToolSection[] =
     categoryFilter === 'all'
-      ? ['seva', 'photo', 'creative', 'pdf', 'image', 'utility']
+      ? SECTION_ORDER
       : [categoryFilter];
 
   const currentToolMeta = TOOLS_CATALOG.find((item) => item.id === activeTool) || TOOLS_CATALOG[0];
@@ -711,16 +701,14 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
 
   const railTools = useMemo(() => {
     const q = railSearch.trim().toLowerCase();
-    if (!q) {
-      return TOOLS_CATALOG.filter((item) => item.section === currentToolMeta.section);
-    }
+    if (!q) return TOOLS_CATALOG;
     return TOOLS_CATALOG.filter(
       (item) =>
         item.name.toLowerCase().includes(q) ||
         item.sub.toLowerCase().includes(q) ||
         item.keywords.includes(q)
-    ).slice(0, 20);
-  }, [currentToolMeta.section, railSearch]);
+    );
+  }, [railSearch]);
 
   const nextStepTools = useMemo(() => {
     const mapped = NEXT_STEP_MAP[activeTool];
@@ -995,7 +983,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-                    {sec === 'seva' && onBackToForms && !searchQuery.trim() && (
+                    {sec === 'smart' && onBackToForms && !searchQuery.trim() && (
                       <button
                         type="button"
                         onClick={onBackToForms}
@@ -1252,22 +1240,41 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                   className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg border border-slate-200 dark:border-slate-700 focus:outline-none"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-1.5 max-h-56 overflow-y-auto">
-                {railTools.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => openTool(item.id)}
-                    className={`flex items-center gap-2 p-2 rounded-lg text-left text-xs font-semibold cursor-pointer ${
-                      item.id === activeTool
-                        ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950'
-                        : 'bg-slate-50 dark:bg-slate-800/70 text-slate-800 dark:text-slate-200'
-                    }`}
-                  >
-                    <ToolLogoIcon toolId={item.id} className="w-5 h-5 shrink-0" />
-                    <span className="truncate">{item.name}</span>
-                  </button>
-                ))}
+              <div className="max-h-72 overflow-y-auto space-y-3">
+                {SECTION_ORDER.map((sec) => {
+                  const items = railTools.filter((item) => item.section === sec);
+                  if (!items.length) return null;
+                  return (
+                    <div key={sec} className="space-y-1.5">
+                      <div className="px-1 text-[11px] font-bold text-slate-500 dark:text-slate-400 flex items-center justify-between">
+                        <span>{sectionLabels[sec].title}</span>
+                        <span className="tabular-nums">{items.length}</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {items.map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => openTool(item.id)}
+                            className={`flex items-center gap-2 p-2 rounded-lg text-left text-xs font-semibold cursor-pointer ${
+                              item.id === activeTool
+                                ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950'
+                                : 'bg-slate-50 dark:bg-slate-800/70 text-slate-800 dark:text-slate-200'
+                            }`}
+                          >
+                            <ToolLogoIcon toolId={item.id} className="w-5 h-5 shrink-0" />
+                            <span className="truncate">{item.name}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+                {railTools.length === 0 && (
+                  <div className="px-2 py-4 text-xs text-slate-500 dark:text-slate-400 text-center">
+                    टूल सापडले नाही
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -1338,79 +1345,53 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                     </div>
                   )}
 
-                  {/* Same-Category / Search Results */}
-                  <div className="space-y-1">
-                    <div className="px-2 pb-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 flex items-center justify-between">
-                      <span>
-                        {railSearch.trim()
-                          ? 'शोध परिणाम'
-                          : t.toolsHub.tabs[currentToolMeta.section]}
-                      </span>
-                      <span className="tabular-nums">{railTools.length}</span>
-                    </div>
-                    {railTools.map((item) => {
-                      const isActive = item.id === activeTool;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => openTool(item.id)}
-                          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-colors cursor-pointer ${
-                            isActive
-                              ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950'
-                              : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-                          }`}
-                        >
-                          <ToolLogoIcon toolId={item.id} className="w-5 h-5 shrink-0" />
-                          <div className="min-w-0 flex-1">
-                            <div className="text-xs font-semibold truncate">{item.name}</div>
-                          </div>
-                        </button>
-                      );
-                    })}
-                    {railTools.length === 0 && (
-                      <div className="px-2 py-4 text-xs text-slate-500 dark:text-slate-400 text-center">
-                        टूल सापडले नाही
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Quick Switch Category Links */}
-                  <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-1">
-                    <div className="px-2 pb-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                      इतर विभाग
-                    </div>
-                    <div className="grid grid-cols-2 gap-1">
-                      {(['seva', 'photo', 'creative', 'pdf', 'image', 'utility'] as ToolSection[]).map(
-                        (sec) => (
-                          <button
-                            key={sec}
-                            type="button"
-                            onClick={() => {
-                              setCategoryFilter(sec);
-                              setShowWorkspace(false);
-                            }}
-                            className={`px-2 py-1.5 rounded-md text-[11px] font-semibold text-left truncate transition-colors cursor-pointer ${
-                              sec === currentToolMeta.section
-                                ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white'
-                                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60'
-                            }`}
-                          >
-                            {t.toolsHub.tabs[sec]}
-                          </button>
-                        )
-                      )}
-                    </div>
-                    {onBackToForms && (
-                      <button
-                        type="button"
-                        onClick={onBackToForms}
-                        className="w-full mt-2 px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer text-center"
+                  {/* Grouped Category Sections — each section only its own tool type */}
+                  {SECTION_ORDER.map((sec) => {
+                    const items = railTools.filter((item) => item.section === sec);
+                    if (!items.length) return null;
+                    return (
+                      <details
+                        key={sec}
+                        open={Boolean(railSearch.trim()) || sec === currentToolMeta.section}
+                        className="space-y-1 group"
                       >
-                        {t.toolsHub.formsBtn}
-                      </button>
-                    )}
-                  </div>
+                        <summary className="px-2 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 flex items-center justify-between cursor-pointer list-none hover:bg-slate-100 dark:hover:bg-slate-800 [&::-webkit-details-marker]:hidden">
+                          <span className="flex items-center gap-1">
+                            <ChevronRight className="w-3 h-3 transition-transform group-open:rotate-90" />
+                            {sectionLabels[sec].title}
+                          </span>
+                          <span className="tabular-nums">{items.length}</span>
+                        </summary>
+                        <div className="space-y-0.5">
+                          {items.map((item) => {
+                            const isActive = item.id === activeTool;
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => openTool(item.id)}
+                                className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-colors cursor-pointer ${
+                                  isActive
+                                    ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950'
+                                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                }`}
+                              >
+                                <ToolLogoIcon toolId={item.id} className="w-5 h-5 shrink-0" />
+                                <div className="min-w-0 flex-1">
+                                  <div className="text-xs font-semibold truncate">{item.name}</div>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </details>
+                    );
+                  })}
+                  {railTools.length === 0 && (
+                    <div className="px-2 py-4 text-xs text-slate-500 dark:text-slate-400 text-center">
+                      टूल सापडले नाही
+                    </div>
+                  )}
                 </div>
               </aside>
             )}

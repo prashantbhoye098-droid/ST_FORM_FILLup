@@ -413,7 +413,7 @@ export default function App() {
   const [activeToolToOpen, setActiveToolToOpen] = useState<DigitalToolType>('pvc-crop');
   const [toolsOpenDirectly, setToolsOpenDirectly] = useState<boolean>(false);
   const [toolsInitialSearch, setToolsInitialSearch] = useState<string>('');
-  const [toolsInitialSection, setToolsInitialSection] = useState<'all' | 'seva' | 'photo' | 'creative' | 'pdf' | 'image' | 'utility'>('all');
+  const [toolsInitialSection, setToolsInitialSection] = useState<'all' | 'crop' | 'image' | 'pdf' | 'design' | 'smart'>('all');
   const [activeView, setActiveView] = useState<'home' | 'workspace'>('home');
   const [mobileWorkspacePane, setMobileWorkspacePane] = useState<'edit' | 'preview'>('edit');
   // Two-step department flow: 1) pick department tab, 2) pick a form to open it.
@@ -469,7 +469,7 @@ export default function App() {
   };
 
   const handleOpenToolsHub = (
-    section: 'all' | 'seva' | 'photo' | 'creative' | 'pdf' | 'image' | 'utility' = 'all',
+    section: 'all' | 'crop' | 'image' | 'pdf' | 'design' | 'smart' = 'all',
     search: string = ''
   ) => {
     setToolsInitialSection(section);

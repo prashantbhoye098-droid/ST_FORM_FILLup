@@ -61,7 +61,7 @@ interface HomePageProps {
   hasActiveSubscription?: boolean;
   onOpenCustomerPortal?: () => void;
   onOpenToolsHub: (
-    section?: 'all' | 'seva' | 'photo' | 'creative' | 'pdf' | 'image' | 'utility',
+    section?: 'all' | 'crop' | 'image' | 'pdf' | 'design' | 'smart',
     search?: string
   ) => void;
   onOpenSpecificTool: (toolId: DigitalToolType) => void;
