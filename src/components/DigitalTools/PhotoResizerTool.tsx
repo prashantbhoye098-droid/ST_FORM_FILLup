@@ -151,25 +151,6 @@ export const PhotoResizerTool: React.FC = () => {
       <div className="studio-editor-grid grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Controls */}
         <div className="studio-control-panel lg:col-span-4 space-y-3">
-          <SmartUploadZone
-            variant="compact"
-            accent="sky"
-            icon={<Scaling className="w-5 h-5" />}
-            title="रिझाईझ करण्यासाठी फोटो निवडा"
-            subtitle="अचूक Pixels व KB मर्यादेनुसार (20–500 KB) फोटो तयार करा."
-            formats="JPG · PNG · WEBP · ड्रॅग-अँड-ड्रॉप"
-            buttonLabel={photoSrc ? 'फोटो बदला' : 'फोटो निवडा'}
-            fileSummary={
-              originalWidth > 0
-                ? `${originalWidth} × ${originalHeight} px · ${originalKb} KB`
-                : undefined
-            }
-            accept="image/*"
-            onFiles={(files) => {
-              if (files[0]) processPhotoFile(files[0]);
-            }}
-            onInputChange={handleFileUpload}
-          />
 
           {/* Quick Presets */}
           <div className="border border-slate-200 rounded-xl p-4 bg-slate-50 space-y-2.5">
@@ -298,6 +279,28 @@ export const PhotoResizerTool: React.FC = () => {
 
         {/* Live Preview */}
         <div className="studio-preview-stage lg:col-span-8 flex flex-col items-center justify-center p-4 bg-slate-900 rounded-xl min-h-[240px] lg:min-h-[380px] border border-slate-800">
+            <div className="studio-preview-upload">
+          <SmartUploadZone
+            variant="compact"
+            accent="sky"
+            icon={<Scaling className="w-5 h-5" />}
+            title="रिझाईझ करण्यासाठी फोटो निवडा"
+            subtitle="अचूक Pixels व KB मर्यादेनुसार (20–500 KB) फोटो तयार करा."
+            formats="JPG · PNG · WEBP · ड्रॅग-अँड-ड्रॉप"
+            buttonLabel={photoSrc ? 'फोटो बदला' : 'फोटो निवडा'}
+            fileSummary={
+              originalWidth > 0
+                ? `${originalWidth} × ${originalHeight} px · ${originalKb} KB`
+                : undefined
+            }
+            accept="image/*"
+            onFiles={(files) => {
+              if (files[0]) processPhotoFile(files[0]);
+            }}
+            onInputChange={handleFileUpload}
+          />
+            </div>
+
           {processedDataUrl ? (
             <div className="space-y-4 text-center max-w-md w-full">
               <div className="flex items-center justify-between text-xs font-mono text-slate-300 bg-slate-800 p-2.5 rounded-lg border border-slate-700">

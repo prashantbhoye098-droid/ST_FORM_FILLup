@@ -377,25 +377,6 @@ export const PdfCompressorTool: React.FC<PdfCompressorToolProps> = ({
         {/* Controls */}
         <div className="studio-control-panel lg:col-span-4 space-y-3">
           {/* Drag & Drop Upload */}
-          <SmartUploadZone
-            variant="compact"
-            accent="emerald"
-            icon={<FileArchive className="w-5 h-5" />}
-            title="PDF फाईल निवडा किंवा येथे टाका"
-            subtitle="MahaDBT, पोलीस भरती, नोकरी व ई-मेल साठी अचूक KB मध्ये कॉम्प्रेस करा."
-            formats="PDF · ड्रॅग-अँड-ड्रॉप सपोर्ट"
-            buttonLabel={sourceFile ? 'PDF बदला' : 'PDF निवडा'}
-            fileSummary={
-              sourceFile
-                ? `${sourceFile.name} · ${formatBytes(originalSizeBytes)} · ${pageCount} पाने`
-                : undefined
-            }
-            accept="application/pdf"
-            onFiles={(files) => {
-              if (files[0]) void ingestFile(files[0]);
-            }}
-            onInputChange={handleFileUpload}
-          />
 
           {/* Inline Password Box */}
           {needsPassword && (
@@ -610,6 +591,28 @@ export const PdfCompressorTool: React.FC<PdfCompressorToolProps> = ({
 
         {/* Right: Results & Side-by-Side Comparison */}
         <div className="studio-preview-stage lg:col-span-8 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-800 p-4 flex flex-col justify-center min-h-[260px] lg:min-h-[380px]">
+            <div className="studio-preview-upload">
+          <SmartUploadZone
+            variant="compact"
+            accent="emerald"
+            icon={<FileArchive className="w-5 h-5" />}
+            title="PDF फाईल निवडा किंवा येथे टाका"
+            subtitle="MahaDBT, पोलीस भरती, नोकरी व ई-मेल साठी अचूक KB मध्ये कॉम्प्रेस करा."
+            formats="PDF · ड्रॅग-अँड-ड्रॉप सपोर्ट"
+            buttonLabel={sourceFile ? 'PDF बदला' : 'PDF निवडा'}
+            fileSummary={
+              sourceFile
+                ? `${sourceFile.name} · ${formatBytes(originalSizeBytes)} · ${pageCount} पाने`
+                : undefined
+            }
+            accept="application/pdf"
+            onFiles={(files) => {
+              if (files[0]) void ingestFile(files[0]);
+            }}
+            onInputChange={handleFileUpload}
+          />
+            </div>
+
           {compressedBytes ? (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-700">

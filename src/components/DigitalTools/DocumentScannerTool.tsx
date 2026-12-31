@@ -1551,18 +1551,6 @@ export const DocumentScannerTool: React.FC = () => {
         <div className="studio-editor-grid p-2.5 sm:p-3 grid grid-cols-1 lg:grid-cols-12 gap-3">
           {/* Left Controls */}
           <div className="studio-control-panel lg:col-span-4 space-y-2.5">
-            <SmartUploadZone
-              variant="compact"
-              accent="indigo"
-              icon={<ScanLine className="w-5 h-5" />}
-              title={t.scanner.uploadTitle}
-              subtitle={t.scanner.uploadHint}
-              formats="JPG · PNG · WEBP · ड्रॅग-अँड-ड्रॉप"
-              buttonLabel={rawSourceSrc ? 'फोटो बदला' : 'फोटो निवडा'}
-              fileSummary={fileName || undefined}
-              accept="image/*"
-              onInputChange={handleUpload}
-            />
 
             {rawSourceSrc && (
               <div className="space-y-2">
@@ -1811,6 +1799,21 @@ export const DocumentScannerTool: React.FC = () => {
 
           {/* Right Canvas + OCR */}
           <div className="studio-preview-stage lg:col-span-8 space-y-3">
+            <div className="studio-preview-upload">
+            <SmartUploadZone
+              variant="compact"
+              accent="indigo"
+              icon={<ScanLine className="w-5 h-5" />}
+              title={t.scanner.uploadTitle}
+              subtitle={t.scanner.uploadHint}
+              formats="JPG · PNG · WEBP · ड्रॅग-अँड-ड्रॉप"
+              buttonLabel={rawSourceSrc ? 'फोटो बदला' : 'फोटो निवडा'}
+              fileSummary={fileName || undefined}
+              accept="image/*"
+              onInputChange={handleUpload}
+            />
+            </div>
+
             {!isCropping && outputSrc && (
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2">
@@ -1976,84 +1979,6 @@ export const DocumentScannerTool: React.FC = () => {
         <div className="studio-editor-grid p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Left Controls */}
           <div className="studio-control-panel lg:col-span-4 space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              {(['front', 'back'] as const).map((side) => {
-                const state = side === 'front' ? idFront : idBack;
-                const label = side === 'front' ? 'पुढची बाजू (Front)' : 'मागची बाजू (Back)';
-                return (
-                  <div
-                    key={side}
-                    className={`rounded-xl border-2 border-dashed p-2.5 flex flex-col gap-2 ${
-                      state ? 'border-indigo-400 bg-indigo-50/40' : 'border-slate-300 bg-slate-50'
-                    }`}
-                  >
-                    <div className="text-[11px] font-extrabold text-slate-800 text-center">{label}</div>
-                    {state ? (
-                      <>
-                        <div className="bg-white rounded-lg border border-slate-200 p-1 h-24 flex items-center justify-center overflow-hidden">
-                          <img src={state.outputSrc} alt={label} className="max-h-full max-w-full object-contain" />
-                        </div>
-                        <div className="grid grid-cols-2 gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleAutoStraightenIdSide(side)}
-                            className="py-1 px-1 bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold rounded flex items-center justify-center gap-0.5 cursor-pointer"
-                          >
-                            <Wand2 className="w-3 h-3" /> ऑटो
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openIdCornerCrop(side)}
-                            className="py-1 px-1 bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-[10px] font-bold rounded flex items-center justify-center gap-0.5 cursor-pointer"
-                          >
-                            <Crop className="w-3 h-3" /> ४-कोन
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const setter = side === 'front' ? setIdFront : setIdBack;
-                              setter((prev) => (prev ? { ...prev, rotateDeg: (prev.rotateDeg + 90) % 360 } : prev));
-                            }}
-                            className="py-1 px-1 bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-[10px] font-bold rounded flex items-center justify-center gap-0.5 cursor-pointer"
-                          >
-                            <RotateCw className="w-3 h-3" /> 90°
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (idCroppingSide === side) setIdCroppingSide(null);
-                              if (side === 'front') setIdFront(null);
-                              else setIdBack(null);
-                            }}
-                            className="py-1 px-1 bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-[10px] font-bold rounded flex items-center justify-center gap-0.5 cursor-pointer"
-                          >
-                            <Trash2 className="w-3 h-3" /> काढा
-                          </button>
-                        </div>
-                        <label className="text-center text-[10px] font-bold text-indigo-700 hover:underline cursor-pointer">
-                          दुसरा फोटो निवडा
-                          <input type="file" accept="image/*" onChange={(e) => handleIdSideInput(e, side)} className="hidden" />
-                        </label>
-                      </>
-                    ) : (
-                      <label className="h-32 flex flex-col items-center justify-center text-center cursor-pointer rounded-lg hover:bg-white/70 transition">
-                        <Upload className="w-5 h-5 text-indigo-600 mb-1" />
-                        <span className="text-[11px] font-bold text-slate-700">फोटो अपलोड करा</span>
-                        <span className="text-[10px] text-slate-500 mt-0.5">आपोआप सरळ होईल</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          multiple
-                          onChange={(e) => handleIdSideInput(e, side)}
-                          className="hidden"
-                        />
-                      </label>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
             {(idFront || idBack) && (
               <button
                 type="button"
@@ -2242,6 +2167,86 @@ export const DocumentScannerTool: React.FC = () => {
 
           {/* Right Live A4 Preview or 4-Corner Cropper */}
           <div className="studio-preview-stage lg:col-span-8 flex flex-col items-center">
+            <div className="studio-preview-upload">
+            <div className="grid grid-cols-2 gap-3">
+              {(['front', 'back'] as const).map((side) => {
+                const state = side === 'front' ? idFront : idBack;
+                const label = side === 'front' ? 'पुढची बाजू (Front)' : 'मागची बाजू (Back)';
+                return (
+                  <div
+                    key={side}
+                    className={`rounded-xl border-2 border-dashed p-2.5 flex flex-col gap-2 ${
+                      state ? 'border-indigo-400 bg-indigo-50/40' : 'border-slate-300 bg-slate-50'
+                    }`}
+                  >
+                    <div className="text-[11px] font-extrabold text-slate-800 text-center">{label}</div>
+                    {state ? (
+                      <>
+                        <div className="bg-white rounded-lg border border-slate-200 p-1 h-24 flex items-center justify-center overflow-hidden">
+                          <img src={state.outputSrc} alt={label} className="max-h-full max-w-full object-contain" />
+                        </div>
+                        <div className="grid grid-cols-2 gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleAutoStraightenIdSide(side)}
+                            className="py-1 px-1 bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold rounded flex items-center justify-center gap-0.5 cursor-pointer"
+                          >
+                            <Wand2 className="w-3 h-3" /> ऑटो
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openIdCornerCrop(side)}
+                            className="py-1 px-1 bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-[10px] font-bold rounded flex items-center justify-center gap-0.5 cursor-pointer"
+                          >
+                            <Crop className="w-3 h-3" /> ४-कोन
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const setter = side === 'front' ? setIdFront : setIdBack;
+                              setter((prev) => (prev ? { ...prev, rotateDeg: (prev.rotateDeg + 90) % 360 } : prev));
+                            }}
+                            className="py-1 px-1 bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-[10px] font-bold rounded flex items-center justify-center gap-0.5 cursor-pointer"
+                          >
+                            <RotateCw className="w-3 h-3" /> 90°
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (idCroppingSide === side) setIdCroppingSide(null);
+                              if (side === 'front') setIdFront(null);
+                              else setIdBack(null);
+                            }}
+                            className="py-1 px-1 bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-[10px] font-bold rounded flex items-center justify-center gap-0.5 cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" /> काढा
+                          </button>
+                        </div>
+                        <label className="text-center text-[10px] font-bold text-indigo-700 hover:underline cursor-pointer">
+                          दुसरा फोटो निवडा
+                          <input type="file" accept="image/*" onChange={(e) => handleIdSideInput(e, side)} className="hidden" />
+                        </label>
+                      </>
+                    ) : (
+                      <label className="h-32 flex flex-col items-center justify-center text-center cursor-pointer rounded-lg hover:bg-white/70 transition">
+                        <Upload className="w-5 h-5 text-indigo-600 mb-1" />
+                        <span className="text-[11px] font-bold text-slate-700">फोटो अपलोड करा</span>
+                        <span className="text-[10px] text-slate-500 mt-0.5">आपोआप सरळ होईल</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          onChange={(e) => handleIdSideInput(e, side)}
+                          className="hidden"
+                        />
+                      </label>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            </div>
+
             <div className="w-full mb-2 flex items-center justify-between text-xs text-slate-600">
               <span className="font-bold">
                 {idCroppingSide
@@ -2351,12 +2356,6 @@ export const DocumentScannerTool: React.FC = () => {
         <div className="studio-editor-grid p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Left Queue & Layout */}
           <div className="studio-control-panel lg:col-span-4 space-y-3">
-            <label className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-emerald-400 hover:border-emerald-600 rounded-xl cursor-pointer bg-emerald-50/50 text-center">
-              <Upload className="w-5 h-5 text-emerald-600 mb-1" />
-              <span className="text-xs font-bold text-emerald-950">एकाच वेळी अनेक फोटो जोडा (ऑटो सरळ)</span>
-              <span className="text-[11px] text-emerald-700 mt-0.5">JPG, PNG, WEBP — सर्व पाने आपोआप सरळ व स्वच्छ होतील</span>
-              <input type="file" accept="image/*" multiple onChange={handleBatchUploadToA4} className="hidden" />
-            </label>
 
             <div className="space-y-2">
               <div className="text-xs font-bold text-slate-900">एका A4 पानावर किती कागदपत्रे?</div>
@@ -2485,6 +2484,15 @@ export const DocumentScannerTool: React.FC = () => {
 
           {/* Right Live A4 Sheet Preview */}
           <div className="studio-preview-stage lg:col-span-8 flex flex-col items-center">
+            <div className="studio-preview-upload">
+            <label className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-emerald-400 hover:border-emerald-600 rounded-xl cursor-pointer bg-emerald-50/50 text-center">
+              <Upload className="w-5 h-5 text-emerald-600 mb-1" />
+              <span className="text-xs font-bold text-emerald-950">एकाच वेळी अनेक फोटो जोडा (ऑटो सरळ)</span>
+              <span className="text-[11px] text-emerald-700 mt-0.5">JPG, PNG, WEBP — सर्व पाने आपोआप सरळ व स्वच्छ होतील</span>
+              <input type="file" accept="image/*" multiple onChange={handleBatchUploadToA4} className="hidden" />
+            </label>
+            </div>
+
             <div className="w-full mb-2 flex items-center justify-between text-xs text-slate-600">
               <span className="font-bold">
                 A4 प्रिव्ह्यू {a4PreviewUrls.length > 0 ? `(पान ${a4ActivePage + 1} / ${a4PreviewUrls.length})` : ''}

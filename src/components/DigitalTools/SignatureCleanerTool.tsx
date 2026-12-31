@@ -383,13 +383,6 @@ export const SignatureCleanerTool: React.FC = () => {
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
-                >
-                  नवीन फोटो
-                </button>
-                <button
-                  type="button"
                   onClick={handleReset}
                   className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 hover:bg-rose-100 cursor-pointer"
                   title="पुन्हा सुरू करा"
@@ -397,17 +390,6 @@ export const SignatureCleanerTool: React.FC = () => {
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) loadFile(f);
-                  e.target.value = '';
-                }}
-              />
             </div>
 
             {/* Ink Mode Picker */}
@@ -560,6 +542,28 @@ export const SignatureCleanerTool: React.FC = () => {
 
           {/* Preview & Export Column */}
           <div className="studio-preview-stage lg:col-span-8 space-y-4">
+            <div className="studio-preview-upload flex items-center justify-between gap-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5">
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-200">फाईल अपलोड थेट प्रिव्ह्यूमध्ये</span>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                >
+                  नवीन फोटो
+                </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) loadFile(f);
+                  e.target.value = '';
+                }}
+              />
+            </div>
+
             {/* Before / After Comparison */}
             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -1165,18 +1165,25 @@
     z-index: 80;
     border: none;
     padding: 0;
-    background: rgba(8, 20, 38, 0.55);
-    backdrop-filter: blur(3px);
-    cursor: pointer;
+    background: transparent;
+    pointer-events: none;
+    cursor: default;
     animation: edit-popup-fade 180ms ease both;
   }
 
   /* Drawer chrome (title + close), aligned with the panel */
   .edit-popup-chrome {
     position: fixed;
-    top: 0;
-    right: 0;
+    top: var(--ep-top, 0px);
+    left: var(--ep-left, auto);
+    right: var(--ep-right, 0px);
     z-index: 95;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 24px 50px -24px rgba(8, 20, 38, 0.8);
     width: min(440px, 96vw);
     min-height: 60px;
     display: flex;
@@ -1228,10 +1235,13 @@
   .edit-popup-open .studio-control-panel {
     display: block;
     position: fixed;
-    top: 60px;
-    right: 0;
-    bottom: 0;
+    top: var(--ep-panel-top, 60px);
+    left: var(--ep-left, auto);
+    right: var(--ep-right, 0px);
+    bottom: var(--ep-bottom, 0px);
+    height: var(--ep-panel-height, auto);
     z-index: 90;
+    border-radius: 0 0 16px 16px;
     width: min(440px, 96vw);
     max-height: none;
     overflow-y: auto;
@@ -1282,8 +1292,8 @@
     .edit-popup-trigger:hover { transform: translateX(50%) translateY(-2px); }
     .edit-popup-trigger:active { transform: translateX(50%) scale(0.98); }
     .edit-popup-chrome {
-      top: auto;
-      bottom: calc(88dvh - 60px);
+      top: var(--ep-top, calc(12dvh));
+      bottom: auto;
       left: 0;
       right: 0;
       width: 100%;
@@ -1291,12 +1301,13 @@
       animation: edit-popup-sheet-in 220ms ease both;
     }
     .edit-popup-open .studio-control-panel {
-      top: auto;
+      top: var(--ep-panel-top, calc(12dvh + 60px));
       left: 0;
       right: 0;
-      bottom: 0;
+      bottom: var(--ep-bottom, 0px);
       width: 100%;
-      height: calc(88dvh - 60px);
+      height: var(--ep-panel-height, calc(88dvh - 60px));
+      border-radius: 0;
       border-left: none;
       border-top: 1px solid rgba(254, 215, 170, 0.9);
       animation: edit-popup-sheet-in 220ms ease both;
@@ -1306,6 +1317,20 @@
       to { transform: translateY(0); opacity: 1; }
     }
   }
+
+  .edit-popup-chrome:active { cursor: grabbing; }
+  .edit-popup-drag-hint {
+    font-size: 10px;
+    font-weight: 700;
+    color: #fdba74;
+    border: 1px dashed rgba(253, 186, 116, 0.55);
+    border-radius: 9999px;
+    padding: 2px 8px;
+    white-space: nowrap;
+  }
+  /* Upload lives directly in the preview stage, never in the popup */
+  .studio-preview-upload { width: 100%; }
+  .studio-preview-upload .mauli-upload-zone { width: 100%; }
 
   @media (prefers-reduced-motion: reduce) {
     .edit-popup-trigger,

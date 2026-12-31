@@ -19,6 +19,7 @@ import {
   Upload,
   SlidersHorizontal,
   Download,
+  GripVertical,
   X
 } from 'lucide-react';
 import { AdminSettings } from '../../types/admin';
@@ -430,6 +431,78 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
   const [isEditPopupOpen, setIsEditPopupOpen] = useState(false);
   const editPopupTriggerRef = useRef<HTMLButtonElement | null>(null);
   const editPopupCloseRef = useRef<HTMLButtonElement | null>(null);
+  const editPopupChromeRef = useRef<HTMLDivElement | null>(null);
+  // Draggable popup position (null = default right drawer / bottom sheet).
+  // Remembered while the same tool session continues; reset on tool change.
+  const [editPopupPos, setEditPopupPos] = useState<{ x: number; y: number } | null>(null);
+  const editPopupDragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+    width: number;
+  } | null>(null);
+
+  const clampEditPopupPos = useCallback((x: number, y: number, width: number) => {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    if (vw < 768) {
+      // Mobile bottom-sheet: vertical drag only.
+      return { x: 0, y: Math.min(Math.max(56, y), Math.max(56, vh - 180)) };
+    }
+    return {
+      x: Math.min(Math.max(0, x), Math.max(0, vw - width)),
+      y: Math.min(Math.max(0, y), Math.max(0, vh - 84))
+    };
+  }, []);
+
+  const handleEditPopupPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if ((e.target as HTMLElement).closest('button')) return;
+      const rect = editPopupChromeRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      editPopupDragRef.current = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        originX: rect.left,
+        originY: rect.top,
+        width: rect.width
+      };
+      e.currentTarget.setPointerCapture(e.pointerId);
+    },
+    []
+  );
+
+  const handleEditPopupPointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const drag = editPopupDragRef.current;
+      if (!drag || drag.pointerId !== e.pointerId) return;
+      setEditPopupPos(
+        clampEditPopupPos(
+          drag.originX + (e.clientX - drag.startX),
+          drag.originY + (e.clientY - drag.startY),
+          drag.width
+        )
+      );
+    },
+    [clampEditPopupPos]
+  );
+
+  const handleEditPopupPointerUp = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const drag = editPopupDragRef.current;
+      if (!drag || drag.pointerId !== e.pointerId) return;
+      editPopupDragRef.current = null;
+      // Mobile: dragging the sheet far down dismisses it.
+      if (window.innerWidth < 768 && e.clientY > window.innerHeight * 0.78) {
+        setIsEditPopupOpen(false);
+        setEditPopupPos(null);
+      }
+    },
+    []
+  );
   const [favoriteIds, setFavoriteIds] = useState<DigitalToolType[]>(() =>
     loadStoredToolIds(FAVORITES_STORAGE_KEY, DEFAULT_FAVORITES, 4)
   );
@@ -501,19 +574,44 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
   // Popup editing panel: close whenever the tool/workspace changes
   useEffect(() => {
     setIsEditPopupOpen(false);
+    setEditPopupPos(null);
   }, [activeTool, showWorkspace]);
+
+  // Publish drag position as CSS vars so both the chrome header and the
+  // tool's own .studio-control-panel (different DOM branches) move together.
+  useEffect(() => {
+    const root = document.documentElement;
+    const vars = ['--ep-left', '--ep-right', '--ep-top', '--ep-panel-top', '--ep-panel-height', '--ep-bottom'];
+    if (!editPopupPos) {
+      vars.forEach((v) => root.style.removeProperty(v));
+      return;
+    }
+    const apply = () => {
+      const vh = window.innerHeight;
+      const panelTop = editPopupPos.y + 60;
+      root.style.setProperty('--ep-left', `${editPopupPos.x}px`);
+      root.style.setProperty('--ep-right', 'auto');
+      root.style.setProperty('--ep-top', `${editPopupPos.y}px`);
+      root.style.setProperty('--ep-panel-top', `${panelTop}px`);
+      root.style.setProperty('--ep-panel-height', `${Math.max(180, vh - panelTop - 10)}px`);
+      root.style.setProperty('--ep-bottom', 'auto');
+    };
+    apply();
+    window.addEventListener('resize', apply);
+    return () => {
+      window.removeEventListener('resize', apply);
+      vars.forEach((v) => root.style.removeProperty(v));
+    };
+  }, [editPopupPos]);
 
   useEffect(() => {
     if (!isEditPopupOpen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setIsEditPopupOpen(false);
     };
     window.addEventListener('keydown', onKeyDown);
     editPopupCloseRef.current?.focus();
     return () => {
-      document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
       editPopupTriggerRef.current?.focus();
     };
@@ -1389,7 +1487,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                   className="edit-popup-trigger"
                 >
                   <SlidersHorizontal className="w-5 h-5" />
-                  अपलोड / एडिट करा
+                  एडिट करा
                 </button>
               )}
               {hasPopupEditor && isEditPopupOpen && (
@@ -1400,11 +1498,22 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                     onClick={() => setIsEditPopupOpen(false)}
                     className="edit-popup-backdrop"
                   />
-                  <div className="edit-popup-chrome" role="dialog" aria-modal="true" aria-label="एडिट पॅनेल">
+                  <div
+                    ref={editPopupChromeRef}
+                    className="edit-popup-chrome"
+                    role="dialog"
+                    aria-label="एडिट पॅनेल — ड्रॅग करून हलवा"
+                    onPointerDown={handleEditPopupPointerDown}
+                    onPointerMove={handleEditPopupPointerMove}
+                    onPointerUp={handleEditPopupPointerUp}
+                    onPointerCancel={handleEditPopupPointerUp}
+                    onDoubleClick={() => setEditPopupPos(null)}
+                  >
                     <span className="edit-popup-chrome-title">
-                      <SlidersHorizontal className="w-4 h-4 text-orange-400" />
+                      <GripVertical className="w-4 h-4 text-orange-400 shrink-0" />
                       एडिट पॅनेल
                       <span className="edit-popup-chrome-sub">{currentToolMeta.name}</span>
+                      <span className="edit-popup-drag-hint">⋮⋮ ड्रॅग करा</span>
                     </span>
                     <button
                       ref={editPopupCloseRef}

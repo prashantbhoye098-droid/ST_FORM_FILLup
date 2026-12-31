@@ -2234,6 +2234,23 @@ export const PvcCardMakerTool: React.FC = () => {
         <div className="studio-editor-grid p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Left: Crop Canvas */}
           <div className="studio-preview-stage lg:col-span-8 space-y-3">
+            <div className="studio-preview-upload">
+            <SmartUploadZone
+              variant="compact"
+              accent="indigo"
+              icon={<CreditCard className="w-5 h-5" />}
+              title="PDF / फोटो फाईल्स अपलोड करा"
+              subtitle="सर्व शासकीय व खाजगी कार्ड्स (एक किंवा अनेक फाईल्स एकत्र)."
+              formats="PDF (पासवर्डसह) · PNG · JPG · JPEG"
+              buttonLabel={items.length > 0 ? 'आणखी जोडा' : 'फाईल निवडा'}
+              fileSummary={items.length > 0 ? `${items.length} कार्ड फाईल${items.length > 1 ? '्स' : ''} लोड झाल्या आहेत` : undefined}
+              multiple
+              accept="application/pdf,image/*"
+              onFiles={(files) => void processUploadedFiles(files)}
+              onInputChange={handleFileInputChange}
+            />
+            </div>
+
             {/* Toolbar */}
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
               <div className="flex items-center gap-2 flex-wrap">
@@ -2645,20 +2662,6 @@ export const PvcCardMakerTool: React.FC = () => {
 
           {/* Right: Multi-Upload & Selected Person Cropped Preview */}
           <div className="studio-control-panel lg:col-span-4 space-y-3">
-            <SmartUploadZone
-              variant="compact"
-              accent="indigo"
-              icon={<CreditCard className="w-5 h-5" />}
-              title="PDF / फोटो फाईल्स अपलोड करा"
-              subtitle="सर्व शासकीय व खाजगी कार्ड्स (एक किंवा अनेक फाईल्स एकत्र)."
-              formats="PDF (पासवर्डसह) · PNG · JPG · JPEG"
-              buttonLabel={items.length > 0 ? 'आणखी जोडा' : 'फाईल निवडा'}
-              fileSummary={items.length > 0 ? `${items.length} कार्ड फाईल${items.length > 1 ? '्स' : ''} लोड झाल्या आहेत` : undefined}
-              multiple
-              accept="application/pdf,image/*"
-              onFiles={(files) => void processUploadedFiles(files)}
-              onInputChange={handleFileInputChange}
-            />
 
             {activePreset.passwordHint && (
               <p className="text-[11px] text-slate-500 leading-relaxed px-1">

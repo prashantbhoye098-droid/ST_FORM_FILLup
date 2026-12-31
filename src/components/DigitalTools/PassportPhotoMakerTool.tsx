@@ -994,31 +994,6 @@ export const PassportPhotoMakerTool: React.FC = () => {
       </div>
 
       {/* Uniform Smart Upload Zone (Hero when empty, Compact bar when loaded) */}
-      <SmartUploadZone
-        variant="compact"
-        accent="amber"
-        icon={<Camera className="w-5 h-5" />}
-        title="पासपोर्टसाठी फोटो किंवा PDF निवडा"
-        subtitle="चेहरा आपोआप योग्य प्रमाणात बसतो — PDF अपलोड केल्यास उच्च दर्जाच्या फोटोमध्ये रूपांतरित होते."
-        formats="JPG · JPEG · PNG · PDF · ड्रॅग-अँड-ड्रॉप"
-        buttonLabel={originalSrc ? 'फोटो बदला' : 'फोटो निवडा'}
-        fileSummary={pdfFileName ? `${pdfFileName} (पृष्ठ ${pdfPageNum}/${pdfPageCount})` : uploadedFileName || 'पासपोर्ट फोटो लोड झाला आहे'}
-        accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,image/webp,application/pdf"
-        loading={isLoadingFile}
-        loadingText="फाईल उच्च दर्जात लोड होत आहे..."
-        onFiles={handleUploadedFiles}
-        trailing={
-          <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={autoCropOnUpload}
-              onChange={(e) => setAutoCropOnUpload(e.target.checked)}
-              className="w-4 h-4 rounded accent-amber-600"
-            />
-            <span>अपलोडवर ऑटो क्रॉप उघडा</span>
-          </label>
-        }
-      />
 
       {/* Multi-page PDF selector when PDF is uploaded */}
       {pdfBytes && pdfPageCount > 1 && (
@@ -1659,6 +1634,34 @@ export const PassportPhotoMakerTool: React.FC = () => {
 
         {/* RIGHT: Sticky Always-Visible Live Studio Preview */}
         <div className="studio-preview-stage lg:col-span-7 xl:col-span-8 space-y-3">
+            <div className="studio-preview-upload">
+      <SmartUploadZone
+        variant="compact"
+        accent="amber"
+        icon={<Camera className="w-5 h-5" />}
+        title="पासपोर्टसाठी फोटो किंवा PDF निवडा"
+        subtitle="चेहरा आपोआप योग्य प्रमाणात बसतो — PDF अपलोड केल्यास उच्च दर्जाच्या फोटोमध्ये रूपांतरित होते."
+        formats="JPG · JPEG · PNG · PDF · ड्रॅग-अँड-ड्रॉप"
+        buttonLabel={originalSrc ? 'फोटो बदला' : 'फोटो निवडा'}
+        fileSummary={pdfFileName ? `${pdfFileName} (पृष्ठ ${pdfPageNum}/${pdfPageCount})` : uploadedFileName || 'पासपोर्ट फोटो लोड झाला आहे'}
+        accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+        loading={isLoadingFile}
+        loadingText="फाईल उच्च दर्जात लोड होत आहे..."
+        onFiles={handleUploadedFiles}
+        trailing={
+          <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={autoCropOnUpload}
+              onChange={(e) => setAutoCropOnUpload(e.target.checked)}
+              className="w-4 h-4 rounded accent-amber-600"
+            />
+            <span>अपलोडवर ऑटो क्रॉप उघडा</span>
+          </label>
+        }
+      />
+            </div>
+
           {/* Active Changes Live Strip */}
           <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
             <div className="text-[11.5px] font-medium text-slate-700 leading-relaxed min-w-0">
