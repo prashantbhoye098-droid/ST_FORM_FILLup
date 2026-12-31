@@ -15,7 +15,10 @@ import {
   PanelLeftOpen,
   LayoutGrid,
   ChevronRight,
-  FileText
+  FileText,
+  Upload,
+  SlidersHorizontal,
+  Download
 } from 'lucide-react';
 import { AdminSettings } from '../../types/admin';
 import { ToolLogoIcon } from './ToolLogoIcons';
@@ -720,7 +723,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
       {!showWorkspace && (
         <div className="space-y-6">
           {/* Sahyadri Navy Studio Header */}
-          <div className="brand-hero relative overflow-hidden rounded-2xl border border-slate-800/60 p-5 sm:p-7 text-white">
+          <div className="brand-hero studio-hero relative overflow-hidden rounded-[28px] border border-white/10 p-5 sm:p-8 text-white shadow-[0_30px_70px_-32px_rgba(8,20,38,0.9)]">
             <div className="hero-architectural-grid absolute inset-0 pointer-events-none" aria-hidden="true" />
             <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-5">
               <div className="space-y-1.5 max-w-2xl">
@@ -731,7 +734,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                   <span aria-hidden="true">·</span>
                   <span>{t.toolsHub.safeBrowser}</span>
                 </div>
-                <h1 className="font-editorial text-2xl sm:text-3xl font-bold tracking-tight text-white [text-wrap:balance]">
+                <h1 className="font-editorial text-[clamp(1.7rem,3.4vw,2.6rem)] font-black tracking-tight text-white [text-wrap:balance]">
                   {t.toolsHub.title}
                 </h1>
               </div>
@@ -780,9 +783,9 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                       key={tab.id}
                       type="button"
                       onClick={() => setCategoryFilter(tab.id)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      className={`px-4 py-2 min-h-[40px] rounded-full text-xs sm:text-[13px] font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer border border-white/10 ${
                         isSelected
-                          ? 'bg-amber-400 text-slate-950'
+                          ? 'bg-gradient-to-r from-orange-500 to-amber-400 text-white shadow-[0_10px_24px_-10px_rgba(249,115,22,0.95)]'
                           : 'text-slate-200 hover:text-white hover:bg-white/10'
                       }`}
                     >
@@ -799,7 +802,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={t.toolsHub.searchPlaceholder}
-                  className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 border border-white/20 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400"
+                  className="w-full pl-10 pr-3 py-3 min-h-[48px] text-sm sm:text-base bg-white/95 backdrop-blur text-slate-900 placeholder:text-slate-500 font-semibold border border-white/50 rounded-2xl shadow-[0_18px_40px_-18px_rgba(0,0,0,0.65)] focus:outline-none focus:ring-4 focus:ring-orange-500/40"
                 />
               </div>
             </div>
@@ -818,7 +821,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                     key={tool.id}
                     type="button"
                     onClick={() => openTool(tool.id)}
-                    className="mauli-tool-card group flex items-center gap-2.5 p-3 min-h-[56px] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-orange-400 dark:hover:border-orange-400/70 transition-all text-left cursor-pointer"
+                    className="mauli-tool-card studio-tool-card group flex items-center gap-3 p-3.5 min-h-[64px] rounded-[20px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-orange-400 dark:hover:border-orange-400/70 transition-all text-left cursor-pointer"
                   >
                     <ToolLogoIcon toolId={tool.id} className="w-8 h-8 shrink-0" />
                     <div className="min-w-0 flex-1">
@@ -884,25 +887,25 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                       return (
                         <div
                           key={tool.id}
-                          className="mauli-tool-card group relative bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-orange-400 dark:hover:border-orange-400/70 transition-all flex items-center"
+                          className="mauli-tool-card studio-tool-card group relative bg-white dark:bg-slate-900 rounded-[22px] border border-slate-200 dark:border-slate-800 hover:border-orange-400 dark:hover:border-orange-400/70 transition-all flex items-center"
                         >
                           <button
                             type="button"
                             onClick={() => openTool(tool.id)}
-                            className="flex-1 flex items-center gap-3 p-3.5 text-left min-w-0 cursor-pointer"
+                            className="flex-1 flex items-center gap-3.5 p-4 text-left min-w-0 cursor-pointer min-h-[76px]"
                           >
-                            <div className="w-11 h-11 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105">
+                            <div className="studio-icon-tile w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-50 via-white to-amber-100 dark:from-orange-500/15 dark:via-slate-800 dark:to-amber-500/10 border border-orange-100 dark:border-orange-400/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_10px_22px_-14px_rgba(249,115,22,0.8)] flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105">
                               <ToolLogoIcon toolId={tool.id} className="w-7 h-7" />
                             </div>
                             <div className="min-w-0 flex-1 space-y-0.5">
-                              <div className="text-[13px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                              <div className="text-sm font-extrabold text-slate-900 dark:text-slate-100 truncate">
                                 {tool.name}
                               </div>
-                              <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                              <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
                                 {tool.sub}
                               </div>
                               {fee > 0 && (
-                                <div className="text-[11px] font-semibold tabular-nums text-slate-700 dark:text-amber-400">
+                                <div className="inline-flex w-fit items-center rounded-full bg-orange-50 dark:bg-orange-500/10 border border-orange-100 dark:border-orange-400/20 px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-orange-700 dark:text-amber-300">
                                   {isUnlocked ? t.toolsHub.unlocked : `₹${fee}`}
                                 </div>
                               )}
@@ -951,9 +954,9 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
 
       {/* ACTIVE TOOL PRO STUDIO WORKSPACE */}
       {showWorkspace && (
-        <div className="space-y-3.5">
+        <div className="studio-workspace space-y-4">
           {/* Sleek Sahyadri Navy Studio Top Bar */}
-          <div className="brand-hero rounded-2xl border border-slate-800/70 px-3.5 sm:px-5 py-3 text-white flex flex-wrap items-center justify-between gap-3">
+          <div className="brand-hero studio-hero rounded-[24px] border border-white/10 px-3.5 sm:px-5 py-3.5 shadow-[0_24px_55px_-30px_rgba(8,20,38,0.95)] text-white flex flex-wrap items-center justify-between gap-3">
             {/* Left: Back + Breadcrumb + Active Tool Identity */}
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
               <button
@@ -1017,7 +1020,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                 onClick={() => setShowGuide((v) => !v)}
                 className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   showGuide
-                    ? 'bg-amber-400 text-slate-950'
+                    ? 'bg-gradient-to-r from-orange-500 to-amber-400 text-white shadow-[0_10px_24px_-10px_rgba(249,115,22,0.95)]'
                     : 'bg-white/10 hover:bg-white/20 text-white'
                 }`}
                 title="वापरण्याची सोपी माहिती"
@@ -1059,6 +1062,25 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                 )}
               </button>
             </div>
+          </div>
+
+          {/* Studio workflow steps (visual guide to the existing flow) */}
+          <div className="flex items-center gap-2 sm:gap-3 rounded-[20px] border border-slate-200/80 dark:border-slate-800 bg-white/85 dark:bg-slate-900/85 backdrop-blur px-3.5 sm:px-5 py-3 shadow-[0_16px_38px_-30px_rgba(8,20,38,0.6)]" aria-label="कामाची पद्धत">
+            {[
+              { icon: Upload, label: '१ · अपलोड' },
+              { icon: SlidersHorizontal, label: '२ · एडिट' },
+              { icon: Download, label: '३ · डाउनलोड / प्रिंट' }
+            ].map((step, i) => (
+              <React.Fragment key={step.label}>
+                {i > 0 && <span className="h-px flex-1 bg-gradient-to-r from-orange-200 to-amber-200 dark:from-orange-500/30 dark:to-amber-500/30" aria-hidden="true" />}
+                <span className="inline-flex items-center gap-2 text-xs sm:text-[13px] font-extrabold text-slate-800 dark:text-slate-100 whitespace-nowrap">
+                  <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-orange-500 to-amber-400 text-white flex items-center justify-center shadow-[0_10px_22px_-12px_rgba(249,115,22,0.95)]">
+                    <step.icon className="w-4 h-4" />
+                  </span>
+                  {step.label}
+                </span>
+              </React.Fragment>
+            ))}
           </div>
 
           {/* Collapsible Guide (Closed by default so tool stays immediately above the fold!) */}
@@ -1108,7 +1130,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
           <div className="flex items-start gap-4">
             {/* Desktop Left Studio Rail */}
             {!isFocusMode && (
-              <aside className="hidden lg:flex flex-col w-[252px] shrink-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden sticky top-20 max-h-[calc(100vh-6rem)]">
+              <aside className="hidden lg:flex flex-col w-[260px] shrink-0 bg-white/90 dark:bg-slate-900/90 backdrop-blur rounded-[24px] border shadow-[0_22px_50px_-36px_rgba(8,20,38,0.65)] border-slate-200 dark:border-slate-800 overflow-hidden sticky top-20 max-h-[calc(100vh-6rem)]">
                 {/* Rail Search */}
                 <div className="p-3 border-b border-slate-200 dark:border-slate-800">
                   <div className="relative">
@@ -1299,7 +1321,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
               ) : (
                 <div
                   key={activeTool}
-                  className="mauli-studio-canvas studio-dot-grid studio-stage-enter rounded-2xl border border-slate-200 dark:border-slate-800 p-2.5 sm:p-4 text-slate-900"
+                  className="mauli-studio-canvas studio-dot-grid studio-stage-enter rounded-[26px] border border-slate-200/80 dark:border-slate-800 shadow-[0_28px_65px_-40px_rgba(8,20,38,0.7)] p-3 sm:p-5 text-slate-900"
                 >
                   {renderActiveTool()}
                 </div>

@@ -172,7 +172,7 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="mauli-header no-print brand-hero text-white border-b border-orange-400/20 sticky top-0 z-40 shadow-[0_10px_30px_-18px_rgba(8,20,38,0.9)]">
+    <header className="mauli-header studio-header no-print brand-hero text-white border-b border-white/10 sticky top-0 z-40 shadow-[0_18px_45px_-24px_rgba(8,20,38,0.95)] backdrop-blur-xl">
       <div className="max-w-[1750px] mx-auto px-3 sm:px-4 lg:px-6 h-14 sm:h-15 flex items-center justify-between gap-2 sm:gap-3">
         {/* Left: Brand Logo + Name (always goes Home) */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0 min-w-0">

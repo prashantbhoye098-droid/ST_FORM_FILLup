@@ -39,7 +39,7 @@ const MAULI_UPLOAD_STYLE = {
   surfaceDrag: 'bg-orange-50 dark:bg-orange-500/10',
   iconBg: 'bg-[#081426] dark:bg-orange-500/15',
   iconColor: 'text-orange-400 dark:text-orange-300',
-  button: 'bg-orange-600 hover:bg-orange-500 text-white shadow-[0_10px_24px_-10px_rgba(249,115,22,0.95)]',
+  button: 'bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-white shadow-[0_14px_30px_-12px_rgba(249,115,22,0.95)]',
   compactSummaryBg: 'bg-emerald-50 dark:bg-emerald-500/10',
   compactSummaryIcon: 'text-emerald-700 dark:text-emerald-300',
 };
@@ -120,7 +120,7 @@ export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        className={`mauli-upload-zone rounded-2xl border transition-all px-3.5 py-3 flex flex-wrap items-center justify-between gap-2.5 shadow-sm focus-within:ring-2 focus-within:ring-orange-500/70 focus-within:ring-offset-1 dark:focus-within:ring-offset-slate-950 ${
+        className={`mauli-upload-zone studio-upload rounded-[20px] border transition-all px-4 py-3.5 shadow-[0_16px_38px_-28px_rgba(8,20,38,0.55)] flex flex-wrap items-center justify-between gap-2.5 shadow-sm focus-within:ring-2 focus-within:ring-orange-500/70 focus-within:ring-offset-1 dark:focus-within:ring-offset-slate-950 ${
           isDragging
             ? `${style.borderDrag} ${style.surfaceDrag}`
             : 'border-slate-200 bg-white hover:border-orange-300 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-orange-400/70'
@@ -178,7 +178,7 @@ export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`mauli-upload-zone group rounded-2xl border-2 border-dashed transition-all shadow-sm hover:shadow-md focus-within:ring-2 focus-within:ring-orange-500/70 focus-within:ring-offset-1 dark:focus-within:ring-offset-slate-950 ${
+      className={`mauli-upload-zone studio-upload group relative overflow-hidden rounded-[26px] border-2 border-dashed transition-all shadow-[0_22px_50px_-32px_rgba(8,20,38,0.6)] hover:shadow-[0_28px_60px_-32px_rgba(249,115,22,0.55)] hover:-translate-y-px focus-within:ring-2 focus-within:ring-orange-500/70 focus-within:ring-offset-1 dark:focus-within:ring-offset-slate-950 ${
         isDragging
           ? `${style.borderDrag} ${style.surfaceDrag}`
           : `${style.borderIdle} ${style.borderHover} bg-gradient-to-b from-white to-orange-50/40 dark:from-slate-900 dark:to-slate-900/80`
@@ -186,13 +186,13 @@ export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
     >
       <label
         htmlFor={inputId}
-        className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:px-6 sm:py-6 min-h-[112px] ${
+        className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 sm:px-7 sm:py-7 min-h-[132px] ${
           isBlocked ? 'opacity-60 pointer-events-none' : 'cursor-pointer'
         }`}
       >
         <div className="flex items-start sm:items-center gap-4 min-w-0">
           <div
-            className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 border border-slate-900/5 transition-transform duration-150 group-hover:scale-105 ${style.iconBg} ${style.iconColor}`}
+            className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 border border-white/10 shadow-[0_16px_32px_-16px_rgba(8,20,38,0.8)] transition-transform duration-150 group-hover:scale-105 group-hover:-rotate-2 ${style.iconBg} ${style.iconColor}`}
           >
             {loading ? (
               <RefreshCw className="w-5 h-5 animate-spin" />
@@ -202,7 +202,7 @@ export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
           </div>
 
           <div className="min-w-0 space-y-1">
-            <div className="text-sm sm:text-[15px] font-extrabold text-slate-900 dark:text-white leading-snug">
+            <div className="text-base sm:text-lg font-black text-slate-900 dark:text-white leading-snug">
               {loading ? loadingText : isDragging ? 'आता फाईल येथे सोडा!' : title}
             </div>
             {subtitle && (
@@ -223,7 +223,7 @@ export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <span
-            className={`inline-flex items-center justify-center gap-2 px-5 min-h-[46px] rounded-xl text-xs sm:text-[13px] font-bold transition-colors whitespace-nowrap shadow-xs ${style.button}`}
+            className={`inline-flex items-center justify-center gap-2 px-6 min-h-[50px] rounded-2xl text-sm font-extrabold transition-colors whitespace-nowrap shadow-xs ${style.button}`}
           >
             <Upload className="w-4 h-4 shrink-0" />
             <span>{loading ? 'कृपया थांबा...' : buttonLabel}</span>

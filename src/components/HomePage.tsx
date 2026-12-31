@@ -438,9 +438,9 @@ export const HomePage: React.FC<HomePageProps> = ({
   const compressFee = getToolFee('pdfCompressFee');
 
   return (
-    <div className="mauli-home w-full flex-1 bg-[#f6f7f9] dark:bg-[#090d16] text-slate-900 dark:text-slate-100 transition-colors">
+    <div className="mauli-home studio-page w-full flex-1 bg-[#f4f6fb] dark:bg-[#070d1a] text-slate-900 dark:text-slate-100 transition-colors">
       {/* 1. EDITORIAL SAHYADRI NAVY & BRASS HERO */}
-      <section className="brand-hero text-white relative overflow-hidden">
+      <section className="brand-hero studio-hero text-white relative overflow-hidden">
         <div
           aria-hidden="true"
           className="absolute inset-0 hero-architectural-grid pointer-events-none opacity-80"
@@ -449,11 +449,11 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
             {/* Left Copy, Search & Single Focal CTA */}
             <div className="lg:col-span-7 flex flex-col justify-center space-y-6 text-left">
-              <p className="text-xs sm:text-sm font-medium text-amber-300 tracking-wide">
+              <p className="studio-kicker inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs sm:text-[13px] font-bold text-amber-200 backdrop-blur-md">
                 {t.home.heroKicker}
               </p>
 
-              <h1 className="font-editorial text-[clamp(2rem,4vw,3.35rem)] font-extrabold leading-[1.26] tracking-normal text-white [text-wrap:balance]">
+              <h1 className="font-editorial text-[clamp(2.15rem,4.6vw,3.9rem)] font-black leading-[1.18] tracking-normal text-white [text-wrap:balance]">
                 {t.home.heroTitle}
               </h1>
 
@@ -462,18 +462,18 @@ export const HomePage: React.FC<HomePageProps> = ({
               </p>
 
               {/* Instant Live Search Bar */}
-              <form onSubmit={handleSearchSubmit} className="relative max-w-xl">
+              <form onSubmit={handleSearchSubmit} className="studio-search relative max-w-2xl">
                 <Search className="w-4 h-4 sm:w-5 sm:h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={t.home.searchPlaceholder}
-                  className="w-full pl-11 pr-24 sm:pr-28 py-3.5 rounded-xl bg-white text-slate-900 placeholder:text-slate-500 text-xs sm:text-sm font-medium shadow-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  className="w-full pl-12 pr-24 sm:pr-32 py-4 min-h-[58px] rounded-2xl bg-white/95 backdrop-blur text-slate-900 placeholder:text-slate-500 text-sm sm:text-base font-semibold shadow-[0_24px_50px_-20px_rgba(0,0,0,0.65)] border border-white/60 focus:outline-none focus:ring-4 focus:ring-orange-500/40"
                 />
                 <button
                   type="submit"
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 px-4 py-2.5 min-h-[40px] rounded-lg bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                  className="studio-cta absolute right-2 top-1/2 -translate-y-1/2 px-5 py-2.5 min-h-[44px] rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
                 >
                   {t.home.searchBtn}
                 </button>
@@ -540,7 +540,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenToolsHub('all')}
-                    className="inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[48px] rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-extrabold text-sm shadow-[0_14px_30px_-12px_rgba(249,115,22,0.95)] transition-colors cursor-pointer whitespace-nowrap"
+                    className="studio-cta inline-flex items-center justify-center gap-2 px-7 py-3.5 min-h-[52px] rounded-2xl bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-white font-black text-sm shadow-[0_18px_36px_-12px_rgba(249,115,22,0.95)] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <Wrench className="w-4 h-4" />
                     <span>{t.home.openToolsCta}</span>
@@ -555,7 +555,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                       if (el) el.scrollIntoView({ behavior: 'smooth' });
                       else onOpenForm(formCards[0].category);
                     }}
-                    className="inline-flex items-center gap-1.5 px-4 py-3 min-h-[48px] rounded-xl bg-white hover:bg-orange-50 text-slate-950 text-sm font-extrabold transition-colors cursor-pointer whitespace-nowrap shadow-md"
+                    className="inline-flex items-center gap-1.5 px-5 py-3 min-h-[52px] rounded-2xl bg-white/95 backdrop-blur hover:bg-orange-50 text-slate-950 text-sm font-extrabold transition-colors cursor-pointer whitespace-nowrap shadow-md"
                   >
                     <FileText className="w-4 h-4" />
                     <span>{t.home.viewFormsCta}</span>
@@ -565,7 +565,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenSevaDesk('ledger')}
-                    className="inline-flex items-center gap-1.5 px-4 py-3 min-h-[48px] rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-sm font-bold transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-5 py-3 min-h-[52px] rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 backdrop-blur-md text-white text-sm font-bold transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <Briefcase className="w-4 h-4 text-amber-300" />
                     <span>सेवा डेस्क प्रो</span>
@@ -607,7 +607,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
             {/* Right Bespoke Leica-Grade Studio Visual */}
             <div className="lg:col-span-5 flex">
-              <div className="relative w-full rounded-2xl overflow-hidden border border-white/15 shadow-2xl bg-slate-900 min-h-[260px] lg:min-h-[380px]">
+              <div className="studio-hero-frame relative w-full rounded-[28px] overflow-hidden border border-white/25 shadow-[0_36px_80px_-28px_rgba(0,0,0,0.85)] bg-slate-900 min-h-[260px] lg:min-h-[400px] ring-1 ring-white/10">
                 <img
                   src={heroStudioImg}
                   alt={t.home.heroImgAlt}
@@ -664,7 +664,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             <button
               type="button"
               onClick={() => onOpenSpecificTool('doc-scanner')}
-              className="group lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-600 transition-colors overflow-hidden text-left grid grid-cols-1 sm:grid-cols-12 cursor-pointer"
+              className="studio-feature-card group lg:col-span-7 bg-white dark:bg-slate-900 rounded-[26px] border border-slate-200/80 dark:border-slate-800 hover:border-orange-300 dark:hover:border-orange-500/60 shadow-[0_18px_45px_-28px_rgba(8,20,38,0.45)] hover:shadow-[0_28px_60px_-28px_rgba(249,115,22,0.45)] hover:-translate-y-0.5 transition-all overflow-hidden text-left grid grid-cols-1 sm:grid-cols-12 cursor-pointer"
             >
               <div className="sm:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-6">
                 <div className="space-y-3">
@@ -698,7 +698,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenSpecificTool('pvc-crop')}
-                className="group flex-1 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-600 transition-colors overflow-hidden text-left grid grid-cols-12 cursor-pointer"
+                className="studio-feature-card group flex-1 bg-white dark:bg-slate-900 rounded-[26px] border border-slate-200/80 dark:border-slate-800 hover:border-orange-300 dark:hover:border-orange-500/60 shadow-[0_18px_45px_-28px_rgba(8,20,38,0.45)] hover:-translate-y-0.5 transition-all overflow-hidden text-left grid grid-cols-12 cursor-pointer"
               >
                 <div className="col-span-8 p-5 sm:p-6 flex flex-col justify-between gap-4">
                   <div className="space-y-1.5">
@@ -730,7 +730,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenSpecificTool('pdf-compress')}
-                className="group flex-1 bg-[#0c1425] dark:bg-slate-900 rounded-2xl border border-slate-800 hover:border-amber-400/70 transition-colors p-5 sm:p-6 text-left flex flex-col justify-between gap-4 text-white cursor-pointer"
+                className="studio-feature-card group flex-1 bg-gradient-to-br from-[#0c1c38] via-[#081426] to-[#3b1d08] dark:from-slate-900 dark:to-slate-950 rounded-[26px] border border-orange-400/25 hover:border-amber-400/70 shadow-[0_24px_55px_-28px_rgba(249,115,22,0.65)] hover:-translate-y-0.5 transition-all p-5 sm:p-6 text-left flex flex-col justify-between gap-4 text-white cursor-pointer"
               >
                 <div className="space-y-1.5">
                   <div className="text-xs text-amber-300 tabular-nums">
@@ -916,7 +916,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   key={item.tab}
                   type="button"
                   onClick={() => onOpenSevaDesk(item.tab)}
-                  className="group text-left p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-amber-400 dark:hover:border-amber-500 transition-colors cursor-pointer flex flex-col justify-between gap-4"
+                  className="studio-feature-card group text-left p-6 rounded-[24px] bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-orange-300 dark:hover:border-orange-500/60 shadow-[0_16px_40px_-28px_rgba(8,20,38,0.45)] hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col justify-between gap-4"
                 >
                   <div className="space-y-2.5">
                     <div className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-amber-400 text-amber-400 dark:text-slate-950 flex items-center justify-center">
@@ -944,7 +944,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       {formCards.length > 0 && (
         <section
           id="home-forms-section"
-          className="bg-white dark:bg-slate-900/60 border-y border-slate-200 dark:border-slate-800 py-14 sm:py-16"
+          className="studio-forms-section bg-gradient-to-b from-white via-orange-50/40 to-white dark:from-slate-900/70 dark:via-slate-900/40 dark:to-slate-900/60 border-y border-orange-100 dark:border-slate-800 py-14 sm:py-20"
         >
           <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
@@ -979,7 +979,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
 
             {/* Interactive Department Filter Tabs */}
-            <div className="inline-flex flex-wrap gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 mb-7">
+            <div className="inline-flex flex-wrap gap-1.5 p-1.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 shadow-[0_14px_34px_-26px_rgba(8,20,38,0.55)] mb-8">
               {(
                 [
                   ['ALL', t.home.deptAll],
@@ -997,9 +997,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                     key={deptId}
                     type="button"
                     onClick={() => setActiveDept(deptId)}
-                    className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`px-4 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-[13px] font-extrabold transition-all cursor-pointer whitespace-nowrap ${
                       isSelected
-                        ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 shadow-xs'
+                        ? 'bg-gradient-to-r from-[#081426] to-[#12325c] dark:from-orange-500 dark:to-amber-400 text-white shadow-[0_12px_26px_-14px_rgba(8,20,38,0.8)]'
                         : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
@@ -1010,7 +1010,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
 
             {/* Clean Hairline Editorial Form Rows */}
-            <div className="divide-y divide-slate-200 dark:divide-slate-800 border-t border-b border-slate-200 dark:border-slate-800">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {filteredFormCards.map((form) => {
                 const dm = DEPT_META[form.dept];
                 return (
@@ -1018,24 +1018,24 @@ export const HomePage: React.FC<HomePageProps> = ({
                     key={form.category}
                     type="button"
                     onClick={() => onOpenForm(form.category)}
-                    className="group w-full py-5 px-2 sm:px-4 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors text-left grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center cursor-pointer"
+                    className="studio-form-card group w-full p-5 sm:p-6 rounded-[24px] bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_18px_44px_-32px_rgba(8,20,38,0.55)] hover:border-orange-300 dark:hover:border-orange-500/60 hover:shadow-[0_28px_58px_-32px_rgba(249,115,22,0.5)] hover:-translate-y-0.5 transition-all text-left flex flex-col gap-3 cursor-pointer min-h-[168px]"
                   >
-                    <div className="md:col-span-5 space-y-1">
+                    <div className="space-y-2">
                       <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                         <span className={`font-semibold ${dm.dotColor}`}>{dm.label}</span>
                         <span aria-hidden="true"> · </span>
                         <span>{form.pagesLabel}</span>
                       </div>
-                      <h3 className="text-base font-extrabold text-slate-900 dark:text-white leading-snug">
+                      <h3 className="text-lg font-black text-slate-900 dark:text-white leading-snug">
                         {form.title}
                       </h3>
                     </div>
-                    <p className="md:col-span-5 text-xs sm:text-[13px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                    <p className="flex-1 text-[13px] sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
                       {form.subtitle}
                     </p>
-                    <div className="md:col-span-2 flex md:justify-end items-center gap-3 text-xs font-bold tabular-nums">
+                    <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs font-bold tabular-nums">
                       {form.fee > 0 && (
-                        <span className="text-slate-900 dark:text-amber-300">₹{form.fee}</span>
+                        <span className="inline-flex items-center rounded-full bg-orange-50 dark:bg-orange-500/10 border border-orange-100 dark:border-orange-400/20 px-2.5 py-1 text-orange-700 dark:text-amber-300 font-extrabold">₹{form.fee}</span>
                       )}
                       <span
                         className={`inline-flex items-center gap-1 whitespace-nowrap ${dm.action} group-hover:translate-x-0.5 transition-transform`}

@@ -599,3 +599,167 @@
     }
   }
 }
+
+/* ============================================================
+   Phase 2 — Pro Studio / premium SaaS visual system
+   Screen only. A4 previews + print rules above are untouched.
+   ============================================================ */
+@media screen {
+  body {
+    background:
+      radial-gradient(900px 420px at 85% -80px, rgba(249, 115, 22, 0.10), transparent 60%),
+      radial-gradient(800px 420px at -10% 0%, rgba(14, 42, 74, 0.10), transparent 55%),
+      #f4f6fb;
+  }
+  .dark body {
+    background:
+      radial-gradient(900px 420px at 85% -80px, rgba(249, 115, 22, 0.12), transparent 60%),
+      #070d1a;
+  }
+
+  /* Cinematic navy hero with orange/blue studio glow */
+  .brand-hero.studio-hero,
+  .studio-header.brand-hero {
+    background:
+      radial-gradient(720px 340px at 88% -10%, rgba(249, 115, 22, 0.38), transparent 62%),
+      radial-gradient(640px 360px at 6% 110%, rgba(37, 99, 235, 0.30), transparent 60%),
+      linear-gradient(128deg, #050d1d 0%, #081426 42%, #0e2a4a 78%, #16283f 100%);
+  }
+  .studio-hero::after {
+    content: "";
+    position: absolute;
+    inset: auto -10% -55% 45%;
+    height: 70%;
+    background: radial-gradient(closest-side, rgba(251, 146, 60, 0.20), transparent);
+    pointer-events: none;
+  }
+  .studio-kicker { box-shadow: inset 0 1px 0 rgba(255,255,255,0.18); }
+  .studio-hero-frame::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), inset 0 0 0 1px rgba(255,255,255,0.08);
+    pointer-events: none;
+  }
+  .studio-cta { transition: transform 150ms ease, box-shadow 150ms ease, filter 150ms ease; }
+  .studio-cta:hover { transform: translateY(-1px); filter: saturate(1.06); }
+  .studio-cta:active { transform: translateY(0) scale(0.985); }
+
+  /* Section rhythm: headings get a studio accent rule */
+  .mauli-home h2.font-editorial,
+  .mauli-tools-studio h2.font-editorial {
+    letter-spacing: -0.01em;
+  }
+  .studio-feature-card { will-change: transform; }
+
+  /* Tool cards: layered surface, gradient edge on hover */
+  .studio-tool-card {
+    background-image: linear-gradient(180deg, rgba(255,255,255,0.9), rgba(248,250,252,0.65));
+    box-shadow: 0 1px 2px rgba(8,20,38,0.05), 0 14px 34px -28px rgba(8,20,38,0.45);
+    transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+  }
+  .dark .studio-tool-card {
+    background-image: linear-gradient(180deg, rgba(30,41,59,0.85), rgba(15,23,42,0.9));
+  }
+  .studio-tool-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 22px 44px -26px rgba(249,115,22,0.45), 0 10px 28px -20px rgba(8,20,38,0.5);
+  }
+  .studio-tool-card:active { transform: translateY(-1px) scale(0.99); }
+  .studio-icon-tile { position: relative; overflow: hidden; }
+  .studio-icon-tile::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.55), transparent 45%);
+    pointer-events: none;
+  }
+
+  /* Editor workspace: framed studio canvas around existing tools */
+  .studio-workspace > :not(:first-child) {
+    border-radius: 26px;
+  }
+  .mauli-tools-studio .studio-workspace [class*='rounded-2xl'][class*='border'] {
+    box-shadow: 0 18px 44px -34px rgba(8,20,38,0.55);
+  }
+  /* Preview/media framing inside tools (screen only, not A4/print) */
+  .mauli-tools-studio canvas,
+  .mauli-tools-studio img[class*='object-contain'] {
+    border-radius: 14px;
+  }
+
+  /* Upload: dotted studio surface + glow */
+  .studio-upload {
+    background-image:
+      radial-gradient(rgba(249,115,22,0.10) 1px, transparent 1px),
+      linear-gradient(180deg, rgba(255,255,255,0.96), rgba(255,247,237,0.75));
+    background-size: 18px 18px, 100% 100%;
+  }
+  .dark .studio-upload {
+    background-image:
+      radial-gradient(rgba(251,146,60,0.12) 1px, transparent 1px),
+      linear-gradient(180deg, rgba(15,23,42,0.96), rgba(15,23,42,0.85));
+    background-size: 18px 18px, 100% 100%;
+  }
+
+  /* Download / primary actions inside tools feel like studio CTAs */
+  .mauli-tools-studio button[class*='bg-orange-600'],
+  .mauli-tools-studio button[class*='bg-emerald-600'] {
+    border-radius: 14px;
+    box-shadow: 0 14px 30px -16px rgba(8,20,38,0.65);
+    transition: transform 140ms ease, filter 140ms ease, box-shadow 140ms ease;
+  }
+  .mauli-tools-studio button[class*='bg-orange-600']:hover,
+  .mauli-tools-studio button[class*='bg-emerald-600']:hover {
+    transform: translateY(-1px);
+    filter: saturate(1.05);
+  }
+
+  @media (max-width: 640px) {
+    .studio-tool-card:hover { transform: none; }
+    .mauli-home button, .mauli-tools-studio button { min-height: 44px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .studio-tool-card, .studio-cta, .studio-feature-card { transition: none; }
+    .studio-tool-card:hover, .studio-cta:hover { transform: none; }
+  }
+}
+
+/* Phase 2b — Dakhle/form workspace UI only.
+   .mauli-form-studio is the left filling panel; the A4 sheet
+   (.a4-page) and print output are deliberately not targeted. */
+@media screen {
+  .mauli-form-studio label {
+    font-weight: 700;
+    color: #1e293b;
+  }
+  .mauli-form-studio input[type='text'],
+  .mauli-form-studio input[type='tel'],
+  .mauli-form-studio input[type='number'],
+  .mauli-form-studio input[type='date'],
+  .mauli-form-studio input[type='email'],
+  .mauli-form-studio select,
+  .mauli-form-studio textarea {
+    min-height: 44px;
+    border-radius: 14px;
+    background-color: rgba(255,255,255,0.92);
+    box-shadow: inset 0 1px 2px rgba(8,20,38,0.04);
+  }
+  .mauli-form-studio input:focus-visible,
+  .mauli-form-studio select:focus-visible,
+  .mauli-form-studio textarea:focus-visible {
+    outline: none;
+    border-color: #f97316;
+    box-shadow: 0 0 0 4px rgba(249,115,22,0.18);
+  }
+  .mauli-form-studio fieldset,
+  .mauli-form-studio section {
+    border-radius: 20px;
+  }
+  .studio-form-card { will-change: transform; }
+  @media (prefers-reduced-motion: reduce) {
+    .studio-form-card { transition: none; }
+    .studio-form-card:hover { transform: none; }
+  }
+}

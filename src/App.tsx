@@ -1823,7 +1823,7 @@ export default function App() {
           )}
 
           {/* Mobile Edit / Live Preview Switcher */}
-          <div className="lg:hidden sticky top-14 z-30 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1.5 flex items-center gap-1.5 shrink-0">
+          <div className="lg:hidden sticky top-14 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur border border-slate-200/80 dark:border-slate-800 rounded-2xl p-1.5 flex items-center gap-1.5 shrink-0 shadow-[0_18px_40px_-28px_rgba(8,20,38,0.65)]">
             <button
               type="button"
               onClick={() => setMobileWorkspacePane('edit')}
@@ -1857,7 +1857,7 @@ export default function App() {
               mobileWorkspacePane === 'edit' ? 'flex' : 'hidden'
             } ${
               isFormPreviewFocus ? 'lg:hidden' : 'lg:flex'
-            } w-full lg:w-[480px] xl:w-[530px] shrink-0 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex-col lg:h-[calc(100vh-148px)] overflow-hidden transition-colors`}
+            } w-full lg:w-[480px] xl:w-[530px] shrink-0 rounded-[26px] border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-[0_28px_65px_-42px_rgba(8,20,38,0.7)] flex-col lg:h-[calc(100vh-148px)] overflow-hidden transition-colors`}
           >
             {/* Step-Numbered Tabs Bar (Hidden when category has a single unified editor) */}
             {currentTabs.length > 1 && (
@@ -1892,7 +1892,7 @@ export default function App() {
             )}
 
             {/* Tab Content Workbench */}
-            <div className="mauli-form-studio flex-1 overflow-y-auto p-4 sm:p-5 bg-white text-slate-900 space-y-4">
+            <div className="mauli-form-studio flex-1 overflow-y-auto p-4 sm:p-6 bg-gradient-to-b from-white to-orange-50/30 text-slate-900 space-y-5">
               {activeTab === 'center' && (
                 <CenterTab data={formData} onChange={updateFormData} />
               )}
@@ -1964,7 +1964,7 @@ export default function App() {
             </div>
 
             {/* Clean Bottom Actions Dock */}
-            <div className="px-3.5 py-3 bg-slate-50 dark:bg-slate-950/70 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs shrink-0">
+            <div className="px-4 py-3.5 bg-white/90 dark:bg-slate-950/80 backdrop-blur border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 text-xs shrink-0 shadow-[0_-14px_34px_-28px_rgba(8,20,38,0.65)]">
               <div className="hidden sm:flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <span className="text-[11px] font-medium">आपोआप सेव्ह</span>
@@ -1973,7 +1973,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handlePdfDownloadRequest}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white font-semibold text-xs rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] bg-[#081426] hover:bg-[#12325c] text-white font-bold text-xs rounded-xl shadow-[0_14px_30px_-16px_rgba(8,20,38,0.8)] transition-all cursor-pointer whitespace-nowrap"
                   title={
                     formData.activeFormCategory === 'PAN_CARD_49A'
                       ? 'पेमेंट केल्यानंतर PAN PDF डाउनलोड (500–1024 KB)'
@@ -1990,7 +1990,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handlePrintRequest(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                  className="studio-cta inline-flex items-center gap-1.5 px-5 py-2.5 min-h-[44px] bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-white font-extrabold text-xs rounded-xl shadow-[0_16px_34px_-14px_rgba(249,115,22,0.95)] transition-all cursor-pointer whitespace-nowrap"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>{adminSettings.textOverrides.printButtonText || 'प्रिंट करा'}</span>
@@ -2003,7 +2003,7 @@ export default function App() {
           <div
             className={`${
               mobileWorkspacePane === 'preview' ? 'flex' : 'hidden lg:flex'
-            } flex-1 min-w-0 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex-col lg:h-[calc(100vh-148px)] overflow-hidden relative transition-colors`}
+            } flex-1 min-w-0 rounded-[26px] border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-[0_28px_65px_-42px_rgba(8,20,38,0.7)] flex-col lg:h-[calc(100vh-148px)] overflow-hidden relative transition-colors`}
           >
 
             {/* Studio Preview Control Bar */}

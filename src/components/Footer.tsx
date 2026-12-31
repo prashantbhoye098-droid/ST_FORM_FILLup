@@ -46,13 +46,13 @@ export const Footer: React.FC<FooterProps> = ({
     '';
 
   return (
-    <footer className="no-print bg-slate-900 dark:bg-slate-950 text-slate-300 border-t border-slate-800 text-xs py-5 px-3 sm:px-6 mt-auto shrink-0 select-text">
+    <footer className="no-print studio-footer bg-gradient-to-b from-[#0b1b33] to-[#050b16] text-slate-300 border-t border-orange-400/15 text-xs py-7 px-4 sm:px-6 mt-auto shrink-0 select-text">
       <div className="max-w-[1750px] mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
         {/* Left: Branding & Center Information */}
         <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-3 text-center sm:text-left">
           <div className="flex items-center gap-2">
             <div
-              className={`w-7 h-7 rounded-md font-black flex items-center justify-center text-[10px] tracking-tight overflow-hidden shrink-0 ${
+              className={`w-9 h-9 rounded-xl font-black shadow-[0_12px_26px_-12px_rgba(249,115,22,0.9)] flex items-center justify-center text-[10px] tracking-tight overflow-hidden shrink-0 ${
                 activeLogoUrl
                   ? 'bg-white border border-slate-700'
                   : 'bg-amber-500 text-slate-950'
