@@ -579,6 +579,15 @@ export const ToolLogoIcon: React.FC<ToolLogoProps> = ({ toolId, className = 'w-1
           <text x="36" y="42" textAnchor="middle" fill="#ffffff" fontSize="7" fontWeight="900">RTI</text>
         </svg>
       );
+    case 'whatsapp-rate-docs':
+      return (
+        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+          <path d="M28 6 C16 6 7 15 7 26 C7 30 8 33 10 36 L7 48 L19 45 C22 46 25 47 28 47 C40 47 49 38 49 26 C49 15 40 6 28 6 Z" fill="#22c55e" stroke={S} strokeWidth="2.2" strokeLinejoin="round" />
+          <rect x="17" y="16" width="22" height="5" rx="2.5" fill="#ffffff" />
+          <rect x="17" y="25" width="16" height="5" rx="2.5" fill="#dcfce7" />
+          <text x="36" y="41" textAnchor="middle" fill="#ffffff" fontSize="11" fontWeight="900">₹</text>
+        </svg>
+      );
     case 'envelope-token-printer':
       return (
         <svg viewBox="0 0 56 56" className={className} aria-hidden="true">

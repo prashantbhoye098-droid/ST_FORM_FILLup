@@ -24,6 +24,7 @@ import { ToolLogoIcon } from './DigitalTools/ToolLogoIcons';
 import { DigitalToolType } from './DigitalTools/DigitalToolsHub';
 import { useLanguage } from '../i18n/LanguageContext';
 import { PersonalDeskStrip } from './PersonalDeskStrip';
+import { OperatorDashboard } from './OperatorDashboard';
 import { KRUSHI_FORM_LIST } from '../types/extraForms';
 import { HomeBeforeAfterSlider } from './HomeBeforeAfterSlider';
 import heroStudioImg from '../assets/images/hero_seva_studio_1798293483540.jpg';
@@ -224,7 +225,8 @@ const EXTRA_SEARCH_TOOLS: FeaturedToolItem[] = [
   { id: 'form-checklist-validator', name: 'चेकलिस्ट व Validator', sub: 'PAN/आधार/IFSC तपासणी', keywords: 'checklist validator pan aadhaar ifsc mobile', feeKey: 'utilitiesFee' },
   { id: 'marathi-typing-tool', name: 'मराठी टायपिंग पॅड', sub: 'इंग्रजी → मराठी युनिकोड', keywords: 'marathi typing phonetic unicode', feeKey: 'utilitiesFee' },
   { id: 'font-converter', name: 'मराठी फॉन्ट कन्व्हर्टर', sub: 'KrutiDev / ShreeLipi ↔ Unicode', keywords: 'font converter krutidev shreelipi unicode marathi hindi', feeKey: 'utilitiesFee' },
-  { id: 'festival-poster-maker', name: 'सण व ऑफर पोस्टर मेकर', sub: 'दिवाळी, गुढीपाडवा, जयंती व ऑफर', keywords: 'festival offer poster diwali gudhipadwa shivjayanti ambedkar whatsapp banner', feeKey: 'creativeStudioFee' }
+  { id: 'festival-poster-maker', name: 'सण व ऑफर पोस्टर मेकर', sub: 'दिवाळी, गुढीपाडवा, जयंती व ऑफर', keywords: 'festival offer poster diwali gudhipadwa shivjayanti ambedkar whatsapp banner', feeKey: 'creativeStudioFee' },
+  { id: 'whatsapp-rate-docs', name: 'WhatsApp दर व कागदपत्र यादी', sub: 'ग्राहकाला दर + कागदपत्रे एका क्लिकमध्ये', keywords: 'whatsapp rate dar documents checklist kagdatpatra message customer list', feeKey: 'utilitiesFee' }
 ];
 
 const HOME_TOOL_I18N: Record<string, { en: [string, string]; hi: [string, string] }> = {
@@ -237,6 +239,7 @@ const HOME_TOOL_I18N: Record<string, { en: [string, string]; hi: [string, string
   'marathi-typing-tool': { en: ['Marathi Typing Pad', 'English → Marathi Unicode'], hi: ['मराठी टाइपिंग पैड', 'अंग्रेज़ी → मराठी यूनिकोड'] },
   'font-converter': { en: ['Marathi Font Converter', 'KrutiDev / ShreeLipi ↔ Unicode'], hi: ['मराठी फॉन्ट कन्वर्टर', 'KrutiDev / ShreeLipi ↔ Unicode'] },
   'festival-poster-maker': { en: ['Festival & Offer Poster Maker', 'Diwali, Gudhipadwa, Jayanti & offers'], hi: ['त्योहार व ऑफर पोस्टर मेकर', 'दिवाली, गुड़ीपाड़वा, जयंती व ऑफर'] },
+  'whatsapp-rate-docs': { en: ['WhatsApp Rate & Document List', 'Send rate + documents in one click'], hi: ['WhatsApp दर व दस्तावेज़ सूची', 'ग्राहक को दर + दस्तावेज़ एक क्लिक में'] },
   'photo-print-sheet': { en: ['4×6 & A4 Photo Print', 'Photo sheet with cut lines'], hi: ['4×6 व A4 फोटो प्रिंट', 'कट-लाइन सहित फोटो शीट'] }
 };
 const ALL_HOME_TOOLS = [...POPULAR_TOOLS, ...EXTRA_SEARCH_TOOLS];
@@ -687,6 +690,15 @@ export const HomePage: React.FC<HomePageProps> = ({
           hasActiveSubscription={hasActiveSubscription}
           onOpenTool={onOpenSpecificTool}
           onOpenCustomerPortal={() => onOpenCustomerPortal?.()}
+        />
+      )}
+
+      {/* 2B. OPERATOR DASHBOARD — date, favorites, recent, most-used, quick actions */}
+      {toolsEnabled && (
+        <OperatorDashboard
+          onOpenTool={onOpenSpecificTool}
+          onOpenToolsHub={onOpenToolsHub}
+          onOpenSevaDesk={onOpenSevaDesk ? () => onOpenSevaDesk('ledger') : undefined}
         />
       )}
 

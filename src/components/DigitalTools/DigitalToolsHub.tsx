@@ -61,6 +61,7 @@ import { PdfConvertProStudio, PdfConvertProMode } from './PdfConvertProStudio';
 import { ShippingLabelCropperTool, ShippingPlatform } from './ShippingLabelCropperTool';
 import { MarathiFontConverterTool } from './MarathiFontConverterTool';
 import { FestivalOfferPosterTool } from './FestivalOfferPosterTool';
+import { WhatsAppRateDocsTool } from './WhatsAppRateDocsTool';
 
 export type DigitalToolType =
   | 'pvc-crop'
@@ -149,7 +150,8 @@ export type DigitalToolType =
   | 'flipkart-label-crop'
   | 'amazon-label-crop'
   | 'font-converter'
-  | 'festival-poster-maker';
+  | 'festival-poster-maker'
+  | 'whatsapp-rate-docs';
 
 type ToolSection = 'crop' | 'image' | 'pdf' | 'design' | 'smart';
 const SECTION_ORDER: ToolSection[] = ['crop', 'image', 'pdf', 'design', 'smart'];
@@ -250,7 +252,7 @@ const SECTION_META: Record<
   }
 };
 
-const TOOLS_CATALOG: ToolDefinition[] = [
+export const TOOL_CATALOG: ToolDefinition[] = [
   // Essential & Seva
   { id: 'doc-scanner', section: 'crop', name: 'AI Document Crop / Scanner', sub: 'ऑटो सरळ, ID Front-Back व A4', keywords: 'ai document crop scanner camscanner xerox aadhaar id front back a4 straighten deskew', feeKey: 'docScannerFee' },
   { id: 'pvc-crop', section: 'crop', name: 'PVC Auto Crop', sub: 'Front व Back स्मार्ट कार्ड', keywords: 'pvc auto crop aadhar pan voter id card', feeKey: 'pvcCropFee' },
@@ -264,6 +266,7 @@ const TOOLS_CATALOG: ToolDefinition[] = [
   { id: 'bond-paper-printer', section: 'smart', name: 'बॉण्ड पेपर प्रिंट सेटअप', sub: '₹१०० / ₹५०० / ई-स्टॅम्प कॅलिब्रेशन', keywords: 'bond stamp paper 100 500 e-stamp affidavit print setup calibration', feeKey: 'creativeStudioFee' },
   { id: 'daily-cashbook', section: 'smart', name: 'स्मार्ट दैनिक कॅशबुक', sub: 'उत्पन्न, खर्च, उधारी वही व WhatsApp', keywords: 'daily cashbook udhar khata ledger account hisob whatsapp', feeKey: 'utilitiesFee' },
   { id: 'gov-complaint-pack', section: 'smart', name: 'RTI व तक्रार अर्ज संच', sub: 'RTI, पोलीस गहाळ, वीजबिल व बँक KYC', keywords: 'rti complaint police missing lost document msedcl vijbil bank kyc', feeKey: 'creativeStudioFee' },
+  { id: 'whatsapp-rate-docs', section: 'smart', name: 'WhatsApp दर व कागदपत्र यादी', sub: 'ग्राहकाला दर + कागदपत्रे एका क्लिकमध्ये', keywords: 'whatsapp rate dar documents checklist kagdatpatra message customer seva list', feeKey: 'utilitiesFee' },
   { id: 'envelope-token-printer', section: 'smart', name: 'टपाल पाकीट व टोकन स्लिप', sub: 'DL/A5 लेबल व ग्राहक जॉब पावती', keywords: 'envelope label post token job slip receipt customer', feeKey: 'creativeStudioFee' },
 
   // Photo Print Tools
@@ -352,7 +355,7 @@ const TOOLS_CATALOG: ToolDefinition[] = [
 ];
 
 /** Localized tool names/subs. Marathi is the catalog default; EN/HI override here. */
-const TOOL_I18N: Record<string, { en?: [string, string]; hi?: [string, string] }> = {
+export const TOOL_I18N: Record<string, { en?: [string, string]; hi?: [string, string] }> = {
   'doc-scanner': { en: ['AI Document Crop / Scanner', 'Auto straighten, ID Front-Back & A4'], hi: ['AI डॉक्यूमेंट क्रॉप / स्कैनर', 'ऑटो सीधा, ID Front-Back व A4'] },
   'pvc-crop': { en: ['PVC Auto Crop', 'Front & Back smart card'], hi: ['PVC ऑटो क्रॉप', 'Front व Back स्मार्ट कार्ड'] },
   'passport': { en: ['Passport Photo', '4×6 & A4 photo sheet'], hi: ['पासपोर्ट फोटो', '4×6 व A4 फोटो शीट'] },
@@ -365,6 +368,7 @@ const TOOL_I18N: Record<string, { en?: [string, string]; hi?: [string, string] }
   'bond-paper-printer': { en: ['Bond Paper Print Setup', '₹100 / ₹500 / e-stamp calibration'], hi: ['बॉन्ड पेपर प्रिंट सेटअप', '₹100 / ₹500 / ई-स्टैंप कैलिब्रेशन'] },
   'daily-cashbook': { en: ['Smart Daily Cashbook', 'Income, expense, credit ledger & WhatsApp'], hi: ['स्मार्ट दैनिक कैशबुक', 'आय, खर्च, उधार खाता व WhatsApp'] },
   'gov-complaint-pack': { en: ['RTI & Complaint Application Pack', 'RTI, police lost report, power bill & bank KYC'], hi: ['RTI व शिकायत आवेदन पैक', 'RTI, पुलिस गुमशुदगी, बिजली बिल व बैंक KYC'] },
+  'whatsapp-rate-docs': { en: ['WhatsApp Rate & Document List', 'Send rate + documents to customer in one click'], hi: ['WhatsApp दर व दस्तावेज़ सूची', 'ग्राहक को दर + दस्तावेज़ एक क्लिक में भेजें'] },
   'envelope-token-printer': { en: ['Postal Envelope & Token Slip', 'DL/A5 labels & customer job receipt'], hi: ['डाक लिफाफा व टोकन स्लिप', 'DL/A5 लेबल व ग्राहक जॉब रसीद'] },
   'bg-remover': { en: ['Remove BG', 'White / Blue / Transparent'], hi: ['Remove BG', 'White / Blue / Transparent'] },
   'photo-print-sheet': { en: ['4×6 & A4 Photo Print', '4×6 on A4 with cut lines'], hi: ['4×6 व A4 फोटो प्रिंट', 'A4 पर 4×6 कट-लाइन सहित'] },
@@ -480,7 +484,8 @@ const NEXT_STEP_MAP: Partial<Record<DigitalToolType, DigitalToolType[]>> = {
   'pdf-to-jpg': ['img-compress', 'pvc-crop', 'jpg-to-pdf'],
   'marriage-biodata': ['invitation-maker', 'pdf-compress', 'bill-receipt-maker'],
   'resume-maker': ['application-maker', 'photo-resizer', 'pdf-compress'],
-  'bill-receipt-maker': ['daily-cashbook', 'rate-card-maker', 'payment-qr-maker']
+  'bill-receipt-maker': ['daily-cashbook', 'rate-card-maker', 'payment-qr-maker'],
+  'whatsapp-rate-docs': ['rate-card-maker', 'bill-receipt-maker', 'daily-cashbook']
 };
 
 function loadStoredToolIds(key: string, fallback: DigitalToolType[], max = 6): DigitalToolType[] {
@@ -489,7 +494,7 @@ function loadStoredToolIds(key: string, fallback: DigitalToolType[], max = 6): D
     if (!raw) return fallback;
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return fallback;
-    const valid = new Set(TOOLS_CATALOG.map((item) => item.id));
+    const valid = new Set(TOOL_CATALOG.map((item) => item.id));
     const cleaned = parsed.filter((id): id is DigitalToolType => valid.has(id)).slice(0, max);
     return cleaned.length > 0 ? cleaned : fallback;
   } catch {
@@ -774,7 +779,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
 
   const filteredBySection = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return TOOLS_CATALOG.filter((tool) => {
+    return TOOL_CATALOG.filter((tool) => {
       if (categoryFilter !== 'all' && tool.section !== categoryFilter) return false;
       if (!q) return true;
       return (
@@ -790,7 +795,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
       ? SECTION_ORDER
       : [categoryFilter];
 
-  const currentToolMeta = TOOLS_CATALOG.find((item) => item.id === activeTool) || TOOLS_CATALOG[0];
+  const currentToolMeta = TOOL_CATALOG.find((item) => item.id === activeTool) || TOOL_CATALOG[0];
   const currentToolFee = getToolFee(currentToolMeta);
   const isCurrentToolLocked =
     !allToolsUnlocked && currentToolFee > 0 && !unlockedTools[activeTool];
@@ -799,7 +804,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
 
   const paletteTools = useMemo(
     () =>
-      TOOLS_CATALOG.map((item) => ({
+      TOOL_CATALOG.map((item) => ({
         id: item.id,
         sectionLabel: t.toolsHub.tabs[item.section],
         name: toolName(item),
@@ -815,7 +820,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
     () =>
       [...recentIds]
         .sort((a, b) => (usageCounts[b] || 0) - (usageCounts[a] || 0))
-        .map((id) => TOOLS_CATALOG.find((item) => item.id === id))
+        .map((id) => TOOL_CATALOG.find((item) => item.id === id))
         .filter((item): item is ToolDefinition => Boolean(item)),
     [recentIds, usageCounts]
   );
@@ -832,15 +837,15 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
   const favoriteToolsList = useMemo(
     () =>
       favoriteIds
-        .map((id) => TOOLS_CATALOG.find((item) => item.id === id))
+        .map((id) => TOOL_CATALOG.find((item) => item.id === id))
         .filter((item): item is ToolDefinition => Boolean(item)),
     [favoriteIds]
   );
 
   const railTools = useMemo(() => {
     const q = railSearch.trim().toLowerCase();
-    if (!q) return TOOLS_CATALOG;
-    return TOOLS_CATALOG.filter(
+    if (!q) return TOOL_CATALOG;
+    return TOOL_CATALOG.filter(
       (item) =>
         item.name.toLowerCase().includes(q) || toolName(item).toLowerCase().includes(q) ||
         item.sub.toLowerCase().includes(q) ||
@@ -850,14 +855,14 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
 
   const nextStepTools = useMemo(() => {
     const mapped = NEXT_STEP_MAP[activeTool];
-    const fallbackIds = TOOLS_CATALOG.filter(
+    const fallbackIds = TOOL_CATALOG.filter(
       (item) => item.section === currentToolMeta.section && item.id !== activeTool
     )
       .slice(0, 3)
       .map((item) => item.id);
     const ids = mapped || fallbackIds;
     return ids
-      .map((id) => TOOLS_CATALOG.find((item) => item.id === id))
+      .map((id) => TOOL_CATALOG.find((item) => item.id === id))
       .filter((item): item is ToolDefinition => Boolean(item))
       .filter((item) => item.id !== activeTool);
   }, [activeTool, currentToolMeta.section]);
@@ -959,6 +964,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
       case 'envelope-token-printer': return <EnvelopeTokenPrinterTool />;
       case 'font-converter': return <MarathiFontConverterTool />;
       case 'festival-poster-maker': return <FestivalOfferPosterTool />;
+      case 'whatsapp-rate-docs': return <WhatsAppRateDocsTool />;
       default:
         return <DocumentScannerTool />;
     }
@@ -991,7 +997,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                 <div className="flex flex-wrap items-center gap-2 text-xs text-amber-300/90 font-medium">
                   <span>mauliservices.in</span>
                   <span aria-hidden="true">·</span>
-                  <span className="tabular-nums">{TOOLS_CATALOG.length} {t.toolsHub.proTools}</span>
+                  <span className="tabular-nums">{TOOL_CATALOG.length} {t.toolsHub.proTools}</span>
                   <span aria-hidden="true">·</span>
                   <span>{t.toolsHub.safeBrowser}</span>
                 </div>
