@@ -415,6 +415,8 @@ export default function App() {
   const [toolsInitialSection, setToolsInitialSection] = useState<'all' | 'seva' | 'photo' | 'creative' | 'pdf' | 'image' | 'utility'>('all');
   const [activeView, setActiveView] = useState<'home' | 'workspace'>('home');
   const [mobileWorkspacePane, setMobileWorkspacePane] = useState<'edit' | 'preview'>('edit');
+  // Two-step department flow: 1) pick department tab, 2) pick a form to open it.
+  const [pendingDept, setPendingDept] = useState<FormCategory | null>(null);
   const [isFormPreviewFocus, setIsFormPreviewFocus] = useState<boolean>(false);
   const [showFormGuide, setShowFormGuide] = useState<boolean>(false);
   const [unlockedTools, setUnlockedTools] = useState<Record<string, boolean>>(() => {
@@ -1740,11 +1742,14 @@ export default function App() {
                     <button
                       key={dept.id}
                       type="button"
-                      onClick={() => handleCategoryChange(dept.id)}
+                      onClick={() => setPendingDept((cur) => (cur === dept.id ? null : dept.id))}
+                      aria-pressed={pendingDept === dept.id}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
-                        isDeptActive
-                          ? 'bg-amber-400 text-slate-950'
-                          : 'text-slate-200 hover:text-white hover:bg-white/10'
+                        pendingDept === dept.id
+                          ? 'bg-orange-500 text-white ring-2 ring-amber-300'
+                          : isDeptActive
+                            ? 'bg-amber-400 text-slate-950'
+                            : 'text-slate-200 hover:text-white hover:bg-white/10'
                       }`}
                     >
                       {dept.label}
@@ -1811,6 +1816,53 @@ export default function App() {
             </div>
           </div>
 
+          {/* Step 2 of department flow: choose the exact form to open */}
+          {pendingDept && (
+            <div className="studio-stage-enter shrink-0 rounded-[22px] border border-orange-200 dark:border-orange-500/30 bg-white dark:bg-slate-900 shadow-[0_22px_50px_-34px_rgba(249,115,22,0.65)] p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  २ · आता फॉर्म निवडा
+                  <span className="ml-2 text-xs font-semibold text-slate-500 dark:text-slate-400">विभाग निवडला आहे — फॉर्मवर क्लिक केल्यावरच तो उघडेल</span>
+                </div>
+                <button type="button" onClick={() => setPendingDept(null)} className="px-3 py-2 min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">बंद करा</button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {(pendingDept === 'ST_CASTE'
+                  ? [
+                      { id: 'ST_CASTE' as FormCategory, label: 'ST जात प्रमाणपत्र संच' },
+                      { id: 'OBC_SC_CASTE' as FormCategory, label: 'OBC / SC जात प्रमाणपत्र संच' },
+                      { id: 'INCOME_DECLARATION' as FormCategory, label: 'उत्पन्नाचा दाखला (प्रपत्र-अ)' },
+                      { id: 'SELF_DECLARATIONS_16' as FormCategory, label: 'स्वयं घोषणापत्रे' }
+                    ]
+                  : [
+                      {
+                        id: pendingDept,
+                        label:
+                          pendingDept === 'KRUSHI_FORMS' ? 'कृषी विभाग — हमीपत्र व संमतीपत्र संच' :
+                          pendingDept === 'GHARKUL_FORMS' ? 'घरकुल व ग्रामपंचायत संच' :
+                          pendingDept === 'PAN_CARD_49A' ? 'पॅन कार्ड फॉर्म' :
+                          pendingDept === 'SHOKSANDESH' ? 'शोकसंदेश पत्रिका' : 'रेझ्युमे / बायोडाटा'
+                      }
+                    ]
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => { setPendingDept(null); handleCategoryChange(f.id); }}
+                    className={`min-h-[52px] px-4 py-3 rounded-2xl border text-left text-[13px] font-extrabold transition-all cursor-pointer ${
+                      formData.activeFormCategory === f.id
+                        ? 'border-orange-400 bg-orange-50 dark:bg-orange-500/10 text-orange-800 dark:text-amber-300'
+                        : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-slate-800 dark:text-slate-100 hover:border-orange-300 hover:bg-orange-50/70 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {f.label}
+                    <span className="block text-[11px] font-bold text-orange-600 dark:text-amber-400 mt-0.5">{formData.activeFormCategory === f.id ? 'सध्या उघडलेला आहे' : 'फॉर्म उघडा →'}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Collapsible Guide (Clean & out of the way by default) */}
           {showFormGuide && (
             <div className="studio-stage-enter shrink-0">
@@ -1829,7 +1881,7 @@ export default function App() {
               onClick={() => setMobileWorkspacePane('edit')}
               className={`flex-1 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                 mobileWorkspacePane === 'edit'
-                  ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950'
+                  ? 'studio-form-tab-active text-white dark:text-slate-950'
                   : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
@@ -1840,7 +1892,7 @@ export default function App() {
               onClick={() => setMobileWorkspacePane('preview')}
               className={`flex-1 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                 mobileWorkspacePane === 'preview'
-                  ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950'
+                  ? 'studio-form-tab-active text-white dark:text-slate-950'
                   : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
@@ -1872,7 +1924,7 @@ export default function App() {
                       onClick={() => setActiveTab(tab.key)}
                       className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
                         isActive
-                          ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950'
+                          ? 'studio-form-tab-active text-white dark:text-slate-950'
                           : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800'
                       }`}
                     >
@@ -2017,7 +2069,7 @@ export default function App() {
                       onClick={() => setActivePagePreview(0)}
                       className={`px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
                         activePagePreview === 0
-                          ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950'
+                          ? 'studio-form-tab-active text-white dark:text-slate-950'
                           : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                       }`}
                     >
@@ -2030,7 +2082,7 @@ export default function App() {
                         onClick={() => setActivePagePreview(p)}
                         className={`px-2 py-1 rounded-md text-[11px] font-semibold tabular-nums cursor-pointer transition-colors ${
                           activePagePreview === p
-                            ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950'
+                            ? 'studio-form-tab-active text-white dark:text-slate-950'
                             : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
                         }`}
                       >

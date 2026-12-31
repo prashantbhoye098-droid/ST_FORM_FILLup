@@ -982,6 +982,14 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                   <h1 className="text-sm sm:text-base font-bold text-white truncate leading-tight">
                     {currentToolMeta.name}
                   </h1>
+                  <div className="hidden sm:flex items-center gap-2 mt-0.5 min-w-0">
+                    <span className="text-[11px] text-slate-300 truncate">{currentToolMeta.sub}</span>
+                    {currentToolFee > 0 ? (
+                      <span className="shrink-0 text-[10px] font-extrabold tabular-nums px-1.5 py-0.5 rounded-full bg-orange-500/20 text-amber-300 border border-orange-400/30">₹{currentToolFee}</span>
+                    ) : (
+                      <span className="shrink-0 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">मोफत</span>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -1067,9 +1075,9 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
           {/* Studio workflow steps (visual guide to the existing flow) */}
           <div className="flex items-center gap-2 sm:gap-3 rounded-[20px] border border-slate-200/80 dark:border-slate-800 bg-white/85 dark:bg-slate-900/85 backdrop-blur px-3.5 sm:px-5 py-3 shadow-[0_16px_38px_-30px_rgba(8,20,38,0.6)]" aria-label="कामाची पद्धत">
             {[
-              { icon: Upload, label: '१ · अपलोड' },
-              { icon: SlidersHorizontal, label: '२ · एडिट' },
-              { icon: Download, label: '३ · डाउनलोड / प्रिंट' }
+              { icon: Upload, label: '१ · अपलोड', hint: 'फाईल निवडा' },
+              { icon: SlidersHorizontal, label: '२ · एडिट', hint: 'सेटिंग्ज तपासा' },
+              { icon: Download, label: '३ · डाउनलोड / प्रिंट', hint: 'आउटपुट मिळवा' }
             ].map((step, i) => (
               <React.Fragment key={step.label}>
                 {i > 0 && <span className="h-px flex-1 bg-gradient-to-r from-orange-200 to-amber-200 dark:from-orange-500/30 dark:to-amber-500/30" aria-hidden="true" />}
@@ -1077,7 +1085,10 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                   <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-orange-500 to-amber-400 text-white flex items-center justify-center shadow-[0_10px_22px_-12px_rgba(249,115,22,0.95)]">
                     <step.icon className="w-4 h-4" />
                   </span>
-                  {step.label}
+                  <span className="flex flex-col leading-tight">
+                    <span>{step.label}</span>
+                    <span className="hidden md:block text-[10px] font-semibold text-slate-500 dark:text-slate-400">{step.hint}</span>
+                  </span>
                 </span>
               </React.Fragment>
             ))}
@@ -1321,6 +1332,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
               ) : (
                 <div
                   key={activeTool}
+                  data-tool={activeTool}
                   className="mauli-studio-canvas studio-dot-grid studio-stage-enter rounded-[26px] border border-slate-200/80 dark:border-slate-800 shadow-[0_28px_65px_-40px_rgba(8,20,38,0.7)] p-3 sm:p-5 text-slate-900"
                 >
                   {renderActiveTool()}
@@ -1329,7 +1341,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
 
               {/* Context-Aware Next-Step Workflow Strip */}
               {nextStepTools.length > 0 && (
-                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="studio-next-step bg-gradient-to-r from-white via-orange-50/60 to-white dark:from-slate-900 dark:via-slate-900 dark:to-slate-900 rounded-[22px] border border-orange-100 dark:border-slate-800 shadow-[0_20px_44px_-34px_rgba(249,115,22,0.6)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0">
                     यानंतर पुढे काय करायचे?
                   </div>

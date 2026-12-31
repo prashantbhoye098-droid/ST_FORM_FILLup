@@ -763,3 +763,153 @@
     .studio-form-card:hover { transform: none; }
   }
 }
+
+/* ============================================================
+   Phase 3 — Deep studio design system for tool internals,
+   dakhle form workspace and homepage rhythm. Screen only.
+   Targets the workspace shells (.mauli-studio-canvas /
+   .mauli-form-studio / .mauli-home); the A4 sheet (.a4-page)
+   and @media print rules are deliberately never targeted.
+   ============================================================ */
+@media screen {
+  /* ---- Tool panels: layered studio surfaces ---- */
+  .mauli-studio-canvas > div { position: relative; }
+  .mauli-studio-canvas [class*='bg-white'][class*='border'],
+  .mauli-studio-canvas [class*='bg-slate-50'][class*='border'] {
+    border-color: rgba(203, 213, 225, 0.85);
+    box-shadow: 0 16px 40px -34px rgba(8, 20, 38, 0.55);
+  }
+  .dark .mauli-studio-canvas [class*='bg-white'][class*='border'],
+  .dark .mauli-studio-canvas [class*='bg-slate-50'][class*='border'] {
+    box-shadow: 0 16px 40px -30px rgba(0, 0, 0, 0.8);
+  }
+  /* Old small radii inside tools/forms read dated: soften them */
+  .mauli-studio-canvas [class*='rounded-md'],
+  .mauli-studio-canvas [class*='rounded-lg'],
+  .mauli-form-studio [class*='rounded-md'],
+  .mauli-form-studio [class*='rounded-lg'] { border-radius: 14px; }
+  .mauli-studio-canvas [class*='rounded-xl'],
+  .mauli-form-studio [class*='rounded-xl'] { border-radius: 18px; }
+
+  /* Colour discipline: legacy indigo/violet/blue accents -> navy/orange.
+     Green stays only where the markup already means free/success. */
+  .mauli-studio-canvas button[class*='bg-indigo-'],
+  .mauli-studio-canvas button[class*='bg-violet-'],
+  .mauli-studio-canvas button[class*='bg-blue-600'],
+  .mauli-form-studio button[class*='bg-indigo-'] {
+    background-image: linear-gradient(120deg, #ea580c, #f97316 55%, #f59e0b);
+    color: #fff;
+    border-color: transparent;
+    box-shadow: 0 14px 30px -16px rgba(249, 115, 22, 0.85);
+  }
+  .mauli-studio-canvas [class*='text-indigo-'],
+  .mauli-form-studio [class*='text-indigo-'] { color: #c2410c; }
+  .dark .mauli-studio-canvas [class*='text-indigo-'],
+  .dark .mauli-form-studio [class*='text-indigo-'] { color: #fdba74; }
+  .mauli-studio-canvas [class*='bg-indigo-50'],
+  .mauli-form-studio [class*='bg-indigo-50'] { background-color: #fff7ed; }
+  .mauli-studio-canvas [class*='border-indigo-'],
+  .mauli-form-studio [class*='border-indigo-'] { border-color: #fed7aa; }
+
+  /* Headings + labels inside tools: clear studio hierarchy */
+  .mauli-studio-canvas h2, .mauli-studio-canvas h3 {
+    letter-spacing: -0.01em;
+    color: #0b1b33;
+  }
+  .dark .mauli-studio-canvas h2, .dark .mauli-studio-canvas h3 { color: #f1f5f9; }
+  .mauli-studio-canvas label { font-weight: 650; }
+
+  /* Preview / canvas framing: checkerboard for transparent output,
+     framed stage for photos & documents */
+  .mauli-studio-canvas canvas,
+  .mauli-studio-canvas img[class*='object-contain'] {
+    box-shadow: 0 20px 44px -30px rgba(8, 20, 38, 0.65), inset 0 0 0 1px rgba(8, 20, 38, 0.06);
+    background-image:
+      linear-gradient(45deg, rgba(148,163,184,0.14) 25%, transparent 25%),
+      linear-gradient(-45deg, rgba(148,163,184,0.14) 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, rgba(148,163,184,0.14) 75%),
+      linear-gradient(-45deg, transparent 75%, rgba(148,163,184,0.14) 75%);
+    background-size: 16px 16px;
+    background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  }
+
+  /* Progress / success bars already in tools */
+  .mauli-studio-canvas [class*='bg-orange-500'][style*='width'],
+  .mauli-studio-canvas [class*='bg-emerald-500'][style*='width'] {
+    border-radius: 9999px;
+    transition: width 240ms ease;
+  }
+  /* Premium empty states */
+  .mauli-studio-canvas [class*='border-dashed'] {
+    background-image: radial-gradient(rgba(249,115,22,0.08) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+  /* Tables / lists inside tools */
+  .mauli-studio-canvas table { border-collapse: separate; border-spacing: 0; }
+  .mauli-studio-canvas thead th {
+    background: #081426; color: #fde68a; font-weight: 700;
+  }
+  .mauli-studio-canvas tbody tr { transition: background-color 120ms ease; }
+  .mauli-studio-canvas tbody tr:hover { background-color: rgba(255, 247, 237, 0.8); }
+  .dark .mauli-studio-canvas tbody tr:hover { background-color: rgba(249, 115, 22, 0.08); }
+
+  /* Download/print CTA hierarchy inside tools */
+  .mauli-studio-canvas button[class*='bg-emerald-600'],
+  .mauli-studio-canvas button[class*='bg-orange-600'] {
+    min-height: 48px;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+  }
+  .mauli-studio-canvas button { min-height: 44px; }
+  .mauli-studio-canvas button[class*='p-1'],
+  .mauli-studio-canvas button[class*='p-2'] { min-height: 36px; }
+
+  /* Upload loading shimmer */
+  @keyframes studioShimmer { from { background-position: -200px 0; } to { background-position: 200px 0; } }
+  .studio-loading-bar {
+    background-image: linear-gradient(90deg, #f97316 25%, #fbbf24 50%, #f97316 75%);
+    background-size: 200px 100%;
+    animation: studioShimmer 1.1s linear infinite;
+  }
+
+  /* ---- Dakhle form workspace ---- */
+  .mauli-form-studio > div > div[class*='border'],
+  .mauli-form-studio section {
+    border-radius: 20px;
+  }
+  .mauli-form-studio h3, .mauli-form-studio h4 {
+    letter-spacing: -0.01em;
+    color: #0b1b33;
+  }
+  .mauli-form-studio input, .mauli-form-studio select, .mauli-form-studio textarea {
+    border-color: #dbe3ee;
+  }
+  .mauli-form-studio input:hover, .mauli-form-studio select:hover, .mauli-form-studio textarea:hover {
+    border-color: #fdba74;
+  }
+  .mauli-form-studio button { min-height: 44px; }
+  .studio-form-tab-active {
+    background-image: linear-gradient(120deg, #081426, #12325c);
+    box-shadow: 0 12px 26px -16px rgba(8, 20, 38, 0.9);
+  }
+  .dark .studio-form-tab-active {
+    background-image: linear-gradient(120deg, #f59e0b, #f97316);
+  }
+
+  /* ---- Homepage rhythm ---- */
+  .mauli-home section { scroll-margin-top: 88px; }
+  .studio-feature-card, .studio-form-card { position: relative; }
+  .studio-feature-card::before, .studio-form-card::before {
+    content: "";
+    position: absolute; inset: 0 0 auto 0; height: 3px;
+    background: linear-gradient(90deg, transparent, rgba(249,115,22,0.75), transparent);
+    opacity: 0; transition: opacity 160ms ease; pointer-events: none;
+  }
+  .studio-feature-card:hover::before, .studio-form-card:hover::before { opacity: 1; }
+  .mauli-home h2.font-editorial { text-wrap: balance; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .studio-loading-bar { animation: none; }
+    .mauli-studio-canvas [style*='width'] { transition: none; }
+  }
+}

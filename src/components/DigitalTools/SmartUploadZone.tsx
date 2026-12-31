@@ -212,7 +212,9 @@ export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
             )}
             {(formats || hint) && (
               <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5">
-                {formats && <span>{formats}</span>}
+                {formats && formats.split(/[·,|/]/).map((f) => f.trim()).filter(Boolean).map((f) => (
+                  <span key={f} className="px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-800 border border-orange-100 dark:border-slate-700 text-[10px] font-bold text-slate-600 dark:text-slate-300">{f}</span>
+                ))}
                 {formats && hint && <span aria-hidden="true">·</span>}
                 {hint && <span className="text-slate-600 dark:text-slate-300">{hint}</span>}
                 {!hint && !loading && <span className="text-slate-600 dark:text-slate-300">फाईल येथे ड्रॅग करा किंवा बटनवरून निवडा</span>}
@@ -241,6 +243,7 @@ export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
         />
       </label>
 
+      {loading && <div className="studio-loading-bar h-1.5 w-full" role="progressbar" aria-label={loadingText} />}
       {trailing && (
         <div className="px-5 sm:px-6 py-3 border-t border-slate-200/80 dark:border-slate-700/80 bg-white/70 dark:bg-slate-900/70 rounded-b-2xl flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
           {trailing}

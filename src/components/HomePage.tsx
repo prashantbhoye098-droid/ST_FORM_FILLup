@@ -283,6 +283,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const { t } = useLanguage();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeDept, setActiveDept] = useState<FormDept>('ALL');
+  const [selectedForm, setSelectedForm] = useState<FormCategory | null>(null);
 
   const paymentActive = Boolean(adminSettings.payment.isPaymentSystemActive);
   const toolPaymentsActive = paymentActive && adminSettings.payment.toolFeesEnabled !== false;
@@ -930,7 +931,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     </p>
                   </div>
                   <div className="inline-flex items-center gap-1 text-xs font-bold text-slate-900 dark:text-amber-300 group-hover:translate-x-0.5 transition-transform">
-                    <span>उघडा</span>
+                    <span>फॉर्म उघडा</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </div>
                 </button>
@@ -978,7 +979,12 @@ export const HomePage: React.FC<HomePageProps> = ({
               </div>
             </div>
 
-            {/* Interactive Department Filter Tabs */}
+            <div className="flex flex-wrap items-center gap-2 mb-3 text-xs sm:text-[13px] font-extrabold text-slate-700 dark:text-slate-200" aria-label="फॉर्म निवडण्याची पद्धत">
+              <span className="inline-flex items-center gap-2"><span className="w-6 h-6 rounded-full bg-[#081426] text-amber-300 flex items-center justify-center text-[11px]">१</span> आधी विभाग निवडा</span>
+              <span className="text-orange-500" aria-hidden="true">→</span>
+              <span className="inline-flex items-center gap-2"><span className="w-6 h-6 rounded-full bg-orange-500 text-white flex items-center justify-center text-[11px]">२</span> फॉर्मवर एकदा टॅप करून माहिती पहा, उघडण्यासाठी डबल टॅप करा</span>
+            </div>
+            {/* Interactive Department Filter Tabs (step 1: only filters, never opens a form) */}
             <div className="inline-flex flex-wrap gap-1.5 p-1.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 shadow-[0_14px_34px_-26px_rgba(8,20,38,0.55)] mb-8">
               {(
                 [
@@ -996,7 +1002,8 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <button
                     key={deptId}
                     type="button"
-                    onClick={() => setActiveDept(deptId)}
+                    onClick={() => { setActiveDept(deptId); setSelectedForm(null); }}
+                    aria-pressed={isSelected}
                     className={`px-4 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-[13px] font-extrabold transition-all cursor-pointer whitespace-nowrap ${
                       isSelected
                         ? 'bg-gradient-to-r from-[#081426] to-[#12325c] dark:from-orange-500 dark:to-amber-400 text-white shadow-[0_12px_26px_-14px_rgba(8,20,38,0.8)]'
@@ -1009,16 +1016,43 @@ export const HomePage: React.FC<HomePageProps> = ({
               })}
             </div>
 
+            {selectedForm && (() => {
+              const form = formCards.find((f) => f.category === selectedForm);
+              if (!form) return null;
+              const dm = DEPT_META[form.dept];
+              return (
+                <div className="studio-stage-enter mb-5 rounded-[24px] border border-orange-200 dark:border-orange-500/30 bg-white dark:bg-slate-900 shadow-[0_24px_55px_-34px_rgba(249,115,22,0.65)] p-5 sm:p-6" role="region" aria-label="निवडलेल्या फॉर्मची माहिती">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 max-w-2xl">
+                      <div className="text-xs font-bold text-slate-500 dark:text-slate-400"><span className={dm.dotColor}>{dm.label}</span> · {form.pagesLabel}{form.fee > 0 ? ` · ₹${form.fee}` : ''}</div>
+                      <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white mt-1">{form.title}</h3>
+                      <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-1.5">{form.subtitle}</p>
+                      <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-2">माहिती पाहिली — आता फॉर्म भरण्यासाठी खालील बटण दाबा किंवा कार्डवर डबल टॅप करा.</p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button type="button" onClick={() => setSelectedForm(null)} className="px-4 min-h-[48px] rounded-2xl border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">बंद करा</button>
+                      <button type="button" onClick={() => onOpenForm(form.category)} className="studio-cta px-6 min-h-[48px] rounded-2xl bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-white text-sm font-extrabold shadow-[0_16px_34px_-14px_rgba(249,115,22,0.95)] cursor-pointer">फॉर्म भरा →</button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Clean Hairline Editorial Form Rows */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {filteredFormCards.map((form) => {
                 const dm = DEPT_META[form.dept];
                 return (
-                  <button
+                  <div
                     key={form.category}
-                    type="button"
-                    onClick={() => onOpenForm(form.category)}
-                    className="studio-form-card group w-full p-5 sm:p-6 rounded-[24px] bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_18px_44px_-32px_rgba(8,20,38,0.55)] hover:border-orange-300 dark:hover:border-orange-500/60 hover:shadow-[0_28px_58px_-32px_rgba(249,115,22,0.5)] hover:-translate-y-0.5 transition-all text-left flex flex-col gap-3 cursor-pointer min-h-[168px]"
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={selectedForm === form.category}
+                    title="माहितीसाठी एकदा टॅप करा · उघडण्यासाठी डबल टॅप करा"
+                    onClick={() => setSelectedForm(form.category)}
+                    onDoubleClick={() => onOpenForm(form.category)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') setSelectedForm(form.category); }}
+                    className={`studio-form-card group w-full p-5 sm:p-6 rounded-[24px] bg-white dark:bg-slate-900 border shadow-[0_18px_44px_-32px_rgba(8,20,38,0.55)] hover:border-orange-300 dark:hover:border-orange-500/60 hover:shadow-[0_28px_58px_-32px_rgba(249,115,22,0.5)] hover:-translate-y-0.5 transition-all text-left flex flex-col gap-3 cursor-pointer min-h-[168px] select-none ${selectedForm === form.category ? 'border-orange-400 ring-4 ring-orange-500/15' : 'border-slate-200/80 dark:border-slate-800'}`}
                   >
                     <div className="space-y-2">
                       <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
@@ -1037,14 +1071,17 @@ export const HomePage: React.FC<HomePageProps> = ({
                       {form.fee > 0 && (
                         <span className="inline-flex items-center rounded-full bg-orange-50 dark:bg-orange-500/10 border border-orange-100 dark:border-orange-400/20 px-2.5 py-1 text-orange-700 dark:text-amber-300 font-extrabold">₹{form.fee}</span>
                       )}
-                      <span
-                        className={`inline-flex items-center gap-1 whitespace-nowrap ${dm.action} group-hover:translate-x-0.5 transition-transform`}
+                      <span className="hidden sm:inline text-[11px] font-semibold text-slate-400">उघडण्यासाठी डबल टॅप करा</span>
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); onOpenForm(form.category); }}
+                        className="studio-cta inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-white whitespace-nowrap cursor-pointer"
                       >
-                        <span>उघडा</span>
+                        <span>फॉर्म भरा</span>
                         <ArrowRight className="w-3.5 h-3.5" />
-                      </span>
+                      </button>
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>
