@@ -355,19 +355,21 @@ export const SignatureCleanerTool: React.FC = () => {
 
       {/* Upload Dropzone (when no image loaded) */}
       {!sourceUrl && (
-        <SmartUploadZone
-          variant="compact"
-          accent="sky"
-          icon={<Sparkles className="w-5 h-5" />}
-          title="स्वाक्षरी किंवा अंगठ्याच्या ठशाचा फोटो निवडा"
-          subtitle="कागदाची सावली व पिवळसरपणा आपोआप काढून स्वच्छ Transparent PNG किंवा PAN / SSC अचूक KB तयार करा."
-          formats="JPG · PNG · WEBP · ड्रॅग-अँड-ड्रॉप"
-          buttonLabel="फोटो निवडा"
-          accept="image/*"
-          onFiles={(files) => {
-            if (files[0]) loadFile(files[0]);
-          }}
-        />
+        <div className="studio-preview-stage flex">
+          <SmartUploadZone
+            variant="stage"
+            accent="sky"
+            icon={<Sparkles className="w-7 h-7" />}
+            title="स्वाक्षरी किंवा अंगठ्याच्या ठशाचा फोटो येथे अपलोड करा"
+            subtitle="कागदाची सावली व पिवळसरपणा आपोआप काढून स्वच्छ Transparent PNG किंवा PAN / SSC अचूक KB तयार करा."
+            formats="JPG · PNG · WEBP"
+            buttonLabel="फोटो निवडा / अपलोड करा"
+            accept="image/*"
+            onFiles={(files) => {
+              if (files[0]) loadFile(files[0]);
+            }}
+          />
+        </div>
       )}
 
       {/* Workspace (when image loaded) */}
@@ -542,8 +544,8 @@ export const SignatureCleanerTool: React.FC = () => {
 
           {/* Preview & Export Column */}
           <div className="studio-preview-stage lg:col-span-8 space-y-4">
-            <div className="studio-preview-upload flex items-center justify-between gap-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5">
-              <span className="text-xs font-bold text-slate-700 dark:text-slate-200">फाईल अपलोड थेट प्रिव्ह्यूमध्ये</span>
+            <div className="flex items-center justify-end gap-2">
+              <span className="text-xs font-bold text-slate-500 dark:text-slate-400">दुसरा फोटो हवा आहे?</span>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}

@@ -1799,20 +1799,6 @@ export const DocumentScannerTool: React.FC = () => {
 
           {/* Right Canvas + OCR */}
           <div className="studio-preview-stage lg:col-span-8 space-y-3">
-            <div className="studio-preview-upload">
-            <SmartUploadZone
-              variant="compact"
-              accent="indigo"
-              icon={<ScanLine className="w-5 h-5" />}
-              title={t.scanner.uploadTitle}
-              subtitle={t.scanner.uploadHint}
-              formats="JPG · PNG · WEBP · ड्रॅग-अँड-ड्रॉप"
-              buttonLabel={rawSourceSrc ? 'फोटो बदला' : 'फोटो निवडा'}
-              fileSummary={fileName || undefined}
-              accept="image/*"
-              onInputChange={handleUpload}
-            />
-            </div>
 
             {!isCropping && outputSrc && (
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -1847,7 +1833,20 @@ export const DocumentScannerTool: React.FC = () => {
               </div>
             )}
 
-            <div className="scanner-preview-box bg-slate-100 border border-slate-200 rounded-xl p-3 flex items-center justify-center min-h-[300px] lg:min-h-[400px] relative">
+            <div className={`scanner-preview-box rounded-xl flex min-h-[300px] lg:min-h-[400px] relative ${outputSrc || isCropping ? 'bg-slate-100 border border-slate-200 items-center justify-center p-3' : 'flex-col items-stretch justify-stretch'}`}>
+              {(outputSrc || isCropping) && (
+                <div className="absolute top-3 left-3 z-20">
+                  <SmartUploadZone
+                    variant="replace"
+                    accent="indigo"
+                    title={t.scanner.uploadTitle}
+                    buttonLabel="फोटो बदला"
+                    fileSummary={fileName || undefined}
+                    accept="image/*"
+                    onInputChange={handleUpload}
+                  />
+                </div>
+              )}
               {busy && (
                 <div className="absolute top-3 right-3 z-20 bg-white border border-slate-200 px-3 py-1.5 rounded-lg text-xs font-semibold text-indigo-800 flex items-center gap-1.5 shadow-sm">
                   <RefreshCw className="w-3.5 h-3.5 animate-spin text-indigo-600" />
@@ -1907,23 +1906,27 @@ export const DocumentScannerTool: React.FC = () => {
                   className="max-h-[540px] object-contain bg-white shadow-md border border-slate-300"
                 />
               ) : (
-                <div className="text-center text-slate-500 max-w-md">
-                  <ScanLine className="w-10 h-10 mx-auto mb-2 text-slate-400" />
-                  <p className="text-sm font-semibold text-slate-700">वाकडे आधार कार्ड किंवा कागदपत्र अपलोड करा</p>
-                  <p className="text-xs text-slate-500 mt-1">
-                    अपलोड होताच AI ने अचूक ४ कोन शोधून सरळ क्रॉप होईल, सावली/पिवळेपणा निघेल व Front-Back ID किंवा A4 वर थेट सेट करता येईल.
-                  </p>
-                  <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <SmartUploadZone
+                  variant="stage"
+                  accent="indigo"
+                  icon={<ScanLine className="w-7 h-7" />}
+                  title="वाकडे आधार कार्ड किंवा कागदपत्र अपलोड करा"
+                  subtitle="अपलोड होताच AI ने अचूक ४ कोन शोधून सरळ क्रॉप होईल, सावली/पिवळेपणा निघेल व Front-Back ID किंवा A4 वर थेट सेट करता येईल."
+                  formats="JPG · PNG · WEBP"
+                  buttonLabel="फोटो निवडा / अपलोड करा"
+                  accept="image/*"
+                  onInputChange={handleUpload}
+                  trailing={
                     <button
                       type="button"
                       onClick={() => setActiveTab('idcard')}
-                      className="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      className="px-3.5 min-h-[40px] rounded-xl bg-[#081426] hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-md"
                     >
                       <CreditCard className="w-3.5 h-3.5" />
                       ID Front &amp; Back A4 सेटअप उघडा
                     </button>
-                  </div>
-                </div>
+                  }
+                />
               )}
             </div>
 
@@ -2167,8 +2170,8 @@ export const DocumentScannerTool: React.FC = () => {
 
           {/* Right Live A4 Preview or 4-Corner Cropper */}
           <div className="studio-preview-stage lg:col-span-8 flex flex-col items-center">
-            <div className="studio-preview-upload">
-            <div className="grid grid-cols-2 gap-3">
+            {(idFront || idBack) && (
+            <div className="grid grid-cols-2 gap-3 w-full mb-3">
               {(['front', 'back'] as const).map((side) => {
                 const state = side === 'front' ? idFront : idBack;
                 const label = side === 'front' ? 'पुढची बाजू (Front)' : 'मागची बाजू (Back)';
@@ -2228,7 +2231,20 @@ export const DocumentScannerTool: React.FC = () => {
                         </label>
                       </>
                     ) : (
-                      <label className="h-32 flex flex-col items-center justify-center text-center cursor-pointer rounded-lg hover:bg-white/70 transition">
+                      <label
+                        className="h-32 flex flex-col items-center justify-center text-center cursor-pointer rounded-lg hover:bg-white/70 transition"
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const files = Array.from(e.dataTransfer.files || []);
+                          if (files.length >= 2) {
+                            void uploadIdCardFile(files[0], 'front');
+                            void uploadIdCardFile(files[1], 'back');
+                          } else if (files[0]) {
+                            void uploadIdCardFile(files[0], side);
+                          }
+                        }}
+                      >
                         <Upload className="w-5 h-5 text-indigo-600 mb-1" />
                         <span className="text-[11px] font-bold text-slate-700">फोटो अपलोड करा</span>
                         <span className="text-[10px] text-slate-500 mt-0.5">आपोआप सरळ होईल</span>
@@ -2245,7 +2261,7 @@ export const DocumentScannerTool: React.FC = () => {
                 );
               })}
             </div>
-            </div>
+            )}
 
             <div className="w-full mb-2 flex items-center justify-between text-xs text-slate-600">
               <span className="font-bold">
@@ -2337,13 +2353,18 @@ export const DocumentScannerTool: React.FC = () => {
                 />
               </div>
             ) : (
-              <div className="w-full bg-slate-100 border border-slate-200 rounded-xl p-8 flex flex-col items-center justify-center min-h-[320px] lg:min-h-[400px] text-center text-slate-500">
-                <CreditCard className="w-11 h-11 text-slate-400 mb-2" />
-                <p className="text-sm font-bold text-slate-700">आधार / पॅन / मतदान कार्डचे Front व Back अपलोड करा</p>
-                <p className="text-xs text-slate-500 mt-1 max-w-sm">
-                  वाकडे किंवा सावली असलेले मोबाईल फोटो आपोआप सरळ होऊन A4 पानावर अचूक CR80 मापात सेट होतील.
-                </p>
-              </div>
+              <SmartUploadZone
+                variant="stage"
+                accent="indigo"
+                icon={<CreditCard className="w-7 h-7" />}
+                title="आधार / पॅन / मतदान कार्डचे Front व Back अपलोड करा"
+                subtitle="वाकडे किंवा सावली असलेले मोबाईल फोटो आपोआप सरळ होऊन A4 पानावर अचूक CR80 मापात सेट होतील. दोन्ही बाजू एकत्र निवडू शकता."
+                formats="JPG · PNG · WEBP"
+                buttonLabel="Front व Back फोटो निवडा"
+                accept="image/*"
+                multiple
+                onInputChange={(e) => handleIdSideInput(e, 'front')}
+              />
             )}
           </div>
         </div>
@@ -2484,14 +2505,6 @@ export const DocumentScannerTool: React.FC = () => {
 
           {/* Right Live A4 Sheet Preview */}
           <div className="studio-preview-stage lg:col-span-8 flex flex-col items-center">
-            <div className="studio-preview-upload">
-            <label className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-emerald-400 hover:border-emerald-600 rounded-xl cursor-pointer bg-emerald-50/50 text-center">
-              <Upload className="w-5 h-5 text-emerald-600 mb-1" />
-              <span className="text-xs font-bold text-emerald-950">एकाच वेळी अनेक फोटो जोडा (ऑटो सरळ)</span>
-              <span className="text-[11px] text-emerald-700 mt-0.5">JPG, PNG, WEBP — सर्व पाने आपोआप सरळ व स्वच्छ होतील</span>
-              <input type="file" accept="image/*" multiple onChange={handleBatchUploadToA4} className="hidden" />
-            </label>
-            </div>
 
             <div className="w-full mb-2 flex items-center justify-between text-xs text-slate-600">
               <span className="font-bold">
@@ -2501,6 +2514,17 @@ export const DocumentScannerTool: React.FC = () => {
                 <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
                   <RefreshCw className="w-3 h-3 animate-spin" /> तयार होत आहे...
                 </span>
+              )}
+              {scanQueue.length > 0 && (
+                <SmartUploadZone
+                  variant="replace"
+                  accent="emerald"
+                  title="एकाच वेळी अनेक फोटो जोडा (ऑटो सरळ)"
+                  buttonLabel="आणखी फोटो जोडा"
+                  accept="image/*"
+                  multiple
+                  onInputChange={handleBatchUploadToA4}
+                />
               )}
             </div>
 
@@ -2533,13 +2557,20 @@ export const DocumentScannerTool: React.FC = () => {
                 )}
               </div>
             ) : (
-              <div className="w-full bg-slate-100 border border-slate-200 rounded-xl p-8 flex flex-col items-center justify-center min-h-[320px] lg:min-h-[400px] text-center text-slate-500">
-                <LayoutGrid className="w-11 h-11 text-slate-400 mb-2" />
-                <p className="text-sm font-bold text-slate-700">A4 वर सेट करण्यासाठी कागदपत्रे अपलोड करा</p>
-                <p className="text-xs text-slate-500 mt-1 max-w-sm">
-                  एकाच A4 पानावर १, २ किंवा ४ कागदपत्रे व्यवस्थित मांडून PDF डाउनलोड करा किंवा थेट प्रिंट काढा.
-                </p>
-              </div>
+              <SmartUploadZone
+                variant="stage"
+                accent="emerald"
+                icon={<LayoutGrid className="w-7 h-7" />}
+                title="A4 वर सेट करण्यासाठी कागदपत्रे अपलोड करा"
+                subtitle="एकाच वेळी अनेक फोटो जोडा (ऑटो सरळ) — एकाच A4 पानावर १, २ किंवा ४ कागदपत्रे व्यवस्थित मांडून PDF डाउनलोड करा किंवा थेट प्रिंट काढा."
+                formats="JPG · PNG · WEBP"
+                buttonLabel="फोटो निवडा / अपलोड करा"
+                accept="image/*"
+                multiple
+                loading={a4Busy}
+                loadingText="कागदपत्रे AI ने क्रॉप होत आहेत..."
+                onInputChange={handleBatchUploadToA4}
+              />
             )}
           </div>
         </div>

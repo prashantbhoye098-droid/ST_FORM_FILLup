@@ -5,7 +5,7 @@ export type UploadAccent = 'navy' | 'amber' | 'indigo' | 'emerald' | 'rose' | 's
 
 export interface SmartUploadZoneProps {
   /** 'hero' for empty state, 'compact' for sleek top bar after file is loaded */
-  variant?: 'hero' | 'compact';
+  variant?: 'hero' | 'compact' | 'stage' | 'replace';
   title: string;
   subtitle?: string;
   /** Displayed as clean inline text separated by middots (no pill boxes) */
@@ -100,7 +100,13 @@ export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
     if (isBlocked) return;
     const dropped = Array.from(e.dataTransfer.files || []);
     if (!dropped.length) return;
-    onFiles?.(multiple ? dropped : [dropped[0]]);
+    const picked = multiple ? dropped : [dropped[0]];
+    if (onFiles) {
+      onFiles(picked);
+    } else if (onInputChange) {
+      // Reuse the existing input handler so drag-and-drop works everywhere.
+      onInputChange({ target: { files: picked, value: '' } } as unknown as React.ChangeEvent<HTMLInputElement>);
+    }
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -172,6 +178,76 @@ export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
       </div>
     );
   }
+
+  // Small replace / add-more button shown in the preview corner after upload.
+  if (variant === 'replace') {
+    return (
+      <label
+        htmlFor={inputId}
+        title={fileSummary || title}
+        className={`inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[40px] rounded-xl text-xs font-extrabold bg-white/95 dark:bg-slate-900/95 text-slate-800 dark:text-white border border-orange-300 dark:border-orange-500/60 shadow-[0_10px_24px_-12px_rgba(8,20,38,0.7)] hover:border-orange-500 transition-colors whitespace-nowrap ${
+          isBlocked ? 'opacity-50 pointer-events-none' : 'cursor-pointer'
+        } ${className}`}
+      >
+        {loading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : multiple ? <Plus className="w-3.5 h-3.5 text-orange-600" /> : <Upload className="w-3.5 h-3.5 text-orange-600" />}
+        <span>{loading ? 'लोड होत आहे...' : buttonLabel}</span>
+        <input id={inputId} type="file" accept={accept} multiple={multiple} disabled={isBlocked} onChange={handleChange} className="sr-only" />
+      </label>
+    );
+  }
+
+  // Centered upload section that IS the preview empty state: the whole
+  // preview stage is the dropzone, heading in the middle, button below it.
+  if (variant === 'stage') {
+    return (
+      <div
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+        className={`mauli-upload-zone studio-upload-stage group relative w-full h-full flex-1 min-h-[300px] lg:min-h-[400px] overflow-hidden rounded-[18px] border-2 border-dashed transition-all focus-within:ring-2 focus-within:ring-orange-500/70 ${
+          isDragging
+            ? `${style.borderDrag} ${style.surfaceDrag}`
+            : `${style.borderIdle} ${style.borderHover} bg-gradient-to-b from-white to-orange-50/50 dark:from-slate-900 dark:to-slate-900/80`
+        } ${className}`}
+      >
+        <label
+          htmlFor={inputId}
+          className={`flex h-full min-h-[300px] lg:min-h-[400px] flex-col items-center justify-center text-center gap-2 px-6 py-10 ${isBlocked ? 'opacity-60 pointer-events-none' : 'cursor-pointer'}`}
+        >
+          <span className={`w-16 h-16 rounded-[20px] flex items-center justify-center border border-white/10 shadow-[0_18px_36px_-16px_rgba(8,20,38,0.85)] transition-transform duration-150 group-hover:scale-105 group-hover:-rotate-2 ${style.iconBg} ${style.iconColor}`}>
+            {loading ? <RefreshCw className="w-7 h-7 animate-spin" /> : icon || <Upload className="w-7 h-7" />}
+          </span>
+          <span className="mt-2 text-base sm:text-lg font-black text-slate-900 dark:text-white leading-snug max-w-md">
+            {loading ? loadingText : isDragging ? 'आता फाईल येथे सोडा!' : title}
+          </span>
+          {subtitle && (
+            <span className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed max-w-md">{subtitle}</span>
+          )}
+          {(formats || hint) && (
+            <span className="mt-1 flex flex-wrap items-center justify-center gap-1.5">
+              {formats && formats.split(/[·,|/]/).map((f) => f.trim()).filter(Boolean).map((f) => (
+                <span key={f} className="px-2 py-0.5 rounded-full bg-white/85 dark:bg-slate-800 border border-orange-100 dark:border-slate-700 text-[10px] font-bold text-slate-600 dark:text-slate-300">{f}</span>
+              ))}
+              {hint && <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{hint}</span>}
+            </span>
+          )}
+          <span className={`mt-3 inline-flex items-center justify-center gap-2 px-6 min-h-[50px] rounded-2xl text-sm font-extrabold whitespace-nowrap ${style.button}`}>
+            <Upload className="w-4 h-4 shrink-0" />
+            <span>{loading ? 'कृपया थांबा...' : buttonLabel}</span>
+          </span>
+          {!loading && <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">किंवा फाईल थेट येथे ड्रॅग करून सोडा</span>}
+          <input id={inputId} type="file" accept={accept} multiple={multiple} disabled={isBlocked} onChange={handleChange} className="sr-only" />
+        </label>
+        {loading && <div className="studio-loading-bar absolute bottom-0 left-0 h-1.5 w-full" role="progressbar" aria-label={loadingText} />}
+        {trailing && (
+          <div className="absolute bottom-3 left-0 right-0 flex flex-wrap items-center justify-center gap-2 px-4 text-xs text-slate-600 dark:text-slate-300 [&>*]:bg-white/90 [&>*]:dark:bg-slate-900/90 [&>*]:rounded-full [&>*]:px-3 [&>*]:py-1.5 [&>*]:shadow-sm">
+            {trailing}
+          </div>
+        )}
+      </div>
+    );
+  }
+
 
   return (
     <div
