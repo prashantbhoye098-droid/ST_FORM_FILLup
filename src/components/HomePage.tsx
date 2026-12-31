@@ -1281,25 +1281,6 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
         </div>
       </section>
-
-      {/* Spotify music */}
-      <section className="max-w-[760px] mx-auto w-full px-4 sm:px-6 pb-12 sm:pb-14 -mt-4">
-        <div className="rounded-[24px] border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-[0_18px_44px_-32px_rgba(8,20,38,0.55)]">
-          <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">🎵 {L('गाणी ऐका', 'गाने सुनें', 'Listen to music')}</h2>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 mb-3">
-            {L('Romantic Marathi Hits — Spotify वरून थेट इथेच ऐका. पूर्ण गाण्यांसाठी Spotify login लागेल.', 'Romantic Marathi Hits — Spotify से सीधे यहीं सुनें। पूरे गानों के लिए Spotify login लगेगा।', 'Romantic Marathi Hits — play right here via Spotify. Spotify login is needed for full songs.')}
-          </p>
-          <iframe
-            title="Spotify Romantic Marathi Hits playlist"
-            src="https://open.spotify.com/embed/playlist/37i9dQZF1DWW8UKcWYfq9u?utm_source=generator"
-            width="100%"
-            height="352"
-            loading="lazy"
-            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-            className="w-full rounded-2xl border-0"
-          />
-        </div>
-      </section>
     </div>
   );
 };
