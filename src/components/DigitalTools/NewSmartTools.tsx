@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
 import {
-  CustomerWork, DeadlineReminder, REMINDERS_KEY, WORK_TRACKER_KEY, WorkStatus,
+  CustomerWork, DeadlineReminder, WorkStatus, saveCustomerWorks, saveReminders,
   loadCustomerWorks, loadReminders, pendingOf, todayIso
 } from './workTrackerData';
 
@@ -49,7 +49,7 @@ export const CustomerWorkTrackerTool: React.FC = () => {
   const [form, setForm] = useState({ customerName: '', mobile: '', service: '', totalAmount: '', advance: '', status: 'new' as WorkStatus, date: todayIso(), note: '' });
 
   useEffect(() => {
-    try { localStorage.setItem(WORK_TRACKER_KEY, JSON.stringify(works)); } catch { /* ignore */ }
+    saveCustomerWorks(works);
   }, [works]);
 
   const summary = useMemo(() => {
@@ -195,9 +195,9 @@ export const CustomerWorkTrackerTool: React.FC = () => {
           )}
         </div>
         <p className="mt-3 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-          {L('माहिती फक्त या डिव्हाइसच्या localStorage मध्ये राहते. आधार/PAN सारखी संवेदनशील कागदपत्रे किंवा नंबर इथे साठवू नका.',
-            'जानकारी केवल इस डिवाइस के localStorage में रहती है. आधार/PAN जैसे संवेदनशील दस्तावेज़ या नंबर यहां न रखें.',
-            'Data stays only in this device’s localStorage. Do not store sensitive documents/numbers like Aadhaar/PAN here.')}
+          {L('तुमचे कस्टमर फक्त तुमच्या स्वतःच्या लॉगिनमध्ये दिसतात — इतर लॉगिनला नाही. माहिती या डिव्हाइसवर तुमच्या लॉगिनशी जोडून राहते. आधार/PAN सारखी संवेदनशील कागदपत्रे किंवा नंबर इथे साठवू नका.',
+            'आपके कस्टमर केवल आपके अपने लॉगिन में दिखते हैं — दूसरे लॉगिन को नहीं. जानकारी इस डिवाइस पर आपके लॉगिन से जुड़ी रहती है. आधार/PAN जैसे संवेदनशील दस्तावेज़ या नंबर यहां न रखें.',
+            'Your customers are visible only in your own login — never in another login. Data stays on this device tied to your login. Do not store sensitive documents/numbers like Aadhaar/PAN here.')}
         </p>
       </form>
 
@@ -299,7 +299,7 @@ export const DeadlineRemindersTool: React.FC = () => {
   const [form, setForm] = useState({ title: '', date: todayIso(), customerName: '', note: '' });
 
   useEffect(() => {
-    try { localStorage.setItem(REMINDERS_KEY, JSON.stringify(items)); } catch { /* ignore */ }
+    saveReminders(items);
   }, [items]);
 
   const sorted = useMemo(() => [...items].sort((a, b) => Number(a.done) - Number(b.done) || a.date.localeCompare(b.date)), [items]);

@@ -25,6 +25,7 @@ import { DigitalToolType } from './DigitalTools/DigitalToolsHub';
 import { useLanguage } from '../i18n/LanguageContext';
 import { PersonalDeskStrip } from './PersonalDeskStrip';
 import { OperatorDashboard } from './OperatorDashboard';
+import { SubscriptionGate } from './SubscriptionGate';
 import { KRUSHI_FORM_LIST } from '../types/extraForms';
 import { HomeBeforeAfterSlider } from './HomeBeforeAfterSlider';
 import heroStudioImg from '../assets/images/hero_seva_studio_1798293483540.jpg';
@@ -446,7 +447,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       {
         category: 'SCHEME_FORMS' as FormCategory,
         dept: 'SCHEME' as const,
-        title: L('महाराष्ट्र ऑफलाइन योजना फॉर्म — विभागनिहाय', 'महाराष्ट्र ऑफलाइन योजना फॉर्म — विभाग अनुसार', 'Maharashtra Offline Scheme Forms — by Department'),
+        title: L('महाराष्ट्र ऑफलाइन योजना फॉर्म', 'महाराष्ट्र ऑफलाइन योजना फॉर्म', 'Maharashtra Offline Scheme Forms'),
         subtitle: L('शिक्षण/MahaDBT, महिला, कृषी, महसूल, पेन्शन, घरकुल, रेशन व मतदान — वेगळ्या विभागांत टाईप करून A4 प्रिंट अर्ज/मसुदे.', 'शिक्षा/MahaDBT, महिला, कृषि, राजस्व, पेंशन, आवास, राशन व मतदान — अलग विभागों में टाइप करके A4 प्रिंट आवेदन/मसुदे.', 'Education/MahaDBT, women, agriculture, revenue, pension, housing, ration & voter — type-and-print A4 drafts in separate departments.'),
         pagesLabel: L('३४ नमुने', '३४ नमूने', '34 formats'),
         fee: 0,
@@ -717,13 +718,22 @@ export const HomePage: React.FC<HomePageProps> = ({
       )}
 
       {/* 2B. OPERATOR DASHBOARD — date, favorites, recent, most-used, quick actions */}
-      {toolsEnabled && (
+      {toolsEnabled && (hasActiveSubscription ? (
         <OperatorDashboard
           onOpenTool={onOpenSpecificTool}
           onOpenToolsHub={onOpenToolsHub}
           onOpenSevaDesk={onOpenSevaDesk ? () => onOpenSevaDesk('ledger') : undefined}
         />
-      )}
+      ) : (
+        <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-12">
+          <SubscriptionGate
+            compact
+            title={L('ऑपरेटर डॅशबोर्ड', 'ऑपरेटर डैशबोर्ड', 'Operator Dashboard')}
+            isLoggedIn={Boolean(customerAccount)}
+            onOpenSubscription={() => onOpenCustomerPortal?.()}
+          />
+        </section>
+      ))}
 
       {/* 3. TOP 3 SIGNATURE HERO TOOLS — ASYMMETRIC BENTO */}
       {toolsEnabled && (

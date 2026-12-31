@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Check, Copy, MessageCircle, Send } from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
+import { scopedKey } from './workTrackerData';
 
 interface ServiceTemplate {
   id: string;
@@ -101,7 +102,7 @@ export const WhatsAppRateDocsTool: React.FC = () => {
   const [mobile, setMobile] = useState('');
   const [shopName, setShopName] = useState(() => {
     try {
-      return localStorage.getItem(SHOP_NAME_KEY) || 'माऊली डिजिटल सेवा केंद्र';
+      return localStorage.getItem(scopedKey(SHOP_NAME_KEY)) || 'माऊली डिजिटल सेवा केंद्र';
     } catch {
       return 'माऊली डिजिटल सेवा केंद्र';
     }
@@ -119,7 +120,7 @@ export const WhatsAppRateDocsTool: React.FC = () => {
   const updateShopName = (value: string) => {
     setShopName(value);
     try {
-      localStorage.setItem(SHOP_NAME_KEY, value);
+      localStorage.setItem(scopedKey(SHOP_NAME_KEY), value);
     } catch {
       // ignore storage restrictions
     }

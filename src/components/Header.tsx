@@ -219,9 +219,6 @@ export const Header: React.FC<HeaderProps> = ({
               >
                 {t.header.home}
               </button>
-              <optgroup label={L('योजना ऑफलाइन फॉर्म','योजना ऑफलाइन फॉर्म','Scheme Offline Forms')}>
-                <option value="SCHEME_FORMS">{L('१०. महाराष्ट्र ऑफलाइन योजना फॉर्म (विभागनिहाय)','१०. महाराष्ट्र ऑफलाइन योजना फॉर्म (विभाग अनुसार)','10. Maharashtra Offline Scheme Forms (by Department)')} </option>
-              </optgroup>
               {(adminSettings.tabs.digitalToolsEnabled ?? true) && (
                 <button
                   type="button"
@@ -321,9 +318,6 @@ export const Header: React.FC<HeaderProps> = ({
                         <option value="RESUME">{adminSettings.tabs.resumeLabel || L('९. रेझ्युमे / बायोडाटा मेकर (A4 + फोटो)','९. रिज्यूमे / बायोडाटा मेकर (A4 + फोटो)','9. Resume / Biodata Maker (A4 + Photo)')}</option>
                       )}
                     </optgroup>
-                    <optgroup label={L('योजना ऑफलाइन फॉर्म','योजना ऑफलाइन फॉर्म','Scheme Offline Forms')}>
-                      <option value="SCHEME_FORMS">{L('१०. महाराष्ट्र ऑफलाइन योजना फॉर्म (विभागनिहाय)','१०. महाराष्ट्र ऑफलाइन योजना फॉर्म (विभाग अनुसार)','10. Maharashtra Offline Scheme Forms (by Department)')} </option>
-                    </optgroup>
                     {(adminSettings.tabs.digitalToolsEnabled ?? true) && (
                       <optgroup label={L('डिजिटल टूल्स','डिजिटल टूल्स','Digital Tools')}>
                         <option value="DIGITAL_TOOLS">{adminSettings.tabs.digitalToolsLabel || L('डिजिटल सेवा केंद्र टूल्स','डिजिटल सेवा केंद्र टूल्स','Digital Seva Kendra Tools')}</option>
@@ -333,10 +327,6 @@ export const Header: React.FC<HeaderProps> = ({
                   <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-2 pointer-events-none" />
                 </div>
               )}
-
-              <optgroup label={L('योजना ऑफलाइन फॉर्म','योजना ऑफलाइन फॉर्म','Scheme Offline Forms')}>
-                <option value="SCHEME_FORMS">{L('१०. महाराष्ट्र ऑफलाइन योजना फॉर्म (विभागनिहाय)','१०. महाराष्ट्र ऑफलाइन योजना फॉर्म (विभाग अनुसार)','10. Maharashtra Offline Scheme Forms (by Department)')} </option>
-              </optgroup>
               {(adminSettings.tabs.digitalToolsEnabled ?? true) && (
                 <button
                   type="button"
@@ -646,9 +636,6 @@ export const Header: React.FC<HeaderProps> = ({
               <Home className="w-4 h-4 text-amber-400" />
               <span>{t.header.mobileHome}</span>
             </button>
-            <optgroup label={L('योजना ऑफलाइन फॉर्म','योजना ऑफलाइन फॉर्म','Scheme Offline Forms')}>
-              <option value="SCHEME_FORMS">{L('१०. महाराष्ट्र ऑफलाइन योजना फॉर्म (विभागनिहाय)','१०. महाराष्ट्र ऑफलाइन योजना फॉर्म (विभाग अनुसार)','10. Maharashtra Offline Scheme Forms (by Department)')} </option>
-            </optgroup>
             {(adminSettings.tabs.digitalToolsEnabled ?? true) && (
               <button
                 type="button"

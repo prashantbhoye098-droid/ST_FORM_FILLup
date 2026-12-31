@@ -63,6 +63,7 @@ import { MarathiFontConverterTool } from './MarathiFontConverterTool';
 import { FestivalOfferPosterTool } from './FestivalOfferPosterTool';
 import { WhatsAppRateDocsTool } from './WhatsAppRateDocsTool';
 import { CustomerWorkTrackerTool, DeadlineRemindersTool, PortalPhotoPresetsTool, QuickQrGeneratorTool } from './NewSmartTools';
+import { PREMIUM_OPERATOR_TOOLS, SubscriptionGate } from '../SubscriptionGate';
 
 export type DigitalToolType =
   | 'pvc-crop'
@@ -196,6 +197,8 @@ interface DigitalToolsHubProps {
     postAction?: 'print' | 'pdf' | 'dual' | 'front' | 'back'
   ) => void;
   onResetToolUnlock?: (toolId: DigitalToolType) => void;
+  operatorUid?: string | null;
+  onOpenSubscription?: () => void;
 }
 
 const SECTION_META: Record<
@@ -530,7 +533,9 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
   unlockedTools = {},
   allToolsUnlocked = false,
   onRequestToolPayment,
-  onResetToolUnlock
+  onResetToolUnlock,
+  operatorUid = null,
+  onOpenSubscription
 }) => {
   const { t, lang } = useLanguage();
   const L = (mr: string, hi: string, en: string) => (lang === 'en' ? en : lang === 'hi' ? hi : mr);
@@ -814,8 +819,11 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
 
   const currentToolMeta = TOOL_CATALOG.find((item) => item.id === activeTool) || TOOL_CATALOG[0];
   const currentToolFee = getToolFee(currentToolMeta);
+  const isPremiumOperatorTool = PREMIUM_OPERATOR_TOOLS.has(activeTool);
+  const isPremiumLocked = isPremiumOperatorTool && !allToolsUnlocked;
   const isCurrentToolLocked =
-    !allToolsUnlocked && currentToolFee > 0 && !unlockedTools[activeTool];
+    isPremiumLocked ||
+    (!allToolsUnlocked && currentToolFee > 0 && !unlockedTools[activeTool]);
   const isCurrentPinned = favoriteIds.includes(activeTool);
   const hasPopupEditor = POPUP_EDIT_TOOLS.has(activeTool) && !isCurrentToolLocked;
 
@@ -1224,7 +1232,12 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                                 {toolSub(tool)}
                               </div>
                               <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                                {fee > 0 ? (
+                                {PREMIUM_OPERATOR_TOOLS.has(tool.id) ? (
+                                  <span className="inline-flex w-fit items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 px-2 py-0.5 text-[11px] font-extrabold text-amber-800 dark:text-amber-300">
+                                    <Lock className="w-3 h-3" />
+                                    {allToolsUnlocked ? L('Subscription सक्रिय', 'Subscription सक्रिय', 'Subscription active') : L('फक्त Subscription साठी', 'केवल Subscription के लिए', 'Subscription only')}
+                                  </span>
+                                ) : fee > 0 ? (
                                   <span className="inline-flex w-fit items-center rounded-full bg-orange-50 dark:bg-orange-500/10 border border-orange-100 dark:border-orange-400/20 px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-orange-700 dark:text-amber-300">
                                     {isUnlocked ? t.toolsHub.unlocked : `₹${fee}`}
                                   </span>
@@ -1616,7 +1629,13 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                 </div>
               )}
 
-              {isCurrentToolLocked ? (
+              {isPremiumLocked ? (
+                <SubscriptionGate
+                  title={toolName(currentToolMeta)}
+                  isLoggedIn={Boolean(operatorUid)}
+                  onOpenSubscription={onOpenSubscription}
+                />
+              ) : isCurrentToolLocked ? (
                 <div className="studio-dot-grid rounded-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-12">
                   <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 sm:p-10 max-w-lg mx-auto text-center space-y-5 shadow-md">
                     <div className="w-20 h-20 mx-auto rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center relative">

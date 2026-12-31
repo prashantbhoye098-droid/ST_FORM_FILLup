@@ -25,6 +25,50 @@ export const WORK_TRACKER_KEY = 'mauli_customer_work_tracker_v1';
 export const LEGACY_LEDGER_KEY = 'mauli_work_ledger_v1';
 export const REMINDERS_KEY = 'mauli_deadline_reminders_v1';
 
+/** Per-login separation: every operator's customers/data are stored under
+ *  keys scoped to their own authenticated uid, so another login (or logout)
+ *  on the same device never sees them. App sets this on auth change. */
+let operatorUid: string | null = null;
+export function setOperatorDataUid(uid: string | null): void {
+  operatorUid = uid;
+}
+export function getOperatorDataUid(): string | null {
+  return operatorUid;
+}
+export function scopedKey(base: string): string {
+  return operatorUid ? `${base}__u_${operatorUid}` : `${base}__guest`;
+}
+
+/** One-time claim of pre-gating unkeyed data by the first subscriber who
+ *  opens the tool on this device; afterwards it can never leak to another
+ *  login. Returns migrated array or null. */
+function claimUnkeyed(base: string, removeUnkeyed: boolean): unknown[] | null {
+  if (!operatorUid) return null;
+  const claimKey = `${base}__claimed_by`;
+  try {
+    if (localStorage.getItem(claimKey)) return null;
+    const raw = localStorage.getItem(base);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) return null;
+    localStorage.setItem(claimKey, operatorUid);
+    localStorage.setItem(scopedKey(base), JSON.stringify(parsed));
+    if (removeUnkeyed) localStorage.removeItem(base);
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCustomerWorks(works: CustomerWork[]): void {
+  if (!operatorUid) return;
+  try { localStorage.setItem(scopedKey(WORK_TRACKER_KEY), JSON.stringify(works)); } catch { /* ignore */ }
+}
+export function saveReminders(items: DeadlineReminder[]): void {
+  if (!operatorUid) return;
+  try { localStorage.setItem(scopedKey(REMINDERS_KEY), JSON.stringify(items)); } catch { /* ignore */ }
+}
+
 export function todayIso(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -43,9 +87,18 @@ function readArray(key: string): unknown[] {
  *  older Seva Desk work register (mauli_work_ledger_v1) is carried over so
  *  existing entries are enhanced, not duplicated/lost. */
 export function loadCustomerWorks(): CustomerWork[] {
-  const saved = readArray(WORK_TRACKER_KEY) as CustomerWork[];
+  if (!operatorUid) return [];
+  const saved = readArray(scopedKey(WORK_TRACKER_KEY)) as CustomerWork[];
   if (saved.length > 0) return saved;
+  const migrated = claimUnkeyed(WORK_TRACKER_KEY, true) as CustomerWork[] | null;
+  if (migrated && migrated.length > 0) return migrated;
+  // Legacy Seva Desk register: import once, claimed by first subscriber only.
+  const legacyClaimed = (() => { try { return localStorage.getItem(`${LEGACY_LEDGER_KEY}__claimed_by`); } catch { return null; } })();
+  if (legacyClaimed && legacyClaimed !== operatorUid) return [];
   const legacy = readArray(LEGACY_LEDGER_KEY) as Array<Record<string, unknown>>;
+  if (legacy.length > 0) {
+    try { localStorage.setItem(`${LEGACY_LEDGER_KEY}__claimed_by`, operatorUid); } catch { /* ignore */ }
+  }
   return legacy.map((e) => {
     const amount = Math.max(0, Number(e.amount) || 0);
     const isPending = e.mode === 'बाकी';
@@ -64,7 +117,11 @@ export function loadCustomerWorks(): CustomerWork[] {
 }
 
 export function loadReminders(): DeadlineReminder[] {
-  return readArray(REMINDERS_KEY) as DeadlineReminder[];
+  if (!operatorUid) return [];
+  const saved = readArray(scopedKey(REMINDERS_KEY)) as DeadlineReminder[];
+  if (saved.length > 0) return saved;
+  const migrated = claimUnkeyed(REMINDERS_KEY, true) as DeadlineReminder[] | null;
+  return migrated || [];
 }
 
 export function pendingOf(work: CustomerWork): number {

@@ -10,6 +10,8 @@ import { Header } from './components/Header';
 import { useLanguage } from './i18n/LanguageContext';
 import { HomePage } from './components/HomePage';
 import { SchemeFormsStudio } from './components/SchemeFormsStudio';
+import { SubscriptionGate } from './components/SubscriptionGate';
+import { setOperatorDataUid } from './components/DigitalTools/workTrackerData';
 
 import { CenterTab } from './components/LeftFormTabs/CenterTab';
 import { ApplicantTab } from './components/LeftFormTabs/ApplicantTab';
@@ -561,6 +563,8 @@ export default function App() {
     let active = true;
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setCloudAdminUser(user);
+      // Per-login data separation: operator customers/data are scoped to uid.
+      setOperatorDataUid(user ? user.uid : null);
       if (!user) {
         setCloudSyncStatus('idle');
         setCloudSyncError('');
@@ -1064,6 +1068,8 @@ export default function App() {
   // Active customer subscription unlocks unlimited watermark-free print/PDF & all tools
   const hasActiveSubscription =
     isActiveSubscriptionRecord(customerAccount) && isCustomerSubVerified;
+  // New operator features: active subscribers only (verified owner/admin keeps access).
+  const hasOperatorAccess = hasActiveSubscription || isVerifiedAdminUser(cloudAdminUser);
 
   // Watermark is removed if payment system is off, watermark is off, doc is paid, or customer has active subscription
   const isWatermarkRemoved =
@@ -1641,7 +1647,7 @@ export default function App() {
               accentTheme={accentTheme}
               onSelectAccentTheme={setAccentTheme}
               customerAccount={customerAccount}
-              hasActiveSubscription={hasActiveSubscription}
+              hasActiveSubscription={hasOperatorAccess}
               onOpenCustomerPortal={() => setIsCustomerPortalOpen(true)}
               onOpenToolsHub={(section, search) => handleOpenToolsHub(section || 'all', search || '')}
               onOpenSpecificTool={handleOpenSpecificTool}
@@ -1669,7 +1675,9 @@ export default function App() {
               initialSection={toolsInitialSection}
               adminSettings={adminSettings}
               unlockedTools={unlockedTools}
-              allToolsUnlocked={hasActiveSubscription}
+              allToolsUnlocked={hasOperatorAccess}
+              operatorUid={cloudAdminUser ? cloudAdminUser.uid : null}
+              onOpenSubscription={() => setIsCustomerPortalOpen(true)}
               onRequestToolPayment={(toolId, toolName, amount, postAction) => {
                 setActiveToolToOpen(toolId);
                 setToolsOpenDirectly(true);
@@ -1705,7 +1713,20 @@ export default function App() {
             />
           </main>
         ) : formData.activeFormCategory === 'SCHEME_FORMS' ? (
-          <SchemeFormsStudio onBackHome={handleGoHome} />
+          hasOperatorAccess ? (
+            <SchemeFormsStudio onBackHome={handleGoHome} />
+          ) : (
+            <main className="flex-1 w-full max-w-[900px] mx-auto px-4 py-8">
+              <SubscriptionGate
+                title={L('महाराष्ट्र ऑफलाइन योजना फॉर्म', 'महाराष्ट्र ऑफलाइन योजना फॉर्म', 'Maharashtra Offline Scheme Forms')}
+                isLoggedIn={Boolean(cloudAdminUser)}
+                onOpenSubscription={() => setIsCustomerPortalOpen(true)}
+              />
+              <button type="button" onClick={handleGoHome} className="mt-4 mx-auto flex min-h-[44px] items-center px-5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
+                {L('होमवर परत जा', 'होम पर वापस जाएं', 'Back to home')}
+              </button>
+            </main>
+          )
         ) : (
         <main className="flex-1 flex flex-col w-full max-w-[1750px] mx-auto px-2 sm:px-4 pt-3 sm:pt-4 pb-4 gap-3.5">
 
