@@ -9,7 +9,6 @@ import {
 import { Header } from './components/Header';
 import { useLanguage } from './i18n/LanguageContext';
 import { HomePage } from './components/HomePage';
-import { SchemeFormsStudio } from './components/SchemeFormsStudio';
 import { SubscriptionGate } from './components/SubscriptionGate';
 import { setOperatorDataUid } from './components/DigitalTools/workTrackerData';
 
@@ -1321,7 +1320,6 @@ export default function App() {
           'GHARKUL_FORMS',
           'SHOKSANDESH',
           'RESUME',
-          'SCHEME_FORMS',
           'DIGITAL_TOOLS'
         ].includes(formParam)
       ) {
@@ -1712,21 +1710,6 @@ export default function App() {
               onBackToForms={() => handleCategoryChange('ST_CASTE')}
             />
           </main>
-        ) : formData.activeFormCategory === 'SCHEME_FORMS' ? (
-          hasOperatorAccess ? (
-            <SchemeFormsStudio onBackHome={handleGoHome} />
-          ) : (
-            <main className="flex-1 w-full max-w-[900px] mx-auto px-4 py-8">
-              <SubscriptionGate
-                title={L('महाराष्ट्र ऑफलाइन योजना फॉर्म', 'महाराष्ट्र ऑफलाइन योजना फॉर्म', 'Maharashtra Offline Scheme Forms')}
-                isLoggedIn={Boolean(cloudAdminUser)}
-                onOpenSubscription={() => setIsCustomerPortalOpen(true)}
-              />
-              <button type="button" onClick={handleGoHome} className="mt-4 mx-auto flex min-h-[44px] items-center px-5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
-                {L('होमवर परत जा', 'होम पर वापस जाएं', 'Back to home')}
-              </button>
-            </main>
-          )
         ) : (
         <main className="flex-1 flex flex-col w-full max-w-[1750px] mx-auto px-2 sm:px-4 pt-3 sm:pt-4 pb-4 gap-3.5">
 

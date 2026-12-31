@@ -42,7 +42,7 @@ interface FeaturedToolItem {
   feeKey: ToolFeeKey;
 }
 
-type FormDept = 'ALL' | 'REVENUE' | 'KRUSHI' | 'GHARKUL' | 'PAN' | 'SHOKSANDESH' | 'RESUME' | 'SCHEME';
+type FormDept = 'ALL' | 'REVENUE' | 'KRUSHI' | 'GHARKUL' | 'PAN' | 'SHOKSANDESH' | 'RESUME';
 
 interface FormSuiteCard {
   category: FormCategory;
@@ -106,16 +106,11 @@ const DEPT_META: Record<
     label: 'रेझ्युमे / बायोडाटा',
     dotColor: 'text-slate-700 dark:text-slate-300',
     action: 'text-slate-900 dark:text-amber-300'
-  },
-  SCHEME: {
-    label: 'योजना ऑफलाइन फॉर्म',
-    dotColor: 'text-orange-700 dark:text-orange-400',
-    action: 'text-orange-700 dark:text-orange-300'
   }
 };
 
-const DEPT_LABEL_HI: Record<string, string> = { REVENUE: 'राजस्व व प्रमाणपत्र', KRUSHI: 'कृषि विभाग', GHARKUL: 'आवास व ग्राम पंचायत', PAN: 'पैन कार्ड', SHOKSANDESH: 'शोक संदेश पत्रिका', RESUME: 'रिज्यूमे / बायोडाटा', SCHEME: 'योजना ऑफलाइन फॉर्म' };
-const DEPT_LABEL_EN: Record<string, string> = { REVENUE: 'Revenue & Certificates', KRUSHI: 'Agriculture Dept', GHARKUL: 'Housing & Gram Panchayat', PAN: 'PAN Card', SHOKSANDESH: 'Condolence Card', RESUME: 'Resume / Biodata', SCHEME: 'Scheme Offline Forms' };
+const DEPT_LABEL_HI: Record<string, string> = { REVENUE: 'राजस्व व प्रमाणपत्र', KRUSHI: 'कृषि विभाग', GHARKUL: 'आवास व ग्राम पंचायत', PAN: 'पैन कार्ड', SHOKSANDESH: 'शोक संदेश पत्रिका', RESUME: 'रिज्यूमे / बायोडाटा' };
+const DEPT_LABEL_EN: Record<string, string> = { REVENUE: 'Revenue & Certificates', KRUSHI: 'Agriculture Dept', GHARKUL: 'Housing & Gram Panchayat', PAN: 'PAN Card', SHOKSANDESH: 'Condolence Card', RESUME: 'Resume / Biodata' };
 const POPULAR_TOOLS: FeaturedToolItem[] = [
   {
     id: 'doc-scanner',
@@ -443,16 +438,6 @@ export const HomePage: React.FC<HomePageProps> = ({
         fee: paymentActive ? (docFees.resumeFee ?? 10) : 0,
         keywords: 'resume biodata cv job application photo academic qualification a4',
         enabled: adminSettings.tabs.resumeEnabled ?? true
-      },
-      {
-        category: 'SCHEME_FORMS' as FormCategory,
-        dept: 'SCHEME' as const,
-        title: L('महाराष्ट्र ऑफलाइन योजना फॉर्म', 'महाराष्ट्र ऑफलाइन योजना फॉर्म', 'Maharashtra Offline Scheme Forms'),
-        subtitle: L('शिक्षण/MahaDBT, महिला, कृषी, महसूल, पेन्शन, घरकुल, रेशन व मतदान — वेगळ्या विभागांत टाईप करून A4 प्रिंट अर्ज/मसुदे.', 'शिक्षा/MahaDBT, महिला, कृषि, राजस्व, पेंशन, आवास, राशन व मतदान — अलग विभागों में टाइप करके A4 प्रिंट आवेदन/मसुदे.', 'Education/MahaDBT, women, agriculture, revenue, pension, housing, ration & voter — type-and-print A4 drafts in separate departments.'),
-        pagesLabel: L('३४ नमुने', '३४ नमूने', '34 formats'),
-        fee: 0,
-        keywords: 'mahadbt scholarship ladki bahin pm kisan gharkul ration voter pension scheme offline form yojana',
-        enabled: true
       }
     ].filter((c) => c.enabled);
   }, [adminSettings, paymentActive, lang]);
