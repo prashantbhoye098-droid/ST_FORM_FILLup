@@ -2231,12 +2231,26 @@ export const PvcCardMakerTool: React.FC = () => {
 
       {/* Step 1 & 2: Interactive Crop Workspace */}
       {activeStep !== 'sheet' ? (
-        <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="studio-editor-grid p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Left: Crop Canvas */}
-          <div className="lg:col-span-8 space-y-3">
+          <div className="studio-preview-stage lg:col-span-8 space-y-3">
+
             {/* Toolbar */}
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
               <div className="flex items-center gap-2 flex-wrap">
+                {items.length > 0 && (
+                  <SmartUploadZone
+                    variant="replace"
+                    accent="indigo"
+                    title="PDF / फोटो फाईल्स अपलोड करा"
+                    buttonLabel="आणखी जोडा"
+                    fileSummary={`${items.length} कार्ड फाईल${items.length > 1 ? '्स' : ''} लोड झाल्या आहेत`}
+                    multiple
+                    accept="application/pdf,image/*"
+                    onFiles={(files) => void processUploadedFiles(files)}
+                    onInputChange={handleFileInputChange}
+                  />
+                )}
                 <button
                   type="button"
                   onClick={() => setAspectLocked((v) => !v)}
@@ -2542,7 +2556,7 @@ export const PvcCardMakerTool: React.FC = () => {
             )}
 
             {/* Main Interactive Canvas */}
-            <div className="relative min-h-[430px] max-h-[640px] bg-slate-900 rounded-xl overflow-auto flex items-center justify-center p-4 select-none touch-none">
+            <div className={`relative min-h-[320px] lg:min-h-[420px] max-h-[560px] rounded-xl overflow-auto flex items-center justify-center select-none ${activeItem?.sourceImage || isBatchProcessing ? 'bg-slate-900 p-4 touch-none' : ''}`}>
               {isBatchProcessing && !activeItem?.sourceImage ? (
                 <div className="text-center text-white py-16">
                   <RefreshCw className="w-7 h-7 animate-spin mx-auto mb-2 text-slate-300" />
@@ -2607,15 +2621,20 @@ export const PvcCardMakerTool: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                <div className="text-center text-slate-300 py-14 px-8 max-w-sm">
-                  <CreditCard className="w-11 h-11 mx-auto mb-3 text-slate-500" />
-                  <p className="text-sm font-bold text-slate-200">
-                    क्रॉप प्रिव्ह्यू येथे दिसेल
-                  </p>
-                  <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">
-                    सुरुवात करण्यासाठी उजव्या बाजूच्या अपलोड बॉक्समधून फाईल निवडा.
-                  </p>
-                </div>
+                <SmartUploadZone
+                  variant="stage"
+                  accent="indigo"
+                  icon={<CreditCard className="w-7 h-7" />}
+                  title="PVC कार्डसाठी PDF / फोटो येथे अपलोड करा"
+                  subtitle="सर्व शासकीय व खाजगी कार्ड्स — एक किंवा अनेक फाईल्स एकत्र निवडू शकता. क्रॉप प्रिव्ह्यू याच बॉक्समध्ये दिसेल."
+                  formats="PDF (पासवर्डसह) · PNG · JPG · JPEG"
+                  buttonLabel="फाईल निवडा / अपलोड करा"
+                  multiple
+                  accept="application/pdf,image/*"
+                  onFiles={(files) => void processUploadedFiles(files)}
+                  onInputChange={handleFileInputChange}
+                  className="min-h-[320px] lg:min-h-[420px]"
+                />
               )}
             </div>
 
@@ -2644,21 +2663,7 @@ export const PvcCardMakerTool: React.FC = () => {
           </div>
 
           {/* Right: Multi-Upload & Selected Person Cropped Preview */}
-          <div className="lg:col-span-4 space-y-4">
-            <SmartUploadZone
-              variant={items.length > 0 ? 'compact' : 'hero'}
-              accent="indigo"
-              icon={<CreditCard className="w-5 h-5" />}
-              title="PDF / फोटो फाईल्स अपलोड करा"
-              subtitle="सर्व शासकीय व खाजगी कार्ड्स (एक किंवा अनेक फाईल्स एकत्र)."
-              formats="PDF (पासवर्डसह) · PNG · JPG · JPEG"
-              buttonLabel={items.length > 0 ? 'आणखी जोडा' : 'फाईल निवडा'}
-              fileSummary={items.length > 0 ? `${items.length} कार्ड फाईल${items.length > 1 ? '्स' : ''} लोड झाल्या आहेत` : undefined}
-              multiple
-              accept="application/pdf,image/*"
-              onFiles={(files) => void processUploadedFiles(files)}
-              onInputChange={handleFileInputChange}
-            />
+          <div className="studio-control-panel lg:col-span-4 space-y-3">
 
             {activePreset.passwordHint && (
               <p className="text-[11px] text-slate-500 leading-relaxed px-1">
@@ -2877,8 +2882,8 @@ export const PvcCardMakerTool: React.FC = () => {
         </div>
       ) : (
         /* Step 3: Multi-Page Print-Ready A4 Sheet Output (5 Persons Per A4!) */
-        <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-4 space-y-5">
+        <div className="studio-editor-grid p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="studio-control-panel lg:col-span-4 space-y-4">
             <div className="space-y-2">
               <div className="text-xs font-semibold text-slate-900 tabular-nums">
                 प्रिंट लेआउट (तयार कार्ड्स: {croppedItems.length} · या पानावर: {sheetPages[sheetPageIndex]?.items.length ?? 0})
@@ -3179,7 +3184,7 @@ export const PvcCardMakerTool: React.FC = () => {
           </div>
 
           {/* Right: Paginated A4 Sheet Preview */}
-          <div className="lg:col-span-8 bg-slate-100 rounded-xl p-5 flex flex-col items-center justify-center min-h-[480px] border border-slate-200 space-y-4">
+          <div className="studio-preview-stage lg:col-span-8 bg-slate-100 rounded-xl p-4 flex flex-col items-center justify-center min-h-[340px] border border-slate-200 space-y-4">
             {sheetPages.length > 1 && (
               <div className="flex items-center gap-3 bg-white px-3 py-1.5 rounded-full border border-slate-200 shadow-xs text-xs font-bold text-slate-800">
                 <button

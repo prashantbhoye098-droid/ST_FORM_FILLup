@@ -7,7 +7,11 @@ import {
   DEFAULT_VILLAGE_PROFILES
 } from './constants/initialData';
 import { Header } from './components/Header';
+import { useLanguage } from './i18n/LanguageContext';
 import { HomePage } from './components/HomePage';
+import { SchemeFormsStudio } from './components/SchemeFormsStudio';
+import { SubscriptionGate } from './components/SubscriptionGate';
+import { setOperatorDataUid } from './components/DigitalTools/workTrackerData';
 
 import { CenterTab } from './components/LeftFormTabs/CenterTab';
 import { ApplicantTab } from './components/LeftFormTabs/ApplicantTab';
@@ -48,7 +52,8 @@ import {
   INITIAL_SHOKSANDESH_DATA,
   INITIAL_RESUME_DATA,
   getKrushiPageCount,
-  getGharkulPageCount
+  getGharkulPageCount,
+  KRUSHI_FORM_LIST
 } from './types/extraForms';
 import { DigitalToolsHub, DigitalToolType } from './components/DigitalTools/DigitalToolsHub';
 
@@ -167,6 +172,8 @@ const DEFAULT_USER: UserProfile = {
 };
 
 export default function App() {
+  const { lang } = useLanguage();
+  const L = (mr: string, hi: string, en: string) => (lang === 'en' ? en : lang === 'hi' ? hi : mr);
   // Master Admin Settings State
   const [adminSettings, setAdminSettings] = useState<AdminSettings>(() => {
     try {
@@ -412,9 +419,14 @@ export default function App() {
   const [activeToolToOpen, setActiveToolToOpen] = useState<DigitalToolType>('pvc-crop');
   const [toolsOpenDirectly, setToolsOpenDirectly] = useState<boolean>(false);
   const [toolsInitialSearch, setToolsInitialSearch] = useState<string>('');
-  const [toolsInitialSection, setToolsInitialSection] = useState<'all' | 'seva' | 'photo' | 'creative' | 'pdf' | 'image' | 'utility'>('all');
+  const [toolsInitialSection, setToolsInitialSection] = useState<'all' | 'crop' | 'image' | 'pdf' | 'design' | 'smart'>('all');
   const [activeView, setActiveView] = useState<'home' | 'workspace'>('home');
   const [mobileWorkspacePane, setMobileWorkspacePane] = useState<'edit' | 'preview'>('edit');
+  // Two-step department flow: 1) pick department tab, 2) pick a form to open it.
+  const [pendingDept, setPendingDept] = useState<FormCategory | null>(null);
+  // Krushi (agriculture) only: first selection shows readable info; the fill
+  // workspace opens only via the explicit button / double tap.
+  const [krushiInfoOpen, setKrushiInfoOpen] = useState<boolean>(false);
   const [isFormPreviewFocus, setIsFormPreviewFocus] = useState<boolean>(false);
   const [showFormGuide, setShowFormGuide] = useState<boolean>(false);
   const [unlockedTools, setUnlockedTools] = useState<Record<string, boolean>>(() => {
@@ -463,7 +475,7 @@ export default function App() {
   };
 
   const handleOpenToolsHub = (
-    section: 'all' | 'seva' | 'photo' | 'creative' | 'pdf' | 'image' | 'utility' = 'all',
+    section: 'all' | 'crop' | 'image' | 'pdf' | 'design' | 'smart' = 'all',
     search: string = ''
   ) => {
     setToolsInitialSection(section);
@@ -551,6 +563,8 @@ export default function App() {
     let active = true;
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setCloudAdminUser(user);
+      // Per-login data separation: operator customers/data are scoped to uid.
+      setOperatorDataUid(user ? user.uid : null);
       if (!user) {
         setCloudSyncStatus('idle');
         setCloudSyncError('');
@@ -1054,6 +1068,8 @@ export default function App() {
   // Active customer subscription unlocks unlimited watermark-free print/PDF & all tools
   const hasActiveSubscription =
     isActiveSubscriptionRecord(customerAccount) && isCustomerSubVerified;
+  // New operator features: active subscribers only (verified owner/admin keeps access).
+  const hasOperatorAccess = hasActiveSubscription || isVerifiedAdminUser(cloudAdminUser);
 
   // Watermark is removed if payment system is off, watermark is off, doc is paid, or customer has active subscription
   const isWatermarkRemoved =
@@ -1272,6 +1288,17 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // Entry-point gate: header dropdown / department switcher selecting Krushi
+  // first shows the info panel (stays until closed or explicitly opened).
+  // Other categories keep single-click opening. Deep links stay direct.
+  const handleCategorySelectRequest = (category: FormCategory) => {
+    if (category === 'KRUSHI_FORMS' && formData.activeFormCategory !== 'KRUSHI_FORMS') {
+      setKrushiInfoOpen(true);
+      return;
+    }
+    handleCategoryChange(category);
+  };
+
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -1294,6 +1321,7 @@ export default function App() {
           'GHARKUL_FORMS',
           'SHOKSANDESH',
           'RESUME',
+          'SCHEME_FORMS',
           'DIGITAL_TOOLS'
         ].includes(formParam)
       ) {
@@ -1440,9 +1468,9 @@ export default function App() {
     ];
 
     if (formData.activeFormCategory === 'PAN_CARD_49A') {
+      // PAN workspace: no centre/logo option here (removed per owner request)
       return [
-        { key: 'pan_card', label: adminSettings.tabs.tabPanCard || 'PAN फोटो व सही', icon: FileCheck },
-        { key: 'center', label: adminSettings.tabs.tabCenter || 'केंद्र व माहिती', icon: Building2 }
+        { key: 'pan_card', label: adminSettings.tabs.tabPanCard || 'PAN फोटो व सही', icon: FileCheck }
       ];
     }
 
@@ -1554,7 +1582,7 @@ export default function App() {
           customerAccount={customerAccount}
           isProSubscriber={hasActiveSubscription}
           currentCategory={formData.activeFormCategory}
-          onSelectCategory={handleCategoryChange}
+          onSelectCategory={handleCategorySelectRequest}
           currentPage={activePagePreview}
           onSelectPage={(p) => setActivePagePreview(p)}
           totalPages={totalPages}
@@ -1619,7 +1647,7 @@ export default function App() {
               accentTheme={accentTheme}
               onSelectAccentTheme={setAccentTheme}
               customerAccount={customerAccount}
-              hasActiveSubscription={hasActiveSubscription}
+              hasActiveSubscription={hasOperatorAccess}
               onOpenCustomerPortal={() => setIsCustomerPortalOpen(true)}
               onOpenToolsHub={(section, search) => handleOpenToolsHub(section || 'all', search || '')}
               onOpenSpecificTool={handleOpenSpecificTool}
@@ -1647,7 +1675,9 @@ export default function App() {
               initialSection={toolsInitialSection}
               adminSettings={adminSettings}
               unlockedTools={unlockedTools}
-              allToolsUnlocked={hasActiveSubscription}
+              allToolsUnlocked={hasOperatorAccess}
+              operatorUid={cloudAdminUser ? cloudAdminUser.uid : null}
+              onOpenSubscription={() => setIsCustomerPortalOpen(true)}
               onRequestToolPayment={(toolId, toolName, amount, postAction) => {
                 setActiveToolToOpen(toolId);
                 setToolsOpenDirectly(true);
@@ -1682,6 +1712,21 @@ export default function App() {
               onBackToForms={() => handleCategoryChange('ST_CASTE')}
             />
           </main>
+        ) : formData.activeFormCategory === 'SCHEME_FORMS' ? (
+          hasOperatorAccess ? (
+            <SchemeFormsStudio onBackHome={handleGoHome} />
+          ) : (
+            <main className="flex-1 w-full max-w-[900px] mx-auto px-4 py-8">
+              <SubscriptionGate
+                title={L('महाराष्ट्र ऑफलाइन योजना फॉर्म', 'महाराष्ट्र ऑफलाइन योजना फॉर्म', 'Maharashtra Offline Scheme Forms')}
+                isLoggedIn={Boolean(cloudAdminUser)}
+                onOpenSubscription={() => setIsCustomerPortalOpen(true)}
+              />
+              <button type="button" onClick={handleGoHome} className="mt-4 mx-auto flex min-h-[44px] items-center px-5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
+                {L('होमवर परत जा', 'होम पर वापस जाएं', 'Back to home')}
+              </button>
+            </main>
+          )
         ) : (
         <main className="flex-1 flex flex-col w-full max-w-[1750px] mx-auto px-2 sm:px-4 pt-3 sm:pt-4 pb-4 gap-3.5">
 
@@ -1695,27 +1740,27 @@ export default function App() {
                   type="button"
                   onClick={handleGoHome}
                   className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
-                  title="मुख्य पानावर जा"
+                  title={L('मुख्य पानावर जा','मुख्य पेज पर जाएं','Go to home page')}
                 >
                   <ArrowLeft className="w-3.5 h-3.5 text-amber-300" />
-                  <span className="hidden sm:inline">होम</span>
+                  <span className="hidden sm:inline">{L('होम','होम','Home')}</span>
                 </button>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-amber-300/90 font-medium">
                     <span>mauliservices.in</span>
                     <span aria-hidden="true">·</span>
-                    <span>सर्टिफिकेट फॉर्म स्टुडिओ</span>
+                    <span>{L('सर्टिफिकेट फॉर्म स्टुडिओ','सर्टिफिकेट फॉर्म स्टूडियो','Certificate Form Studio')}</span>
                   </div>
                   <h1 className="font-editorial text-base sm:text-lg font-bold text-white truncate leading-tight">
-                    {formData.activeFormCategory === 'ST_CASTE' && 'अनुसूचित जमाती (ST) दाखला संच · ६ पृष्ठे'}
-                    {formData.activeFormCategory === 'OBC_SC_CASTE' && 'OBC / SC / VJNT / SBC संच · ७ पृष्ठे'}
-                    {formData.activeFormCategory === 'INCOME_DECLARATION' && 'उत्पन्नाचा दाखला (प्रपत्र-अ)'}
+                    {formData.activeFormCategory === 'ST_CASTE' && L('अनुसूचित जमाती (ST) दाखला संच · ६ पृष्ठे','अनुसूचित जनजाति (ST) प्रमाणपत्र सेट · ६ पेज','Scheduled Tribe (ST) Certificate Set · 6 pages')}
+                    {formData.activeFormCategory === 'OBC_SC_CASTE' && L('OBC / SC / VJNT / SBC संच · ७ पृष्ठे','OBC / SC / VJNT / SBC सेट · ७ पेज','OBC / SC / VJNT / SBC Set · 7 pages')}
+                    {formData.activeFormCategory === 'INCOME_DECLARATION' && L('उत्पन्नाचा दाखला (प्रपत्र-अ)','आय प्रमाणपत्र (प्रपत्र-अ)','Income Certificate (Form-A)')}
                     {formData.activeFormCategory === 'SELF_DECLARATIONS_16' && formData.activeSelfDeclarationType}
-                    {formData.activeFormCategory === 'PAN_CARD_49A' && 'पॅन कार्ड (PAN) २-पानी फॉर्म'}
-                    {formData.activeFormCategory === 'KRUSHI_FORMS' && `कृषी विभाग संच · ${totalPages} ${totalPages === 1 ? 'पृष्ठ' : 'पृष्ठे'}`}
-                    {formData.activeFormCategory === 'GHARKUL_FORMS' && `घरकुल व ग्रामपंचायत संच · ${totalPages} पृष्ठे`}
-                    {formData.activeFormCategory === 'SHOKSANDESH' && `शोकसंदेश पत्रिका · A4 ${shoksandeshData.orientation === 'landscape' ? 'आडवे' : 'उभे'} (${shoksandeshData.layout})`}
-                    {formData.activeFormCategory === 'RESUME' && 'रेझ्युमे / बायोडाटा मेकर · A4 (+ फोटो)'}
+                    {formData.activeFormCategory === 'PAN_CARD_49A' && L('पॅन कार्ड (PAN) २-पानी फॉर्म','पैन कार्ड (PAN) २-पेज फॉर्म','PAN Card 2-Page Form')}
+                    {formData.activeFormCategory === 'KRUSHI_FORMS' && `${L('कृषी विभाग संच','कृषि विभाग सेट','Agriculture Dept Set')} · ${totalPages} ${L(totalPages === 1 ? 'पृष्ठ' : 'पृष्ठे', 'पेज', totalPages === 1 ? 'page' : 'pages')}`}
+                    {formData.activeFormCategory === 'GHARKUL_FORMS' && `${L('घरकुल व ग्रामपंचायत संच','आवास व ग्राम पंचायत सेट','Housing & Gram Panchayat Set')} · ${totalPages} ${L('पृष्ठे','पेज','pages')}`}
+                    {formData.activeFormCategory === 'SHOKSANDESH' && `${L('शोकसंदेश पत्रिका','शोक संदेश पत्रिका','Condolence Card')} · A4 ${shoksandeshData.orientation === 'landscape' ? L('आडवे','आड़ा','Landscape') : L('उभे','खड़ा','Portrait')} (${shoksandeshData.layout})`}
+                    {formData.activeFormCategory === 'RESUME' && L('रेझ्युमे / बायोडाटा मेकर · A4 (+ फोटो)','रिज्यूमे / बायोडाटा मेकर · A4 (+ फोटो)','Resume / Biodata Maker · A4 (+ Photo)')}
                   </h1>
                 </div>
               </div>
@@ -1724,12 +1769,12 @@ export default function App() {
               <div className="flex items-center gap-1 overflow-x-auto pb-0.5 xl:pb-0">
                 {(
                   [
-                    { id: 'ST_CASTE' as FormCategory, label: 'महसूल / जात' },
-                    { id: 'KRUSHI_FORMS' as FormCategory, label: 'कृषी विभाग' },
-                    { id: 'GHARKUL_FORMS' as FormCategory, label: 'घरकुल संच' },
-                    { id: 'PAN_CARD_49A' as FormCategory, label: 'पॅन कार्ड' },
-                    { id: 'SHOKSANDESH' as FormCategory, label: 'शोकसंदेश' },
-                    { id: 'RESUME' as FormCategory, label: 'रेझ्युमे' }
+                    { id: 'ST_CASTE' as FormCategory, label: L('महसूल / जात','राजस्व / जाति','Revenue / Caste') },
+                    { id: 'KRUSHI_FORMS' as FormCategory, label: L('कृषी विभाग','कृषि विभाग','Agriculture') },
+                    { id: 'GHARKUL_FORMS' as FormCategory, label: L('घरकुल संच','आवास सेट','Housing Set') },
+                    { id: 'PAN_CARD_49A' as FormCategory, label: L('पॅन कार्ड','पैन कार्ड','PAN Card') },
+                    { id: 'SHOKSANDESH' as FormCategory, label: L('शोकसंदेश','शोक संदेश','Condolence') },
+                    { id: 'RESUME' as FormCategory, label: L('रेझ्युमे','रिज्यूमे','Resume') }
                   ]
                 ).map((dept) => {
                   const isDeptActive =
@@ -1740,11 +1785,14 @@ export default function App() {
                     <button
                       key={dept.id}
                       type="button"
-                      onClick={() => handleCategoryChange(dept.id)}
+                      onClick={() => (dept.id === 'KRUSHI_FORMS' ? setPendingDept((cur) => (cur === dept.id ? null : dept.id)) : (setPendingDept(null), handleCategoryChange(dept.id)))}
+                      aria-pressed={pendingDept === dept.id}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
-                        isDeptActive
-                          ? 'bg-amber-400 text-slate-950'
-                          : 'text-slate-200 hover:text-white hover:bg-white/10'
+                        pendingDept === dept.id
+                          ? 'bg-orange-500 text-white ring-2 ring-amber-300'
+                          : isDeptActive
+                            ? 'bg-amber-400 text-slate-950'
+                            : 'text-slate-200 hover:text-white hover:bg-white/10'
                       }`}
                     >
                       {dept.label}
@@ -1763,10 +1811,10 @@ export default function App() {
                       ? 'bg-amber-400 text-slate-950'
                       : 'bg-white/10 hover:bg-white/20 text-white'
                   }`}
-                  title="वापरण्याची सोपी माहिती"
+                  title={L('वापरण्याची सोपी माहिती','उपयोग की आसान जानकारी','How to use')}
                 >
                   <HelpCircle className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">मार्गदर्शक</span>
+                  <span className="hidden sm:inline">{L('मार्गदर्शक','गाइड','Guide')}</span>
                 </button>
                 <button
                   type="button"
@@ -1777,12 +1825,12 @@ export default function App() {
                   {isFormPreviewFocus ? (
                     <>
                       <Columns2 className="w-3.5 h-3.5 text-amber-300" />
-                      <span>स्प्लिट व्ह्यू</span>
+                      <span>{L('स्प्लिट व्ह्यू','स्प्लिट व्यू','Split view')}</span>
                     </>
                   ) : (
                     <>
                       <Maximize2 className="w-3.5 h-3.5 text-amber-300" />
-                      <span>फुल प्रिव्ह्यू</span>
+                      <span>{L('फुल प्रिव्ह्यू','फुल प्रिव्यू','Full preview')}</span>
                     </>
                   )}
                 </button>
@@ -1796,7 +1844,7 @@ export default function App() {
                   title="काम रजिस्टर, पावती, दरपत्रक, चेकलिस्ट व कॅल्क्युलेटर"
                 >
                   <Briefcase className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">सेवा डेस्क प्रो</span>
+                  <span className="hidden sm:inline">{L('सेवा डेस्क प्रो','सेवा डेस्क प्रो','Seva Desk Pro')}</span>
                 </button>
                 <button
                   type="button"
@@ -1811,6 +1859,54 @@ export default function App() {
             </div>
           </div>
 
+          {/* Step 2 of department flow: choose the exact form to open */}
+          {pendingDept && (
+            <div className="studio-stage-enter shrink-0 rounded-[22px] border border-orange-200 dark:border-orange-500/30 bg-white dark:bg-slate-900 shadow-[0_22px_50px_-34px_rgba(249,115,22,0.65)] p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  {L('२ · आता फॉर्म निवडा','२ · अब फॉर्म चुनें','2 · Now choose a form')}
+                  <span className="ml-2 text-xs font-semibold text-slate-500 dark:text-slate-400">{L('विभाग निवडला आहे — फॉर्मवर क्लिक केल्यावरच तो उघडेल','विभाग चुना है — फॉर्म पर क्लिक करने पर ही खुलेगा','Department selected — form opens only when clicked')}</span>
+                </div>
+                <button type="button" onClick={() => setPendingDept(null)} className="px-3 py-2 min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">बंद करा</button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {(pendingDept === 'ST_CASTE'
+                  ? [
+                      { id: 'ST_CASTE' as FormCategory, label: L('ST जात प्रमाणपत्र संच','ST जाति प्रमाणपत्र सेट','ST Caste Certificate Set') },
+                      { id: 'OBC_SC_CASTE' as FormCategory, label: L('OBC / SC जात प्रमाणपत्र संच','OBC / SC जाति प्रमाणपत्र सेट','OBC / SC Caste Certificate Set') },
+                      { id: 'INCOME_DECLARATION' as FormCategory, label: L('उत्पन्नाचा दाखला (प्रपत्र-अ)','आय प्रमाणपत्र (प्रपत्र-अ)','Income Certificate (Form-A)') },
+                      { id: 'SELF_DECLARATIONS_16' as FormCategory, label: L('स्वयं घोषणापत्रे','स्वयं घोषणापत्र','Self-Declarations') }
+                    ]
+                  : [
+                      {
+                        id: pendingDept,
+                        label:
+                          pendingDept === 'KRUSHI_FORMS' ? L('कृषी विभाग — हमीपत्र व संमतीपत्र संच','कृषि विभाग — हमीपत्र व सहमति पत्र सेट','Agriculture Dept — Undertaking & Consent Set') :
+                          pendingDept === 'GHARKUL_FORMS' ? L('घरकुल व ग्रामपंचायत संच','आवास व ग्राम पंचायत सेट','Housing & Gram Panchayat Set') :
+                          pendingDept === 'PAN_CARD_49A' ? L('पॅन कार्ड फॉर्म','पैन कार्ड फॉर्म','PAN Card Form') :
+                          pendingDept === 'SHOKSANDESH' ? L('शोकसंदेश पत्रिका','शोक संदेश पत्रिका','Condolence Card') : L('रेझ्युमे / बायोडाटा','रिज्यूमे / बायोडाटा','Resume / Biodata')
+                      }
+                    ]
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => { if (f.id === 'KRUSHI_FORMS' && formData.activeFormCategory !== 'KRUSHI_FORMS') { setKrushiInfoOpen(true); } else { setPendingDept(null); handleCategoryChange(f.id); } }}
+                    onDoubleClick={() => { if (f.id === 'KRUSHI_FORMS') { setPendingDept(null); setKrushiInfoOpen(false); handleCategoryChange(f.id); } }}
+                    className={`min-h-[52px] px-4 py-3 rounded-2xl border text-left text-[13px] font-extrabold transition-all cursor-pointer ${
+                      formData.activeFormCategory === f.id
+                        ? 'border-orange-400 bg-orange-50 dark:bg-orange-500/10 text-orange-800 dark:text-amber-300'
+                        : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-slate-800 dark:text-slate-100 hover:border-orange-300 hover:bg-orange-50/70 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {f.label}
+                    <span className="block text-[11px] font-bold text-orange-600 dark:text-amber-400 mt-0.5">{formData.activeFormCategory === f.id ? 'सध्या उघडलेला आहे' : f.id === 'KRUSHI_FORMS' ? 'माहितीसाठी एकदा टॅप · उघडण्यासाठी डबल टॅप करा' : 'फॉर्म उघडा →'}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Collapsible Guide (Clean & out of the way by default) */}
           {showFormGuide && (
             <div className="studio-stage-enter shrink-0">
@@ -1823,28 +1919,28 @@ export default function App() {
           )}
 
           {/* Mobile Edit / Live Preview Switcher */}
-          <div className="lg:hidden sticky top-14 z-30 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1.5 flex items-center gap-1.5 shrink-0">
+          <div className="lg:hidden sticky top-14 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur border border-slate-200/80 dark:border-slate-800 rounded-2xl p-1.5 flex items-center gap-1.5 shrink-0 shadow-[0_18px_40px_-28px_rgba(8,20,38,0.65)]">
             <button
               type="button"
               onClick={() => setMobileWorkspacePane('edit')}
               className={`flex-1 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                 mobileWorkspacePane === 'edit'
-                  ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950'
+                  ? 'studio-form-tab-active text-white dark:text-slate-950'
                   : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
-              माहिती भरा (Edit)
+              {L('माहिती भरा (Edit)','जानकारी भरें (Edit)','Fill details (Edit)')}
             </button>
             <button
               type="button"
               onClick={() => setMobileWorkspacePane('preview')}
               className={`flex-1 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                 mobileWorkspacePane === 'preview'
-                  ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950'
+                  ? 'studio-form-tab-active text-white dark:text-slate-950'
                   : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
-              थेट प्रिव्ह्यू ({totalPages > 1 ? `${totalPages} पाने` : 'A4'})
+              {L('थेट प्रिव्ह्यू','लाइव प्रिव्यू','Live preview')} ({totalPages > 1 ? `${totalPages} ${L('पाने','पेज','pages')}` : 'A4'})
             </button>
           </div>
 
@@ -1857,11 +1953,11 @@ export default function App() {
               mobileWorkspacePane === 'edit' ? 'flex' : 'hidden'
             } ${
               isFormPreviewFocus ? 'lg:hidden' : 'lg:flex'
-            } w-full lg:w-[480px] xl:w-[530px] shrink-0 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex-col lg:h-[calc(100vh-148px)] overflow-hidden transition-colors`}
+            } w-full lg:w-[480px] xl:w-[530px] shrink-0 rounded-[26px] border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-[0_28px_65px_-42px_rgba(8,20,38,0.7)] flex-col lg:h-[calc(100vh-148px)] overflow-hidden transition-colors`}
           >
             {/* Step-Numbered Tabs Bar (Hidden when category has a single unified editor) */}
             {currentTabs.length > 1 && (
-              <div className="flex overflow-x-auto border-b border-slate-200 dark:border-slate-800 px-2.5 py-2 gap-1.5 bg-slate-50/90 dark:bg-slate-950/70 shrink-0">
+              <div className="flex overflow-x-auto px-2.5 py-2.5 gap-1.5 shrink-0 bg-gradient-to-br from-[#081426] via-[#0b1e3a] to-[#13294d] border-b border-orange-400/30">
                 {currentTabs.map((tab, idx) => {
                   const Icon = tab.icon;
                   const isActive = activeTab === tab.key;
@@ -1870,18 +1966,18 @@ export default function App() {
                       type="button"
                       key={tab.key}
                       onClick={() => setActiveTab(tab.key)}
-                      className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
+                      className={`flex items-center gap-2 px-3 py-2 min-h-[44px] rounded-xl text-xs font-extrabold whitespace-nowrap transition-all shrink-0 cursor-pointer border ${
                         isActive
-                          ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950'
-                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                          ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white border-orange-300 shadow-md ring-2 ring-orange-400/50'
+                          : 'text-slate-200 border-white/15 bg-white/5 hover:text-white hover:bg-white/15'
                       }`}
                     >
                       <span
-                        className={`text-[10px] font-mono tabular-nums ${
-                          isActive ? 'text-amber-300 dark:text-slate-900/70' : 'text-slate-400'
+                        className={`w-6 h-6 rounded-full text-[11px] font-black tabular-nums flex items-center justify-center shrink-0 ${
+                          isActive ? 'bg-white text-orange-600' : 'bg-orange-500 text-white'
                         }`}
                       >
-                        {String(idx + 1).padStart(2, '0')}
+                        {idx + 1}
                       </span>
                       <Icon className="w-3.5 h-3.5 shrink-0" />
                       <span>{tab.label}</span>
@@ -1892,8 +1988,27 @@ export default function App() {
             )}
 
             {/* Tab Content Workbench */}
-            <div className="mauli-form-studio flex-1 overflow-y-auto p-4 sm:p-5 bg-white text-slate-900 space-y-4">
-              {activeTab === 'center' && (
+            <div className="mauli-form-studio flex-1 overflow-y-auto p-4 sm:p-6 bg-gradient-to-b from-white to-orange-50/30 text-slate-900 space-y-5">
+              {/* PAN-style navy step header for every form workspace */}
+              <div className="bg-gradient-to-br from-[#081426] via-[#0b1e3a] to-[#13294d] p-3.5 rounded-2xl border border-orange-400/30 shadow-[0_18px_40px_-24px_rgba(8,20,38,0.9)] text-white">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-extrabold text-[12px] text-amber-300 uppercase tracking-wide">
+                    {currentTabs.find((tab) => tab.key === activeTab)?.label || L('फॉर्म माहिती','फॉर्म जानकारी','Form details')}
+                  </span>
+                  <span className="text-[10px] font-bold text-slate-300 whitespace-nowrap">
+                    {L('पायरी','चरण','Step')} {Math.max(1, currentTabs.findIndex((tab) => tab.key === activeTab) + 1)} / {currentTabs.length}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 mt-2.5" aria-hidden="true">
+                  {currentTabs.map((tab, idx) => (
+                    <span key={tab.key} className={`h-1.5 flex-1 rounded-full ${idx <= currentTabs.findIndex((t) => t.key === activeTab) ? 'bg-gradient-to-r from-orange-500 to-amber-400' : 'bg-white/20'}`} />
+                  ))}
+                </div>
+                <p className="text-[11px] font-semibold text-slate-300 mt-2">
+                  {L('१ माहिती भरा → २ थेट A4 प्रिव्ह्यू पहा → ३ डाउनलोड / प्रिंट','१ जानकारी भरें → २ लाइव A4 प्रिव्यू देखें → ३ डाउनलोड / प्रिंट','1 Fill details → 2 Check live A4 preview → 3 Download / Print')}
+                </p>
+              </div>
+              {activeTab === 'center' && formData.activeFormCategory !== 'PAN_CARD_49A' && (
                 <CenterTab data={formData} onChange={updateFormData} />
               )}
               {activeTab === 'applicant' && (
@@ -1964,7 +2079,7 @@ export default function App() {
             </div>
 
             {/* Clean Bottom Actions Dock */}
-            <div className="px-3.5 py-3 bg-slate-50 dark:bg-slate-950/70 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs shrink-0">
+            <div className="px-4 py-3.5 bg-white/90 dark:bg-slate-950/80 backdrop-blur border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 text-xs shrink-0 shadow-[0_-14px_34px_-28px_rgba(8,20,38,0.65)]">
               <div className="hidden sm:flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <span className="text-[11px] font-medium">आपोआप सेव्ह</span>
@@ -1973,7 +2088,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handlePdfDownloadRequest}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white font-semibold text-xs rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] bg-[#081426] hover:bg-[#12325c] text-white font-bold text-xs rounded-xl shadow-[0_14px_30px_-16px_rgba(8,20,38,0.8)] transition-all cursor-pointer whitespace-nowrap"
                   title={
                     formData.activeFormCategory === 'PAN_CARD_49A'
                       ? 'पेमेंट केल्यानंतर PAN PDF डाउनलोड (500–1024 KB)'
@@ -1985,15 +2100,15 @@ export default function App() {
                   ) : (
                     <Download className="w-3.5 h-3.5" />
                   )}
-                  <span>PDF डाउनलोड</span>
+                  <span>{L('PDF डाउनलोड','PDF डाउनलोड','Download PDF')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handlePrintRequest(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                  className="studio-cta inline-flex items-center gap-1.5 px-5 py-2.5 min-h-[44px] bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-white font-extrabold text-xs rounded-xl shadow-[0_16px_34px_-14px_rgba(249,115,22,0.95)] transition-all cursor-pointer whitespace-nowrap"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  <span>{adminSettings.textOverrides.printButtonText || 'प्रिंट करा'}</span>
+                  <span>{adminSettings.textOverrides.printButtonText || L('प्रिंट करा','प्रिंट करें','Print')}</span>
                 </button>
               </div>
             </div>
@@ -2003,7 +2118,7 @@ export default function App() {
           <div
             className={`${
               mobileWorkspacePane === 'preview' ? 'flex' : 'hidden lg:flex'
-            } flex-1 min-w-0 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex-col lg:h-[calc(100vh-148px)] overflow-hidden relative transition-colors`}
+            } flex-1 min-w-0 rounded-[26px] border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-[0_28px_65px_-42px_rgba(8,20,38,0.7)] flex-col lg:h-[calc(100vh-148px)] overflow-hidden relative transition-colors`}
           >
 
             {/* Studio Preview Control Bar */}
@@ -2017,7 +2132,7 @@ export default function App() {
                       onClick={() => setActivePagePreview(0)}
                       className={`px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
                         activePagePreview === 0
-                          ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950'
+                          ? 'studio-form-tab-active text-white dark:text-slate-950'
                           : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                       }`}
                     >
@@ -2030,7 +2145,7 @@ export default function App() {
                         onClick={() => setActivePagePreview(p)}
                         className={`px-2 py-1 rounded-md text-[11px] font-semibold tabular-nums cursor-pointer transition-colors ${
                           activePagePreview === p
-                            ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950'
+                            ? 'studio-form-tab-active text-white dark:text-slate-950'
                             : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
                         }`}
                       >
@@ -2040,7 +2155,7 @@ export default function App() {
                   </div>
                 ) : (
                   <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    थेट A4 प्रिव्ह्यू
+                    {L('थेट A4 प्रिव्ह्यू','लाइव A4 प्रिव्यू','Live A4 preview')}
                   </span>
                 )}
 
@@ -2359,7 +2474,29 @@ export default function App() {
         </div>
 
         {/* Google AdSense Compliance Footer */}
-        <Footer
+                {krushiInfoOpen && (
+          <div className="fixed inset-0 z-[90] bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="कृषी विभाग फॉर्मची माहिती">
+            <div className="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-[24px] bg-white dark:bg-slate-900 border border-orange-200 dark:border-orange-500/30 shadow-2xl p-5 sm:p-6">
+              <div className="text-xs font-bold text-emerald-700 dark:text-emerald-400">कृषी विभाग · ७ नमुने</div>
+              <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white mt-1">कृषी विभाग — हमीपत्र व संमतीपत्र संच</h2>
+              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-1.5">ट्रॅक्टर/औजारे हमीपत्र, घटक बदल, कांदाचाळ (३ पाने), सामाईक संमतीपत्र व पीक विमा. माहिती निवांत वाचा — फॉर्म भरण्यासाठी खालील बटण दाबल्यावरच तो उघडेल.</p>
+              <ul className="mt-4 space-y-2.5">
+                {KRUSHI_FORM_LIST.map((item) => (
+                  <li key={item.id} className="rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 px-4 py-3">
+                    <div className="text-sm font-extrabold text-slate-900 dark:text-white">{item.title} <span className="text-xs font-bold text-slate-500 dark:text-slate-400">· {item.pages} {item.pages === 1 ? 'पान' : 'पाने'}</span></div>
+                    <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed mt-0.5">{item.subtitle}</p>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex flex-wrap gap-2 mt-5">
+                <button type="button" onClick={() => setKrushiInfoOpen(false)} className="px-4 min-h-[48px] rounded-2xl border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-700 dark:text-slate-200 cursor-pointer">बंद करा</button>
+                <button type="button" onClick={() => { setKrushiInfoOpen(false); setPendingDept(null); handleCategoryChange('KRUSHI_FORMS'); }} className="px-6 min-h-[48px] rounded-2xl bg-gradient-to-r from-orange-600 to-amber-500 text-white text-sm font-extrabold cursor-pointer">फॉर्म भरा →</button>
+              </div>
+            </div>
+          </div>
+        )}
+
+<Footer
           adminSettings={adminSettings}
           onOpenPrivacy={() => setIsPrivacyModalOpen(true)}
           onOpenTerms={() => {

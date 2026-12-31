@@ -120,7 +120,7 @@ export const PhotoResizerTool: React.FC = () => {
   };
 
   return (
-    <div className="bg-white rounded-xl shadow-xs border border-slate-200 p-4 sm:p-6 space-y-6">
+    <div className="bg-white rounded-xl shadow-xs border border-slate-200 p-3 sm:p-4 space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
         <div>
           <div className="flex items-center gap-2">
@@ -148,28 +148,9 @@ export const PhotoResizerTool: React.FC = () => {
         )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="studio-editor-grid grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Controls */}
-        <div className="lg:col-span-5 space-y-4">
-          <SmartUploadZone
-            variant={photoSrc ? 'compact' : 'hero'}
-            accent="sky"
-            icon={<Scaling className="w-5 h-5" />}
-            title="रिझाईझ करण्यासाठी फोटो निवडा"
-            subtitle="अचूक Pixels व KB मर्यादेनुसार (20–500 KB) फोटो तयार करा."
-            formats="JPG · PNG · WEBP · ड्रॅग-अँड-ड्रॉप"
-            buttonLabel={photoSrc ? 'फोटो बदला' : 'फोटो निवडा'}
-            fileSummary={
-              originalWidth > 0
-                ? `${originalWidth} × ${originalHeight} px · ${originalKb} KB`
-                : undefined
-            }
-            accept="image/*"
-            onFiles={(files) => {
-              if (files[0]) processPhotoFile(files[0]);
-            }}
-            onInputChange={handleFileUpload}
-          />
+        <div className="studio-control-panel lg:col-span-4 space-y-3">
 
           {/* Quick Presets */}
           <div className="border border-slate-200 rounded-xl p-4 bg-slate-50 space-y-2.5">
@@ -297,7 +278,24 @@ export const PhotoResizerTool: React.FC = () => {
         </div>
 
         {/* Live Preview */}
-        <div className="lg:col-span-7 flex flex-col items-center justify-center p-6 bg-slate-900 rounded-xl min-h-[440px] border border-slate-800">
+        <div className={`studio-preview-stage lg:col-span-8 flex flex-col items-center justify-center rounded-xl min-h-[300px] lg:min-h-[400px] relative ${photoSrc ? 'p-4 bg-slate-900 border border-slate-800' : ''}`}>
+          {photoSrc && (
+            <div className="absolute top-3 left-3 z-20">
+              <SmartUploadZone
+                variant="replace"
+                accent="sky"
+                title="रिझाईझ करण्यासाठी फोटो निवडा"
+                buttonLabel="फोटो बदला"
+                fileSummary={originalWidth > 0 ? `${originalWidth} × ${originalHeight} px · ${originalKb} KB` : undefined}
+                accept="image/*"
+                onFiles={(files) => {
+                  if (files[0]) processPhotoFile(files[0]);
+                }}
+                onInputChange={handleFileUpload}
+              />
+            </div>
+          )}
+
           {processedDataUrl ? (
             <div className="space-y-4 text-center max-w-md w-full">
               <div className="flex items-center justify-between text-xs font-mono text-slate-300 bg-slate-800 p-2.5 rounded-lg border border-slate-700">
@@ -328,12 +326,27 @@ export const PhotoResizerTool: React.FC = () => {
                 डाउनलोड करा ({processedKb} KB)
               </button>
             </div>
-          ) : (
+          ) : photoSrc ? (
             <div className="text-center text-slate-400 py-12">
               <Scaling className="w-12 h-12 mx-auto mb-2 text-slate-600" />
-              <p className="text-sm font-bold text-slate-300">कोणताही फोटो निवडलेला नाही</p>
-              <p className="text-xs text-slate-500 mt-1">डाव्या बाजूने फोटो निवडून हवी ती पिक्सेल साईज व KB सेट करा</p>
+              <p className="text-sm font-bold text-slate-300">फोटो लोड झाला आहे</p>
+              <p className="text-xs text-slate-500 mt-1">हवी ती पिक्सेल साईज व KB सेट करून प्रोसेस करा</p>
             </div>
+          ) : (
+            <SmartUploadZone
+              variant="stage"
+              accent="sky"
+              icon={<Scaling className="w-7 h-7" />}
+              title="रिझाईझ करण्यासाठी फोटो येथे अपलोड करा"
+              subtitle="अचूक Pixels व KB मर्यादेनुसार (20–500 KB) फोटो तयार करा."
+              formats="JPG · PNG · WEBP"
+              buttonLabel="फोटो निवडा / अपलोड करा"
+              accept="image/*"
+              onFiles={(files) => {
+                if (files[0]) processPhotoFile(files[0]);
+              }}
+              onInputChange={handleFileUpload}
+            />
           )}
         </div>
       </div>

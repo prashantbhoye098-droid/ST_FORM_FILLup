@@ -11,6 +11,7 @@ import {
   MessageSquarePlus
 } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
+import { MauliLogo } from './MauliLogo';
 
 interface FooterProps {
   adminSettings: AdminSettings;
@@ -31,7 +32,8 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenGuides,
   onOpenFormRequest
 }) => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const L = (mr: string, hi: string, en: string) => (lang === 'en' ? en : lang === 'hi' ? hi : mr);
   const rawCenterName = (adminSettings.branding.centerName || '').trim();
   const rawCenterAddress = (adminSettings.branding.centerAddress || '').trim();
   const isLegacyName = !rawCenterName || /माऊली डिजिटल|माउली डिजिटल|पठावे दिगर|पाथवे दिगर/i.test(rawCenterName) || rawCenterName.toLowerCase() === 'mauliservices.in';
@@ -46,24 +48,18 @@ export const Footer: React.FC<FooterProps> = ({
     '';
 
   return (
-    <footer className="no-print bg-slate-900 dark:bg-slate-950 text-slate-300 border-t border-slate-800 text-xs py-5 px-3 sm:px-6 mt-auto shrink-0 select-text">
+    <footer className="no-print studio-footer bg-gradient-to-b from-[#0b1b33] to-[#050b16] text-slate-300 border-t border-orange-400/15 text-xs py-7 px-4 sm:px-6 mt-auto shrink-0 select-text">
       <div className="max-w-[1750px] mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
         {/* Left: Branding & Center Information */}
         <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-3 text-center sm:text-left">
           <div className="flex items-center gap-2">
-            <div
-              className={`w-7 h-7 rounded-md font-black flex items-center justify-center text-[10px] tracking-tight overflow-hidden shrink-0 ${
-                activeLogoUrl
-                  ? 'bg-white border border-slate-700'
-                  : 'bg-amber-500 text-slate-950'
-              }`}
-            >
-              {activeLogoUrl ? (
+            {activeLogoUrl ? (
+              <div className="w-9 h-9 rounded-xl bg-white border border-slate-700 flex items-center justify-center overflow-hidden shrink-0">
                 <img src={activeLogoUrl} alt="MAULISERVICES.IN" className="w-full h-full object-contain" />
-              ) : (
-                'M'
-              )}
-            </div>
+              </div>
+            ) : (
+              <MauliLogo className="w-9 h-9 shrink-0" />
+            )}
             <a
               href="https://mauliservices.in"
               className="font-extrabold text-white text-xs tracking-wide hover:text-amber-400 transition-colors"
@@ -118,7 +114,7 @@ export const Footer: React.FC<FooterProps> = ({
             href="/tools/"
             className="text-violet-300 hover:text-violet-200 font-bold transition-colors flex items-center gap-1 hover:underline"
           >
-            <span>सर्व टूल्स व फॉर्म्स</span>
+            <span>{L('सर्व टूल्स व फॉर्म्स','सभी टूल्स व फॉर्म','All Tools & Forms')}</span>
           </a>
 
           <span className="text-slate-700 hidden sm:inline">|</span>
@@ -127,7 +123,7 @@ export const Footer: React.FC<FooterProps> = ({
             href="/marathi-font-converter/"
             className="text-sky-400 hover:text-sky-300 font-bold transition-colors flex items-center gap-1 hover:underline"
           >
-            <span>फॉन्ट कन्व्हर्टर</span>
+            <span>{L('फॉन्ट कन्व्हर्टर','फॉन्ट कन्वर्टर','Font Converter')}</span>
           </a>
 
           <span className="text-slate-700 hidden sm:inline">|</span>
@@ -187,7 +183,7 @@ export const Footer: React.FC<FooterProps> = ({
             className="text-slate-300 hover:text-white transition-colors flex items-center gap-1 hover:underline"
           >
             <Phone className="w-3.5 h-3.5 text-teal-400" />
-            <span>संपर्क</span>
+            <span>{L('संपर्क','संपर्क','Contact')}</span>
           </a>
         </div>
       </div>

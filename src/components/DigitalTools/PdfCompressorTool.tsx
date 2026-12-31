@@ -373,29 +373,10 @@ export const PdfCompressorTool: React.FC<PdfCompressorToolProps> = ({
         </div>
       )}
 
-      <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="studio-editor-grid p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Controls */}
-        <div className="lg:col-span-5 space-y-5">
+        <div className="studio-control-panel lg:col-span-4 space-y-3">
           {/* Drag & Drop Upload */}
-          <SmartUploadZone
-            variant={sourceFile ? 'compact' : 'hero'}
-            accent="emerald"
-            icon={<FileArchive className="w-5 h-5" />}
-            title="PDF फाईल निवडा किंवा येथे टाका"
-            subtitle="MahaDBT, पोलीस भरती, नोकरी व ई-मेल साठी अचूक KB मध्ये कॉम्प्रेस करा."
-            formats="PDF · ड्रॅग-अँड-ड्रॉप सपोर्ट"
-            buttonLabel={sourceFile ? 'PDF बदला' : 'PDF निवडा'}
-            fileSummary={
-              sourceFile
-                ? `${sourceFile.name} · ${formatBytes(originalSizeBytes)} · ${pageCount} पाने`
-                : undefined
-            }
-            accept="application/pdf"
-            onFiles={(files) => {
-              if (files[0]) void ingestFile(files[0]);
-            }}
-            onInputChange={handleFileUpload}
-          />
 
           {/* Inline Password Box */}
           {needsPassword && (
@@ -609,7 +590,27 @@ export const PdfCompressorTool: React.FC<PdfCompressorToolProps> = ({
         </div>
 
         {/* Right: Results & Side-by-Side Comparison */}
-        <div className="lg:col-span-7 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-800 p-5 flex flex-col justify-center min-h-[460px]">
+        <div className={`studio-preview-stage lg:col-span-8 rounded-xl flex flex-col justify-center min-h-[300px] lg:min-h-[400px] relative ${sourceFile ? 'bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 p-4' : ''}`}>
+          {sourceFile && (
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-200 truncate">
+                {sourceFile.name} · {formatBytes(originalSizeBytes)} · {pageCount} पाने
+              </span>
+              <SmartUploadZone
+                variant="replace"
+                accent="emerald"
+                title="PDF फाईल निवडा किंवा येथे टाका"
+                buttonLabel="PDF बदला"
+                fileSummary={`${sourceFile.name} · ${formatBytes(originalSizeBytes)} · ${pageCount} पाने`}
+                accept="application/pdf"
+                onFiles={(files) => {
+                  if (files[0]) void ingestFile(files[0]);
+                }}
+                onInputChange={handleFileUpload}
+              />
+            </div>
+          )}
+
           {compressedBytes ? (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-700">
@@ -676,16 +677,31 @@ export const PdfCompressorTool: React.FC<PdfCompressorToolProps> = ({
                 कॉम्प्रेस PDF डाउनलोड करा ({formatBytes(compressedSizeBytes)})
               </button>
             </div>
-          ) : (
+          ) : sourceFile ? (
             <div className="text-center text-slate-500 py-14">
               <FileArchive className="w-11 h-11 mx-auto mb-3 text-slate-400" />
               <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
-                डावीकडून PDF ड्रॉप करा आणि 20KB ते 10MB मधील कोणतीही साईज निवडा
+                20KB ते 10MB मधील कोणतीही साईज निवडा आणि कॉम्प्रेस करा
               </p>
               <p className="text-xs text-slate-500 mt-1.5 max-w-md mx-auto">
                 तुमची फाईल तुमच्याच ब्राउझरमध्ये कॉम्प्रेस होते — सर्व्हरवर अपलोड होत नाही त्यामुळे १००% सुरक्षित व खाजगी राहते.
               </p>
             </div>
+          ) : (
+            <SmartUploadZone
+              variant="stage"
+              accent="emerald"
+              icon={<FileArchive className="w-7 h-7" />}
+              title="PDF फाईल येथे अपलोड करा"
+              subtitle="MahaDBT, पोलीस भरती, नोकरी व ई-मेल साठी अचूक KB मध्ये कॉम्प्रेस करा. फाईल तुमच्याच ब्राउझरमध्ये राहते — सर्व्हरवर अपलोड होत नाही."
+              formats="PDF"
+              buttonLabel="PDF निवडा / अपलोड करा"
+              accept="application/pdf"
+              onFiles={(files) => {
+                if (files[0]) void ingestFile(files[0]);
+              }}
+              onInputChange={handleFileUpload}
+            />
           )}
         </div>
       </div>

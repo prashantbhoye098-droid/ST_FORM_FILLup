@@ -66,6 +66,8 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 }) => {
   const [isVerifying, setIsVerifying] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
+  const [receiptCountdown, setReceiptCountdown] = useState(5);
+  const unlockedRef = useRef(false);
   const [utrNumber, setUtrNumber] = useState('');
   const [utrError, setUtrError] = useState('');
 
@@ -172,17 +174,23 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     // Clear ref/txId immediately; keep last_mixpay_tool briefly so onUnlockWatermarkForPrint can read & clear it
     clearSavedMixpayStorage(false);
     setIsConfirmingPaid(false);
+    // Unlock immediately so closing the receipt early never loses access
+    if (!unlockedRef.current) {
+      unlockedRef.current = true;
+      onUnlockWatermarkForPrint();
+    }
     setPaymentSuccess(true);
+    setReceiptCountdown(5);
     setMixpayOrder(null);
     setRedirectWarningOrigin('');
     setSessionWarningCode('');
     onClearInitialReference?.();
+    // Receipt auto-closes after 5 seconds and returns to the workspace
     closeTimerRef.current = window.setTimeout(() => {
       closeTimerRef.current = null;
       setPaymentSuccess(false);
-      onUnlockWatermarkForPrint();
       onClose();
-    }, 600);
+    }, 5000);
   }, [clearSavedMixpayStorage, clearTimers, closeMixpayOverlay, onClearInitialReference, onClose, onUnlockWatermarkForPrint]);
 
   const checkOrderStatus = useCallback(
@@ -315,11 +323,34 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     };
   }, [isOpen, mixpayOrder, paymentSuccess, checkOrderStatus]);
 
+  // Receipt countdown + Esc to close (returns to previous workspace, unlock kept)
+  useEffect(() => {
+    if (!isOpen || !paymentSuccess) return;
+    setReceiptCountdown(5);
+    const tick = window.setInterval(() => {
+      setReceiptCountdown((c) => Math.max(0, c - 1));
+    }, 1000);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        clearTimers();
+        closeMixpayOverlay();
+        setPaymentSuccess(false);
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.clearInterval(tick);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [isOpen, paymentSuccess, clearTimers, closeMixpayOverlay, onClose]);
+
   // Reset transient MixPay state when modal closes (and clean timers on unmount)
   useEffect(() => {
     if (!isOpen) {
       clearTimers();
       handledPaidRef.current = false;
+      unlockedRef.current = false;
       setPaymentSuccess(false);
       setIsConfirmingPaid(false);
       setMixpayOrder(null);
@@ -519,9 +550,13 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               const evStatus = String(e?.status || '').toLowerCase();
               const isPaidEvent =
                 evType === 'paid' ||
+                evType === 'receipt' ||
+                evType === 'success' ||
+                evType === 'completed' ||
                 evStatus === 'paid' ||
                 evStatus === 'succeeded' ||
-                evStatus === 'completed';
+                evStatus === 'completed' ||
+                evStatus === 'receipt';
               const isTerminalEvent =
                 evStatus === 'failed' || evStatus === 'cancelled' || evStatus === 'expired';
               if (isPaidEvent) {
@@ -587,18 +622,34 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     setIsVerifying(true);
     setTimeout(() => {
       setIsVerifying(false);
-      setPaymentSuccess(true);
-      setTimeout(() => {
-        setPaymentSuccess(false);
+      if (!unlockedRef.current) {
+        unlockedRef.current = true;
         onUnlockWatermarkForPrint();
+      }
+      setPaymentSuccess(true);
+      setReceiptCountdown(5);
+      clearTimers();
+      closeTimerRef.current = window.setTimeout(() => {
+        closeTimerRef.current = null;
+        setPaymentSuccess(false);
         onClose();
-      }, 1000);
+      }, 5000);
     }, 800);
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xs p-3 sm:p-4 no-print animate-fade-in">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200 flex flex-col max-h-[94vh]">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xs p-3 sm:p-4 no-print animate-fade-in"
+      onClick={() => {
+        if (paymentSuccess) {
+          clearTimers();
+          closeMixpayOverlay();
+          setPaymentSuccess(false);
+          onClose();
+        }
+      }}
+    >
+      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200 flex flex-col max-h-[94vh]" onClick={(e) => e.stopPropagation()}>
         {/* Header */}
         <div className="bg-gradient-to-r from-amber-500 via-amber-600 to-amber-700 text-slate-950 p-4 sm:p-5 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
@@ -631,14 +682,32 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         <div className="p-4 sm:p-6 overflow-y-auto space-y-4">
           {/* Success Banner */}
           {paymentSuccess && (
-            <div className="p-4 bg-emerald-50 border-2 border-emerald-500 rounded-xl text-center space-y-1 animate-bounce">
+            <div className="p-4 bg-emerald-50 border-2 border-emerald-500 rounded-xl text-center space-y-2" role="status">
               <CheckCircle className="w-9 h-9 text-emerald-600 mx-auto" />
-              <div className="text-base font-black text-emerald-950">पेमेंट यशस्वी झाले!</div>
+              <div className="text-base font-black text-emerald-950">पेमेंट यशस्वी झाले! · पावती</div>
+              <div className="text-xs text-emerald-700 font-semibold">
+                {docDetails.title} · ₹{totalAmount}
+              </div>
               <div className="text-xs text-emerald-700 font-semibold">
                 {currentCategory === 'DIGITAL_TOOLS'
-                  ? 'तुमचे सेवा टूल अनलॉक झाले आहे. टूल सुरू होत आहे...'
-                  : 'वॉटरमार्क हटवला गेला आहे. तुमची प्रिंट / डाउनलोड प्रक्रिया सुरू होत आहे...'}
+                  ? 'तुमचे सेवा टूल अनलॉक झाले आहे.'
+                  : 'वॉटरमार्क हटवला गेला आहे. आता स्वच्छ प्रिंट / डाउनलोड करू शकता.'}
               </div>
+              <div className="text-[11px] font-bold text-emerald-800">
+                ही पावती {receiptCountdown} सेकंदांत आपोआप बंद होऊन तुम्ही कामावर परत जाल.
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  clearTimers();
+                  closeMixpayOverlay();
+                  setPaymentSuccess(false);
+                  onClose();
+                }}
+                className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 min-h-[44px] bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl cursor-pointer"
+              >
+                बंद करा · कामावर परत जा
+              </button>
             </div>
           )}
 

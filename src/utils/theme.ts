@@ -1,5 +1,6 @@
 export type ThemeMode = 'auto' | 'light' | 'dark';
 export type AccentTheme =
+  | 'mauli'
   | 'royal'
   | 'obsidian'
   | 'peacock'
@@ -20,6 +21,7 @@ export const ACCENT_THEMES: Array<{
   swatch: string;
   heroPreview: string;
 }> = [
+  { id: 'mauli', label: 'माऊली नेव्ही-ऑरेंज', swatch: '#f97316', heroPreview: 'linear-gradient(135deg,#081426,#f97316)' },
   { id: 'royal', label: 'सह्याद्री रॉयल', swatch: '#1d4ed8', heroPreview: 'linear-gradient(135deg,#0a1628,#1d4ed8)' },
   { id: 'obsidian', label: 'ओब्सिडियन गोल्ड', swatch: '#ca8a04', heroPreview: 'linear-gradient(135deg,#09090b,#713f12)' },
   { id: 'peacock', label: 'मोरपंखी टील', swatch: '#0d9488', heroPreview: 'linear-gradient(135deg,#042f2e,#0f766e)' },
@@ -33,6 +35,7 @@ export const ACCENT_THEMES: Array<{
 ];
 
 const VALID_ACCENTS: AccentTheme[] = [
+  'mauli',
   'royal',
   'obsidian',
   'peacock',
@@ -66,7 +69,7 @@ export function readStoredAccentTheme(): AccentTheme {
   } catch {
     // ignore storage errors
   }
-  return 'royal';
+  return 'mauli';
 }
 
 export function resolveIsDark(mode: ThemeMode): boolean {

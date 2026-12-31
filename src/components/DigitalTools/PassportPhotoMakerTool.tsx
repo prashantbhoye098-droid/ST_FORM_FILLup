@@ -994,31 +994,6 @@ export const PassportPhotoMakerTool: React.FC = () => {
       </div>
 
       {/* Uniform Smart Upload Zone (Hero when empty, Compact bar when loaded) */}
-      <SmartUploadZone
-        variant={originalSrc ? 'compact' : 'hero'}
-        accent="amber"
-        icon={<Camera className="w-5 h-5" />}
-        title="पासपोर्टसाठी फोटो किंवा PDF निवडा"
-        subtitle="चेहरा आपोआप योग्य प्रमाणात बसतो — PDF अपलोड केल्यास उच्च दर्जाच्या फोटोमध्ये रूपांतरित होते."
-        formats="JPG · JPEG · PNG · PDF · ड्रॅग-अँड-ड्रॉप"
-        buttonLabel={originalSrc ? 'फोटो बदला' : 'फोटो निवडा'}
-        fileSummary={pdfFileName ? `${pdfFileName} (पृष्ठ ${pdfPageNum}/${pdfPageCount})` : uploadedFileName || 'पासपोर्ट फोटो लोड झाला आहे'}
-        accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,image/webp,application/pdf"
-        loading={isLoadingFile}
-        loadingText="फाईल उच्च दर्जात लोड होत आहे..."
-        onFiles={handleUploadedFiles}
-        trailing={
-          <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={autoCropOnUpload}
-              onChange={(e) => setAutoCropOnUpload(e.target.checked)}
-              className="w-4 h-4 rounded accent-amber-600"
-            />
-            <span>अपलोडवर ऑटो क्रॉप उघडा</span>
-          </label>
-        }
-      />
 
       {/* Multi-page PDF selector when PDF is uploaded */}
       {pdfBytes && pdfPageCount > 1 && (
@@ -1083,9 +1058,9 @@ export const PassportPhotoMakerTool: React.FC = () => {
       )}
 
       {/* Smart Sticky Side-by-Side Live Studio (Zero Long Scrolling!) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div className="studio-editor-grid grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* LEFT: Compact Tabbed Control Panel */}
-        <div className="lg:col-span-5 xl:col-span-4 rounded-2xl border border-slate-200 bg-slate-50/70 overflow-hidden">
+        <div className="studio-control-panel studio-control-panel--flush lg:col-span-5 xl:col-span-4 rounded-2xl border border-slate-200 bg-slate-50/70 overflow-hidden">
           {/* 4-Tab Segmented Navigation */}
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 border-b border-slate-200 bg-white">
             {STUDIO_TABS.map((tab) => {
@@ -1658,7 +1633,8 @@ export const PassportPhotoMakerTool: React.FC = () => {
         </div>
 
         {/* RIGHT: Sticky Always-Visible Live Studio Preview */}
-        <div className="lg:col-span-7 xl:col-span-8 lg:sticky lg:top-20 space-y-3">
+        <div className="studio-preview-stage lg:col-span-7 xl:col-span-8 space-y-3">
+
           {/* Active Changes Live Strip */}
           <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
             <div className="text-[11.5px] font-medium text-slate-700 leading-relaxed min-w-0">
@@ -1680,12 +1656,26 @@ export const PassportPhotoMakerTool: React.FC = () => {
           <div className="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden">
             {/* Inline Preview Mode Switcher */}
             <div className="px-4 py-2.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-semibold text-slate-300">
+              <div className="flex items-center gap-2 min-w-0">
+              {originalSrc && (
+                <SmartUploadZone
+                  variant="replace"
+                  accent="amber"
+                  title="पासपोर्टसाठी फोटो किंवा PDF निवडा"
+                  buttonLabel="फोटो बदला"
+                  fileSummary={pdfFileName ? `${pdfFileName} (पृष्ठ ${pdfPageNum}/${pdfPageCount})` : uploadedFileName || 'पासपोर्ट फोटो लोड झाला आहे'}
+                  accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                  loading={isLoadingFile}
+                  onFiles={handleUploadedFiles}
+                />
+              )}
+              <div className="text-xs font-semibold text-slate-300 truncate">
                 {isUnblurring
                   ? 'HD स्पष्टता लागू होत आहे...'
                   : compareOriginal
                   ? 'मूळ फोटो तुलना मोड सुरू'
                   : `लाईव्ह प्रिव्ह्यू — 300 DPI · ${sheetDims.spec.label} (${sheetDims.sizeText})`}
+              </div>
               </div>
               <div className="inline-flex rounded-lg bg-slate-800 p-0.5 text-[11px] font-bold">
                 {(
@@ -1711,15 +1701,33 @@ export const PassportPhotoMakerTool: React.FC = () => {
               </div>
             </div>
 
-            <div className="p-4 sm:p-5 min-h-[380px] flex items-center justify-center">
+            <div className={`min-h-[300px] lg:min-h-[400px] flex items-center justify-center ${activePhotoSrc ? 'p-3 sm:p-4' : 'p-0'}`}>
               {!activePhotoSrc ? (
-                <div className="text-center text-slate-400 py-10 max-w-sm">
-                  <Camera className="w-11 h-11 mx-auto mb-2.5 text-slate-600" />
-                  <p className="text-sm font-bold text-slate-200">वरती पासपोर्ट फोटो किंवा PDF अपलोड करा</p>
-                  <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                    डाव्या बाजूच्या टॅबमधून तुम्ही केलेला प्रत्येक बदल (बॅकग्राउंड, ब्राइटनेस, Unblur, नाव व शीट) येथे लगेच लाईव्ह दिसेल.
-                  </p>
-                </div>
+                <SmartUploadZone
+                  variant="stage"
+                  accent="amber"
+                  icon={<Camera className="w-7 h-7" />}
+                  title="पासपोर्ट फोटो किंवा PDF येथे अपलोड करा"
+                  subtitle="चेहरा आपोआप योग्य प्रमाणात बसतो — PDF अपलोड केल्यास उच्च दर्जाच्या फोटोमध्ये रूपांतरित होते. प्रत्येक बदल येथे लगेच लाईव्ह दिसेल."
+                  formats="JPG · JPEG · PNG · PDF"
+                  buttonLabel="फोटो निवडा / अपलोड करा"
+                  accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                  loading={isLoadingFile}
+                  loadingText="फाईल उच्च दर्जात लोड होत आहे..."
+                  onFiles={handleUploadedFiles}
+                  className="rounded-none"
+                  trailing={
+                    <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={autoCropOnUpload}
+                        onChange={(e) => setAutoCropOnUpload(e.target.checked)}
+                        className="w-4 h-4 rounded accent-amber-600"
+                      />
+                      <span>अपलोडवर ऑटो क्रॉप उघडा</span>
+                    </label>
+                  }
+                />
               ) : previewMode === 'single' ? (
                 <div className="flex flex-col items-center gap-3">
                   <div

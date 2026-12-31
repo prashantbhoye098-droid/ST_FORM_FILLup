@@ -244,7 +244,7 @@ export const HowToUseDiagram: React.FC<HowToUseDiagramProps> = ({
 
 export const getToolDiagramConfig = (
   toolId: string,
-  section: 'seva' | 'photo' | 'creative' | 'pdf' | 'image' | 'utility'
+  section: 'crop' | 'image' | 'pdf' | 'design' | 'smart'
 ): Omit<HowToUseDiagramProps, 'compact' | 'defaultOpen'> => {
   const SPECIFIC: Record<string, Omit<HowToUseDiagramProps, 'compact' | 'defaultOpen'>> = {
     'pvc-crop': {
@@ -441,7 +441,7 @@ export const getToolDiagramConfig = (
           { title: 'डाउनलोड करा', desc: 'तयार PDF एका क्लिकने सेव्ह करा.', icon: 'download', colorClass: 'bg-blue-600' }
         ]
       };
-    case 'photo':
+    case 'crop':
     case 'image':
       return {
         heading: 'फोटो / इमेज टूल कसे वापरायचे?',
@@ -454,7 +454,7 @@ export const getToolDiagramConfig = (
           { title: 'सेव्ह करा', desc: 'उच्च गुणवत्तेत फोटो / ZIP डाउनलोड करा.', icon: 'download', colorClass: 'bg-amber-500' }
         ]
       };
-    case 'creative':
+    case 'design':
       return {
         heading: 'डिझाइन / मसुदा कसा तयार करायचा?',
         accent: 'purple',
@@ -466,7 +466,7 @@ export const getToolDiagramConfig = (
           { title: 'डाउनलोड / प्रिंट', desc: 'तयार PDF किंवा PNG लगेच घ्या.', icon: 'download', colorClass: 'bg-blue-600' }
         ]
       };
-    case 'utility':
+    case 'smart':
       return {
         heading: 'हे उपयुक्त टूल कसे वापरायचे?',
         accent: 'amber',
@@ -478,7 +478,6 @@ export const getToolDiagramConfig = (
           { title: 'कॉपी / डाउनलोड', desc: 'एक क्लिकमध्ये कॉपी किंवा सेव्ह करा.', icon: 'download', colorClass: 'bg-blue-600' }
         ]
       };
-    case 'seva':
     default:
       return {
         heading: 'सेवा केंद्र टूल कसे वापरायचे?',

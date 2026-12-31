@@ -16,7 +16,7 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="MAULISERVICES.IN - डिजिटल फॉर्म्स, PDF, फोटो व सेवा टूल्स पोर्टल" />
     <meta name="twitter:description" content="MAULISERVICES.IN - PDF, फोटो, PVC कार्ड व मराठी डिजिटल फॉर्म्स पोर्टल." />
-    <meta name="theme-color" content="#0f172a" />
+    <meta name="theme-color" content="#081426" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -35,8 +35,8 @@
           var isDark = mode === 'dark' || (mode === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
           if (isDark) document.documentElement.classList.add('dark');
           else document.documentElement.classList.remove('dark');
-          var accent = localStorage.getItem('mauli_accent_theme') || 'royal';
-          if (['royal', 'obsidian', 'peacock', 'ocean', 'emerald', 'indigo', 'rosewood', 'saffron', 'crimson', 'slate-pro'].indexOf(accent) === -1) accent = 'royal';
+          var accent = localStorage.getItem('mauli_accent_theme') || 'mauli';
+          if (['mauli', 'royal', 'obsidian', 'peacock', 'ocean', 'emerald', 'indigo', 'rosewood', 'saffron', 'crimson', 'slate-pro'].indexOf(accent) === -1) accent = 'mauli';
           document.documentElement.setAttribute('data-accent', accent);
         } catch (e) {}
       })();

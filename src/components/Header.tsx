@@ -28,6 +28,7 @@ import { AccentTheme, ACCENT_THEMES, ThemeMode } from '../utils/theme';
 import { CustomerAccountRecord } from '../firebase';
 import { PWAInstallButton } from './PWAInstallButton';
 import { LanguageSwitcher, useLanguage } from '../i18n/LanguageContext';
+import { MauliLogo } from './MauliLogo';
 
 interface HeaderProps {
   isHomeView: boolean;
@@ -92,7 +93,8 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const L = (mr: string, hi: string, en: string) => (lang === 'en' ? en : lang === 'hi' ? hi : mr);
 
   const activeLogoUrl =
     adminSettings.branding.customAsskLogoUrl ||
@@ -172,7 +174,7 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="no-print brand-hero text-white border-b border-white/10 sticky top-0 z-40 shadow-md">
+    <header className="mauli-header studio-header no-print brand-hero text-white border-b border-white/10 sticky top-0 z-40 shadow-[0_18px_45px_-24px_rgba(8,20,38,0.95)] backdrop-blur-xl">
       <div className="max-w-[1750px] mx-auto px-3 sm:px-4 lg:px-6 h-14 sm:h-15 flex items-center justify-between gap-2 sm:gap-3">
         {/* Left: Brand Logo + Name (always goes Home) */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0 min-w-0">
@@ -182,26 +184,20 @@ export const Header: React.FC<HeaderProps> = ({
             className="flex items-center gap-2.5 text-left cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-lg"
             title={t.header.homeTitle}
           >
-            <div
-              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg font-black flex items-center justify-center text-xs sm:text-sm font-mono shrink-0 overflow-hidden ${
-                activeLogoUrl
-                  ? 'bg-white border border-slate-700'
-                  : 'bg-amber-400 text-slate-950'
-              }`}
-            >
-              {activeLogoUrl ? (
-                <img
-                  src={activeLogoUrl}
-                  alt={displayBrandTitle}
-                  className="w-full h-full object-contain"
-                />
-              ) : (
-                <span>{adminSettings.branding.headerLogoText || 'M'}</span>
-              )}
-            </div>
+            {activeLogoUrl ? (
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white border border-slate-700 flex items-center justify-center shrink-0 overflow-hidden">
+                <img src={activeLogoUrl} alt={displayBrandTitle} className="w-full h-full object-contain" />
+              </div>
+            ) : (
+              <MauliLogo className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 drop-shadow-[0_6px_16px_rgba(249,115,22,0.45)]" />
+            )}
             <div className="flex flex-col leading-none">
               <span className="font-extrabold text-xs sm:text-sm tracking-tight text-white whitespace-nowrap">
-                {displayBrandTitle}
+                {displayBrandTitle === 'MAULISERVICES.IN' ? (
+                  <>MAULI<span className="text-orange-400">SERVICES</span><span className="text-amber-300">.IN</span></>
+                ) : (
+                  displayBrandTitle
+                )}
               </span>
               {adminSettings.branding.portalTagline && (
                 <span className="hidden xl:block text-[10px] text-slate-400 font-medium whitespace-nowrap mt-0.5">
@@ -248,7 +244,7 @@ export const Header: React.FC<HeaderProps> = ({
                   className="py-1 cursor-pointer text-amber-300/95 hover:text-amber-200 transition-colors inline-flex items-center gap-1 whitespace-nowrap"
                 >
                   <Briefcase className="w-3.5 h-3.5" />
-                  <span>सेवा डेस्क</span>
+                  <span>{L('सेवा डेस्क','सेवा डेस्क','Seva Desk')}</span>
                 </button>
               )}
               {onOpenGuides && (
@@ -283,55 +279,54 @@ export const Header: React.FC<HeaderProps> = ({
                     onChange={(e) => onSelectCategory(e.target.value as FormCategory)}
                     className="appearance-none bg-slate-800 dark:bg-slate-900 hover:bg-slate-700 text-white font-bold text-xs pl-2.5 pr-7 py-1.5 rounded-lg border border-slate-700 cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-400 max-w-[260px] truncate"
                   >
-                    <optgroup label="महसूल व जात प्रमाणपत्र">
+                    <optgroup label={L('महसूल व जात प्रमाणपत्र','राजस्व व जाति प्रमाणपत्र','Revenue & Caste Certificate')}>
                       {(adminSettings.tabs.stFormEnabled ?? true) && (
-                        <option value="ST_CASTE">{adminSettings.tabs.stFormLabel || '१. अनुसूचित जमाती (ST) जात प्रमाणपत्र'}</option>
+                        <option value="ST_CASTE">{adminSettings.tabs.stFormLabel || L('१. अनुसूचित जमाती (ST) जात प्रमाणपत्र','१. अनुसूचित जनजाति (ST) जाति प्रमाणपत्र','1. Scheduled Tribe (ST) Caste Certificate')}</option>
                       )}
                       {(adminSettings.tabs.obcFormEnabled ?? true) && (
-                        <option value="OBC_SC_CASTE">{adminSettings.tabs.obcFormLabel || '२. OBC / SC / VJNT / SBC जात प्रमाणपत्र'}</option>
+                        <option value="OBC_SC_CASTE">{adminSettings.tabs.obcFormLabel || L('२. OBC / SC / VJNT / SBC जात प्रमाणपत्र','२. OBC / SC / VJNT / SBC जाति प्रमाणपत्र','2. OBC / SC / VJNT / SBC Caste Certificate')}</option>
                       )}
                       {(adminSettings.tabs.incomeFormEnabled ?? true) && (
-                        <option value="INCOME_DECLARATION">{adminSettings.tabs.incomeFormLabel || '३. उत्पन्नाचा दाखला - प्रपत्र-अ'}</option>
+                        <option value="INCOME_DECLARATION">{adminSettings.tabs.incomeFormLabel || L('३. उत्पन्नाचा दाखला - प्रपत्र-अ','३. आय प्रमाणपत्र - प्रपत्र-अ','3. Income Certificate - Form-A')}</option>
                       )}
                       {(adminSettings.tabs.selfDeclFormEnabled ?? true) && (
-                        <option value="SELF_DECLARATIONS_16">{adminSettings.tabs.selfDeclFormLabel || '४. शासकीय स्वयं घोषणापत्र (१८ दाखले)'}</option>
+                        <option value="SELF_DECLARATIONS_16">{adminSettings.tabs.selfDeclFormLabel || L('४. शासकीय स्वयं घोषणापत्र (१८ दाखले)','४. सरकारी स्वयं घोषणापत्र (१८ प्रमाणपत्र)','4. Government Self-Declarations (18)')}</option>
                       )}
                     </optgroup>
-                    <optgroup label="कृषी विभाग">
+                    <optgroup label={L('कृषी विभाग','कृषि विभाग','Agriculture Dept')}>
                       {(adminSettings.tabs.krushiFormEnabled ?? true) && (
-                        <option value="KRUSHI_FORMS">{adminSettings.tabs.krushiFormLabel || '५. कृषी विभाग हमीपत्र व संमतीपत्रे (७)'}</option>
+                        <option value="KRUSHI_FORMS">{adminSettings.tabs.krushiFormLabel || L('५. कृषी विभाग हमीपत्र व संमतीपत्रे (७)','५. कृषि विभाग हमीपत्र व सहमति पत्र (७)','5. Agriculture Undertakings & Consents (7)')}</option>
                       )}
                     </optgroup>
-                    <optgroup label="घरकुल व ग्रामपंचायत">
+                    <optgroup label={L('घरकुल व ग्रामपंचायत','आवास व ग्राम पंचायत','Housing & Gram Panchayat')}>
                       {(adminSettings.tabs.gharkulFormEnabled ?? true) && (
-                        <option value="GHARKUL_FORMS">{adminSettings.tabs.gharkulFormLabel || '६. घरकुल संच (रमाई ५ / शबरी १२)'}</option>
+                        <option value="GHARKUL_FORMS">{adminSettings.tabs.gharkulFormLabel || L('६. घरकुल संच (रमाई ५ / शबरी १२)','६. आवास सेट (रमाई ५ / शबरी १२)','6. Housing Set (Ramai 5 / Shabari 12)')}</option>
                       )}
                     </optgroup>
-                    <optgroup label="पॅन कार्ड">
+                    <optgroup label={L('पॅन कार्ड','पैन कार्ड','PAN Card')}>
                       {(adminSettings.tabs.panFormEnabled ?? true) && (
-                        <option value="PAN_CARD_49A">{adminSettings.tabs.panFormLabel || '७. पॅन कार्ड (PAN) फोटो व सही पेस्ट'}</option>
+                        <option value="PAN_CARD_49A">{adminSettings.tabs.panFormLabel || L('७. पॅन कार्ड (PAN) फोटो व सही पेस्ट','७. पैन कार्ड (PAN) फोटो व हस्ताक्षर पेस्ट','7. PAN Card Photo & Signature Paste')}</option>
                       )}
                     </optgroup>
-                    <optgroup label="शोकसंदेश पत्रिका">
+                    <optgroup label={L('शोकसंदेश पत्रिका','शोक संदेश पत्रिका','Condolence Card')}>
                       {(adminSettings.tabs.shoksandeshEnabled ?? true) && (
-                        <option value="SHOKSANDESH">{adminSettings.tabs.shoksandeshLabel || '८. शोकसंदेश पत्रिका मेकर (B&W A4)'}</option>
+                        <option value="SHOKSANDESH">{adminSettings.tabs.shoksandeshLabel || L('८. शोकसंदेश पत्रिका मेकर (B&W A4)','८. शोक संदेश पत्रिका मेकर (B&W A4)','8. Condolence Card Maker (B&W A4)')}</option>
                       )}
                     </optgroup>
-                    <optgroup label="रेझ्युमे / बायोडाटा">
+                    <optgroup label={L('रेझ्युमे / बायोडाटा','रिज्यूमे / बायोडाटा','Resume / Biodata')}>
                       {(adminSettings.tabs.resumeEnabled ?? true) && (
-                        <option value="RESUME">{adminSettings.tabs.resumeLabel || '९. रेझ्युमे / बायोडाटा मेकर (A4 + फोटो)'}</option>
+                        <option value="RESUME">{adminSettings.tabs.resumeLabel || L('९. रेझ्युमे / बायोडाटा मेकर (A4 + फोटो)','९. रिज्यूमे / बायोडाटा मेकर (A4 + फोटो)','9. Resume / Biodata Maker (A4 + Photo)')}</option>
                       )}
                     </optgroup>
                     {(adminSettings.tabs.digitalToolsEnabled ?? true) && (
-                      <optgroup label="डिजिटल टूल्स">
-                        <option value="DIGITAL_TOOLS">{adminSettings.tabs.digitalToolsLabel || 'डिजिटल सेवा केंद्र टूल्स'}</option>
+                      <optgroup label={L('डिजिटल टूल्स','डिजिटल टूल्स','Digital Tools')}>
+                        <option value="DIGITAL_TOOLS">{adminSettings.tabs.digitalToolsLabel || L('डिजिटल सेवा केंद्र टूल्स','डिजिटल सेवा केंद्र टूल्स','Digital Seva Kendra Tools')}</option>
                       </optgroup>
                     )}
                   </select>
                   <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-2 pointer-events-none" />
                 </div>
               )}
-
               {(adminSettings.tabs.digitalToolsEnabled ?? true) && (
                 <button
                   type="button"
@@ -354,7 +349,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onSelectPage(0)}
               className={`px-2 py-1 rounded-md text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
                 currentPage === 0
-                  ? 'bg-amber-400 text-slate-950'
+                  ? 'bg-orange-500 text-white shadow-[0_6px_16px_-6px_rgba(249,115,22,0.9)]'
                   : 'text-slate-300 hover:text-white hover:bg-slate-800'
               }`}
             >
@@ -386,8 +381,8 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={() => setThemeMenuOpen((v) => !v)}
-              title="वेबसाइट कलर थीम बदला"
-              aria-label="वेबसाइट कलर थीम बदला"
+              title={L('वेबसाइट कलर थीम बदला','वेबसाइट कलर थीम बदलें','Change website colour theme')}
+              aria-label={L('वेबसाइट कलर थीम बदला','वेबसाइट कलर थीम बदलें','Change website colour theme')}
               className="inline-flex items-center gap-1.5 px-2 py-1.5 text-xs font-bold text-slate-200 bg-white/10 hover:bg-white/20 border border-white/15 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
             >
               <span
@@ -404,7 +399,7 @@ export const Header: React.FC<HeaderProps> = ({
                 />
                 <div className="absolute right-0 mt-2 w-72 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-3 z-50 studio-stage-enter">
                   <div className="text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-2 px-1">
-                    स्टुडिओ कलर थीम निवडा ({ACCENT_THEMES.length})
+                    {L('स्टुडिओ कलर थीम निवडा','स्टूडियो कलर थीम चुनें','Choose studio colour theme')} ({ACCENT_THEMES.length})
                   </div>
                   <div className="grid grid-cols-2 gap-1.5">
                     {ACCENT_THEMES.map((item) => {
@@ -458,7 +453,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   type="button"
                   onClick={onOpenPayment}
-                  title="व्हॅलेट शिल्लक"
+                  title={L('व्हॅलेट शिल्लक','वॉलेट बैलेंस','Wallet balance')}
                   className="hidden sm:inline-flex items-center gap-1 px-2 py-1.5 text-xs font-bold text-emerald-300 bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-700/80 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <Wallet className="w-3.5 h-3.5" />
@@ -570,7 +565,7 @@ export const Header: React.FC<HeaderProps> = ({
                     }`}
                   >
                     <RefreshCw className="w-3 h-3 shrink-0" />
-                    <span className="hidden sm:inline">रिन्यू</span>
+                    <span className="hidden sm:inline">{L('रिन्यू','रिन्यू','Renew')}</span>
                   </button>
                 )}
               </div>
@@ -579,7 +574,7 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 onClick={onOpenCustomerPortal}
                 title="लॉगिन करा किंवा सबस्क्रिप्शन प्लॅन घ्या"
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap cursor-pointer bg-indigo-600 hover:bg-indigo-500 text-white shadow-xs"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap cursor-pointer bg-orange-600 hover:bg-orange-500 text-white shadow-[0_8px_20px_-8px_rgba(249,115,22,0.95)]"
               >
                 <Crown className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">{t.header.loginPlan}</span>
@@ -608,7 +603,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onPrintAll}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-black text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-lg shadow-sm transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-black text-white bg-orange-600 hover:bg-orange-500 rounded-lg shadow-[0_8px_20px_-8px_rgba(249,115,22,0.95)] transition-colors whitespace-nowrap cursor-pointer"
               title={t.header.printPdfBtn}
             >
               <Printer className="w-3.5 h-3.5" />
@@ -666,7 +661,7 @@ export const Header: React.FC<HeaderProps> = ({
                 className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-slate-950 bg-amber-400 hover:bg-amber-300 text-left cursor-pointer"
               >
                 <Briefcase className="w-4 h-4" />
-                <span>सेवा डेस्क (हिशोब, दरपत्रक, चेकलिस्ट)</span>
+                <span>{L('सेवा डेस्क (हिशोब, दरपत्रक, चेकलिस्ट)','सेवा डेस्क (हिसाब, रेट कार्ड, चेकलिस्ट)','Seva Desk (Accounts, Rate Card, Checklist)')}</span>
               </button>
             )}
             {onOpenGuides && (
@@ -720,7 +715,7 @@ export const Header: React.FC<HeaderProps> = ({
                       className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg bg-white text-slate-900 font-black text-xs cursor-pointer"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
-                      <span>प्लॅन रिन्यू करा / वाढवा</span>
+                      <span>{L('प्लॅन रिन्यू करा / वाढवा','प्लान रिन्यू करें / बढ़ाएं','Renew / extend plan')}</span>
                     </button>
                   )}
                 </div>
@@ -746,43 +741,43 @@ export const Header: React.FC<HeaderProps> = ({
                 onChange={(e) => handleMobileAction(() => onSelectCategory(e.target.value as FormCategory))}
                 className="w-full bg-slate-800 text-white font-bold text-xs px-3 py-2.5 rounded-xl border border-slate-700"
               >
-                <optgroup label="महसूल व जात प्रमाणपत्र">
+                <optgroup label={L('महसूल व जात प्रमाणपत्र','राजस्व व जाति प्रमाणपत्र','Revenue & Caste Certificate')}>
                   {(adminSettings.tabs.stFormEnabled ?? true) && (
-                    <option value="ST_CASTE">{adminSettings.tabs.stFormLabel || '१. अनुसूचित जमाती (ST) जात प्रमाणपत्र'}</option>
+                    <option value="ST_CASTE">{adminSettings.tabs.stFormLabel || L('१. अनुसूचित जमाती (ST) जात प्रमाणपत्र','१. अनुसूचित जनजाति (ST) जाति प्रमाणपत्र','1. Scheduled Tribe (ST) Caste Certificate')}</option>
                   )}
                   {(adminSettings.tabs.obcFormEnabled ?? true) && (
-                    <option value="OBC_SC_CASTE">{adminSettings.tabs.obcFormLabel || '२. OBC / SC / VJNT / SBC जात प्रमाणपत्र'}</option>
+                    <option value="OBC_SC_CASTE">{adminSettings.tabs.obcFormLabel || L('२. OBC / SC / VJNT / SBC जात प्रमाणपत्र','२. OBC / SC / VJNT / SBC जाति प्रमाणपत्र','2. OBC / SC / VJNT / SBC Caste Certificate')}</option>
                   )}
                   {(adminSettings.tabs.incomeFormEnabled ?? true) && (
-                    <option value="INCOME_DECLARATION">{adminSettings.tabs.incomeFormLabel || '३. उत्पन्नाचा दाखला - प्रपत्र-अ'}</option>
+                    <option value="INCOME_DECLARATION">{adminSettings.tabs.incomeFormLabel || L('३. उत्पन्नाचा दाखला - प्रपत्र-अ','३. आय प्रमाणपत्र - प्रपत्र-अ','3. Income Certificate - Form-A')}</option>
                   )}
                   {(adminSettings.tabs.selfDeclFormEnabled ?? true) && (
-                    <option value="SELF_DECLARATIONS_16">{adminSettings.tabs.selfDeclFormLabel || '४. शासकीय स्वयं घोषणापत्र (१८ दाखले)'}</option>
+                    <option value="SELF_DECLARATIONS_16">{adminSettings.tabs.selfDeclFormLabel || L('४. शासकीय स्वयं घोषणापत्र (१८ दाखले)','४. सरकारी स्वयं घोषणापत्र (१८ प्रमाणपत्र)','4. Government Self-Declarations (18)')}</option>
                   )}
                 </optgroup>
-                <optgroup label="कृषी विभाग">
+                <optgroup label={L('कृषी विभाग','कृषि विभाग','Agriculture Dept')}>
                   {(adminSettings.tabs.krushiFormEnabled ?? true) && (
-                    <option value="KRUSHI_FORMS">{adminSettings.tabs.krushiFormLabel || '५. कृषी विभाग हमीपत्र व संमतीपत्रे (७)'}</option>
+                    <option value="KRUSHI_FORMS">{adminSettings.tabs.krushiFormLabel || L('५. कृषी विभाग हमीपत्र व संमतीपत्रे (७)','५. कृषि विभाग हमीपत्र व सहमति पत्र (७)','5. Agriculture Undertakings & Consents (7)')}</option>
                   )}
                 </optgroup>
-                <optgroup label="घरकुल व ग्रामपंचायत">
+                <optgroup label={L('घरकुल व ग्रामपंचायत','आवास व ग्राम पंचायत','Housing & Gram Panchayat')}>
                   {(adminSettings.tabs.gharkulFormEnabled ?? true) && (
-                    <option value="GHARKUL_FORMS">{adminSettings.tabs.gharkulFormLabel || '६. घरकुल संच (रमाई ५ / शबरी १२)'}</option>
+                    <option value="GHARKUL_FORMS">{adminSettings.tabs.gharkulFormLabel || L('६. घरकुल संच (रमाई ५ / शबरी १२)','६. आवास सेट (रमाई ५ / शबरी १२)','6. Housing Set (Ramai 5 / Shabari 12)')}</option>
                   )}
                 </optgroup>
-                <optgroup label="पॅन कार्ड">
+                <optgroup label={L('पॅन कार्ड','पैन कार्ड','PAN Card')}>
                   {(adminSettings.tabs.panFormEnabled ?? true) && (
-                    <option value="PAN_CARD_49A">{adminSettings.tabs.panFormLabel || '७. पॅन कार्ड (PAN) फोटो व सही पेस्ट'}</option>
+                    <option value="PAN_CARD_49A">{adminSettings.tabs.panFormLabel || L('७. पॅन कार्ड (PAN) फोटो व सही पेस्ट','७. पैन कार्ड (PAN) फोटो व हस्ताक्षर पेस्ट','7. PAN Card Photo & Signature Paste')}</option>
                   )}
                 </optgroup>
-                <optgroup label="शोकसंदेश पत्रिका">
+                <optgroup label={L('शोकसंदेश पत्रिका','शोक संदेश पत्रिका','Condolence Card')}>
                   {(adminSettings.tabs.shoksandeshEnabled ?? true) && (
-                    <option value="SHOKSANDESH">{adminSettings.tabs.shoksandeshLabel || '८. शोकसंदेश पत्रिका मेकर (B&W A4)'}</option>
+                    <option value="SHOKSANDESH">{adminSettings.tabs.shoksandeshLabel || L('८. शोकसंदेश पत्रिका मेकर (B&W A4)','८. शोक संदेश पत्रिका मेकर (B&W A4)','8. Condolence Card Maker (B&W A4)')}</option>
                   )}
                 </optgroup>
-                <optgroup label="रेझ्युमे / बायोडाटा">
+                <optgroup label={L('रेझ्युमे / बायोडाटा','रिज्यूमे / बायोडाटा','Resume / Biodata')}>
                   {(adminSettings.tabs.resumeEnabled ?? true) && (
-                    <option value="RESUME">{adminSettings.tabs.resumeLabel || '९. रेझ्युमे / बायोडाटा मेकर (A4 + फोटो)'}</option>
+                    <option value="RESUME">{adminSettings.tabs.resumeLabel || L('९. रेझ्युमे / बायोडाटा मेकर (A4 + फोटो)','९. रिज्यूमे / बायोडाटा मेकर (A4 + फोटो)','9. Resume / Biodata Maker (A4 + Photo)')}</option>
                   )}
                 </optgroup>
               </select>

@@ -221,7 +221,7 @@ export const SevaDeskProModal: React.FC<SevaDeskProModalProps> = ({
   const [ledgerSearch, setLedgerSearch] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [printTarget, setPrintTarget] = useState<
-    { type: 'receipt'; entry: WorkEntry } | { type: 'ratecard' } | null
+    { type: 'receipt'; entry: WorkEntry } | { type: 'ratecard' } | { type: 'checklist' } | null
   >(null);
 
   // Rate card state
@@ -353,7 +353,7 @@ export const SevaDeskProModal: React.FC<SevaDeskProModalProps> = ({
 
   if (!isOpen) return null;
 
-  const triggerPrint = (target: { type: 'receipt'; entry: WorkEntry } | { type: 'ratecard' }) => {
+  const triggerPrint = (target: { type: 'receipt'; entry: WorkEntry } | { type: 'ratecard' } | { type: 'checklist' }) => {
     setPrintTarget(target);
     document.body.classList.add('printing-seva-desk');
     const cleanup = () => {
@@ -502,6 +502,29 @@ export const SevaDeskProModal: React.FC<SevaDeskProModalProps> = ({
               <div className="font-bold">स्वाक्षरी / शिक्का</div>
             </div>
           </div>
+        </div>
+      );
+    }
+
+    if (printTarget.type === 'checklist') {
+      return (
+        <div className="a4-page p-10 bg-white text-black mx-auto border-4 border-slate-900 space-y-6">
+          <div className="text-center border-b-4 border-slate-900 pb-4 space-y-1.5">
+            <h2 className="text-2xl font-black text-slate-900">{checklistCenter.trim() || 'mauliservices.in'}</h2>
+            <div className="text-sm font-black uppercase tracking-widest pt-1">आवश्यक कागदपत्रे चेकलिस्ट</div>
+            <p className="text-base font-bold">{activeChecklist.title}</p>
+          </div>
+          <ol className="space-y-3 text-base font-semibold list-none">
+            {activeChecklist.docs.map((doc, i) => (
+              <li key={doc} className="flex gap-3 border-b border-slate-200 pb-2">
+                <span className="w-6 h-6 shrink-0 border-2 border-slate-900 rounded-sm" />
+                <span>{i + 1}. {doc}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="text-xs font-semibold text-slate-700 pt-2 border-t border-slate-300">
+            * कृपया वरील मूळ कागदपत्रे व झेरॉक्स प्रती सोबत आणावीत.
+          </p>
         </div>
       );
     }
@@ -1095,6 +1118,14 @@ export const SevaDeskProModal: React.FC<SevaDeskProModalProps> = ({
                         <ExternalLink className="w-4 h-4" />
                         <span>WhatsApp वर पाठवा</span>
                       </a>
+                      <button
+                        type="button"
+                        onClick={() => triggerPrint({ type: 'checklist' })}
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-extrabold cursor-pointer"
+                      >
+                        <Printer className="w-4 h-4" />
+                        <span>चेकलिस्ट प्रिंट करा</span>
+                      </button>
                     </div>
                   </div>
                 </div>

@@ -143,26 +143,23 @@ const TRANSLATIONS = {
       payHint: 'सुरक्षित ऑनलाईन पेमेंट पूर्ण होताच हे टूल तात्काळ अनलॉक होईल.',
       tabs: {
         all: 'सर्व टूल्स',
-        seva: 'सेवा केंद्र',
-        photo: 'फोटो प्रिंट',
-        creative: 'डिझाइन स्टुडिओ',
-        pdf: 'Smart PDF',
-        image: 'इमेज टूल्स',
-        utility: 'GIF / ZIP / इतर'
+        crop: 'क्रॉपिंग',
+        image: 'इमेज एडिटिंग',
+        pdf: 'PDF टूल्स',
+        design: 'डिझाईन',
+        smart: 'स्मार्ट टूल्स'
       },
       sections: {
-        sevaTitle: 'Essential आणि सेवा केंद्र टूल्स',
-        sevaSub: 'PVC कार्ड, स्कॅनर, पासपोर्ट फोटो, बिल व शासकीय मसुदे',
-        photoTitle: 'Photo Print आणि स्मार्ट फोटो टूल्स',
-        photoSub: 'बॅकग्राउंड रिमूव्ह, नोटरी फोटो, जॉईंट फोटो व 4×6 प्रिंट शीट',
-        creativeTitle: 'Creative Design स्टुडिओ',
-        creativeSub: 'बायोडेटा, रेझ्युमे CV, ID कार्ड, अर्ज व दुकान पोस्टर',
-        pdfTitle: 'Smart PDF टूल्स',
-        pdfSub: 'कॉम्प्रेस KB, मर्ज, स्प्लिट, क्रॉप, वॉटरमार्क व अनलॉक',
-        imageTitle: 'Image एडिट व कन्व्हर्ट टूल्स',
-        imageSub: 'बॅच कॉम्प्रेस, फॉरमॅट बदल, क्रॉप, सर्कल व कोलाज',
-        utilityTitle: 'GIF, ZIP व युटिलिटी टूल्स',
-        utilitySub: 'ट्रान्सलेटर, कॅल्क्युलेटर्स, मराठी टायपिंग, बारकोड व ZIP'
+        cropTitle: 'क्रॉपिंग टूल्स',
+        cropSub: 'फक्त क्रॉपिंग — डॉक्युमेंट, PVC, फोटो व लेबल क्रॉप',
+        imageTitle: 'इमेज एडिटिंग टूल्स',
+        imageSub: 'फक्त इमेज एडिटिंग — पासपोर्ट फोटो, बॅकग्राउंड, सही व प्रिंट',
+        pdfTitle: 'PDF टूल्स',
+        pdfSub: 'फक्त PDF — कॉम्प्रेस, मर्ज, स्प्लिट, कन्व्हर्ट व वॉटरमार्क',
+        designTitle: 'डिझाईन टूल्स',
+        designSub: 'फक्त डिझाईन — पोस्टर, निमंत्रण, बायोडेटा, रेझ्युमे व ID कार्ड',
+        smartTitle: 'स्मार्ट टूल्स / सेवा डेस्क',
+        smartSub: 'फक्त स्मार्ट टूल्स — पेमेंट QR, बिल, कॅशबुक, टोकन व सरकारी मसुदे'
       }
     },
     scanner: {
@@ -335,26 +332,23 @@ const TRANSLATIONS = {
       payHint: 'सुरक्षित ऑनलाइन भुगतान पूरा होते ही यह टूल तुरंत अनलॉक हो जाएगा।',
       tabs: {
         all: 'सभी टूल्स',
-        seva: 'सेवा केंद्र',
-        photo: 'फोटो प्रिंट',
-        creative: 'डिज़ाइन स्टूडियो',
-        pdf: 'Smart PDF',
-        image: 'इमेज टूल्स',
-        utility: 'GIF / ZIP / अन्य'
+        crop: 'क्रॉपिंग',
+        image: 'इमेज एडिटिंग',
+        pdf: 'PDF टूल्स',
+        design: 'डिज़ाइन',
+        smart: 'स्मार्ट टूल्स'
       },
       sections: {
-        sevaTitle: 'Essential और सेवा केंद्र टूल्स',
-        sevaSub: 'PVC कार्ड, स्कैनर, पासपोर्ट फोटो, बिल व सरकारी ड्राफ्ट',
-        photoTitle: 'Photo Print और स्मार्ट फोटो टूल्स',
-        photoSub: 'बैकग्राउंड रिमूव, नोटरी फोटो, जॉइंट फोटो व 4×6 प्रिंट शीट',
-        creativeTitle: 'Creative Design स्टूडियो',
-        creativeSub: 'बायोडेटा, रिज्यूमे CV, ID कार्ड, आवेदन व दुकान पोस्टर',
-        pdfTitle: 'Smart PDF टूल्स',
-        pdfSub: 'कंप्रेस KB, मर्ज, स्प्लिट, क्रॉप, वॉटरमार्क व अनलॉक',
-        imageTitle: 'Image एडिट व कन्वर्ट टूल्स',
-        imageSub: 'बैच कंप्रेस, फॉर्मेट बदलें, क्रॉप, सर्कल व कोलाज',
-        utilityTitle: 'GIF, ZIP व यूटिलिटी टूल्स',
-        utilitySub: 'ट्रांसलेटर, कैलकुलेटर, मराठी टाइपिंग, बारकोड व ZIP'
+        cropTitle: 'क्रॉपिंग टूल्स',
+        cropSub: 'सिर्फ क्रॉपिंग — डॉक्यूमेंट, PVC, फोटो व लेबल क्रॉप',
+        imageTitle: 'इमेज एडिटिंग टूल्स',
+        imageSub: 'सिर्फ इमेज एडिटिंग — पासपोर्ट फोटो, बैकग्राउंड, हस्ताक्षर व प्रिंट',
+        pdfTitle: 'PDF टूल्स',
+        pdfSub: 'सिर्फ PDF — कंप्रेस, मर्ज, स्प्लिट, कन्वर्ट व वॉटरमार्क',
+        designTitle: 'डिज़ाइन टूल्स',
+        designSub: 'सिर्फ डिज़ाइन — पोस्टर, निमंत्रण, बायोडेटा, रिज्यूमे व ID कार्ड',
+        smartTitle: 'स्मार्ट टूल्स / सेवा डेस्क',
+        smartSub: 'सिर्फ स्मार्ट टूल्स — पेमेंट QR, बिल, कैशबुक, टोकन व सरकारी ड्राफ्ट'
       }
     },
     scanner: {
@@ -527,26 +521,23 @@ const TRANSLATIONS = {
       payHint: 'This tool unlocks immediately after secure online payment.',
       tabs: {
         all: 'All Tools',
-        seva: 'Service Center',
-        photo: 'Photo Print',
-        creative: 'Design Studio',
-        pdf: 'Smart PDF',
-        image: 'Image Tools',
-        utility: 'GIF / ZIP / More'
+        crop: 'Cropping',
+        image: 'Image Editing',
+        pdf: 'PDF Tools',
+        design: 'Design',
+        smart: 'Smart Tools'
       },
       sections: {
-        sevaTitle: 'Essential & Service Center Tools',
-        sevaSub: 'PVC cards, scanner, passport photos, billing & official drafts',
-        photoTitle: 'Photo Print & Smart Photo Tools',
-        photoSub: 'BG remover, notary photo, joint photo & 4×6 print sheets',
-        creativeTitle: 'Creative Design Studio',
-        creativeSub: 'Biodata, Resume CV, ID cards, applications & shop posters',
-        pdfTitle: 'Smart PDF Tools',
-        pdfSub: 'Compress KB, merge, split, crop, watermark & unlock',
-        imageTitle: 'Image Edit & Convert Tools',
-        imageSub: 'Batch compress, format converter, crop, circle & collage',
-        utilityTitle: 'GIF, ZIP & Utility Tools',
-        utilitySub: 'Translator, calculators, Marathi typing, barcode & ZIP'
+        cropTitle: 'Cropping Tools',
+        cropSub: 'Cropping only — document, PVC, photo & label crop',
+        imageTitle: 'Image Editing Tools',
+        imageSub: 'Image editing only — passport photo, background, signature & print',
+        pdfTitle: 'PDF Tools',
+        pdfSub: 'PDF only — compress, merge, split, convert & watermark',
+        designTitle: 'Design Tools',
+        designSub: 'Design only — posters, invitations, biodata, resume & ID cards',
+        smartTitle: 'Smart Tools / Seva Desk',
+        smartSub: 'Smart tools only — payment QR, bills, cashbook, tokens & govt drafts'
       }
     },
     scanner: {
