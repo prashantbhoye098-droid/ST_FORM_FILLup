@@ -995,7 +995,7 @@ export const PassportPhotoMakerTool: React.FC = () => {
 
       {/* Uniform Smart Upload Zone (Hero when empty, Compact bar when loaded) */}
       <SmartUploadZone
-        variant={originalSrc ? 'compact' : 'hero'}
+        variant="compact"
         accent="amber"
         icon={<Camera className="w-5 h-5" />}
         title="पासपोर्टसाठी फोटो किंवा PDF निवडा"
@@ -1711,7 +1711,7 @@ export const PassportPhotoMakerTool: React.FC = () => {
               </div>
             </div>
 
-            <div className="p-4 sm:p-5 min-h-[380px] flex items-center justify-center">
+            <div className="p-3 sm:p-4 min-h-[300px] flex items-center justify-center">
               {!activePhotoSrc ? (
                 <div className="text-center text-slate-400 py-10 max-w-sm">
                   <Camera className="w-11 h-11 mx-auto mb-2.5 text-slate-600" />

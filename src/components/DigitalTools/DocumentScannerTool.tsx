@@ -1311,7 +1311,7 @@ export const DocumentScannerTool: React.FC = () => {
   return (
     <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
       {/* Header */}
-      <div className="px-5 py-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="px-4 py-2.5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-2">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <h2 className="text-lg font-bold text-slate-900 tracking-tight">
@@ -1448,7 +1448,7 @@ export const DocumentScannerTool: React.FC = () => {
       </div>
 
       {/* Clean Mode Tabs + Auto-Straighten Toggle */}
-      <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+      <div className="px-4 py-1.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
@@ -1548,11 +1548,11 @@ export const DocumentScannerTool: React.FC = () => {
           TAB 1: SINGLE SCAN + AUTO STRAIGHTEN + RESTORE + OCR
          ==================================================================== */}
       {activeTab === 'scan' && (
-        <div className="studio-editor-grid p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="studio-editor-grid p-2.5 sm:p-3 grid grid-cols-1 lg:grid-cols-12 gap-3">
           {/* Left Controls */}
-          <div className="studio-control-panel lg:col-span-4 space-y-3">
+          <div className="studio-control-panel lg:col-span-4 space-y-2.5">
             <SmartUploadZone
-              variant={rawSourceSrc ? 'compact' : 'hero'}
+              variant="compact"
               accent="indigo"
               icon={<ScanLine className="w-5 h-5" />}
               title={t.scanner.uploadTitle}
@@ -1632,22 +1632,20 @@ export const DocumentScannerTool: React.FC = () => {
 
             <div className="space-y-2">
               <div className="text-xs font-bold text-slate-900">{t.scanner.filterTitle}</div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-1.5">
                 {FILTER_PRESETS.map((m) => (
                   <button
                     key={m.id}
                     type="button"
                     onClick={() => applyPreset(m.id)}
-                    className={`p-2 rounded-lg border text-left cursor-pointer ${
-                      m.id === 'restore' ? 'col-span-2' : ''
-                    } ${
+                    className={`px-2 py-1.5 rounded-lg border text-left cursor-pointer ${
                       filterMode === m.id
                         ? 'bg-slate-900 border-slate-900 text-white'
                         : 'bg-white border-slate-200 text-slate-800 hover:border-slate-400'
                     }`}
                   >
-                    <div className="text-xs font-bold">{m.label}</div>
-                    <div className={`text-[10px] ${filterMode === m.id ? 'text-slate-300' : 'text-slate-500'}`}>
+                    <div className="text-[11px] font-bold leading-tight">{m.label}</div>
+                    <div className={`text-[9px] leading-tight ${filterMode === m.id ? 'text-slate-300' : 'text-slate-500'}`}>
                       {m.sub}
                     </div>
                   </button>
@@ -1655,7 +1653,7 @@ export const DocumentScannerTool: React.FC = () => {
               </div>
             </div>
 
-            <div className="space-y-2.5 pt-3 border-t border-slate-200 text-xs">
+            <div className="space-y-1.5 pt-2 border-t border-slate-200 text-xs">
               {filterMode !== 'original' && (
                 <label className="block space-y-1">
                   <div className="flex justify-between font-medium text-slate-700">
@@ -1795,6 +1793,20 @@ export const DocumentScannerTool: React.FC = () => {
                 </button>
               </div>
             )}
+
+            {outputSrc && (
+              <div className="studio-panel-footer">
+                <button type="button" onClick={() => downloadDataUrl(outputSrc, `${(fileName || 'doc').replace(/\.[^.]+$/, '')}_clean.jpg`)} className="studio-panel-footer-btn bg-white border border-slate-300 text-slate-800">
+                  <Download className="w-3.5 h-3.5" /> JPG
+                </button>
+                <button type="button" onClick={() => handleDownloadPdf(false)} className="studio-panel-footer-btn bg-slate-900 text-white">
+                  <FileText className="w-3.5 h-3.5" /> A4 PDF
+                </button>
+                <button type="button" onClick={handlePrintSingle} className="studio-panel-footer-btn bg-emerald-600 text-white">
+                  <Printer className="w-3.5 h-3.5" /> {t.scanner.printBtn}
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Right Canvas + OCR */}
@@ -1832,7 +1844,7 @@ export const DocumentScannerTool: React.FC = () => {
               </div>
             )}
 
-            <div className="bg-slate-100 border border-slate-200 rounded-xl p-4 flex items-center justify-center min-h-[460px] relative">
+            <div className="scanner-preview-box bg-slate-100 border border-slate-200 rounded-xl p-3 flex items-center justify-center min-h-[300px] lg:min-h-[400px] relative">
               {busy && (
                 <div className="absolute top-3 right-3 z-20 bg-white border border-slate-200 px-3 py-1.5 rounded-lg text-xs font-semibold text-indigo-800 flex items-center gap-1.5 shadow-sm">
                   <RefreshCw className="w-3.5 h-3.5 animate-spin text-indigo-600" />
@@ -1963,7 +1975,7 @@ export const DocumentScannerTool: React.FC = () => {
       {activeTab === 'idcard' && (
         <div className="studio-editor-grid p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Left Controls */}
-          <div className="lg:col-span-5 space-y-4">
+          <div className="studio-control-panel lg:col-span-4 space-y-3">
             <div className="grid grid-cols-2 gap-3">
               {(['front', 'back'] as const).map((side) => {
                 const state = side === 'front' ? idFront : idBack;
@@ -2229,7 +2241,7 @@ export const DocumentScannerTool: React.FC = () => {
           </div>
 
           {/* Right Live A4 Preview or 4-Corner Cropper */}
-          <div className="lg:col-span-7 flex flex-col items-center">
+          <div className="studio-preview-stage lg:col-span-8 flex flex-col items-center">
             <div className="w-full mb-2 flex items-center justify-between text-xs text-slate-600">
               <span className="font-bold">
                 {idCroppingSide
@@ -2320,7 +2332,7 @@ export const DocumentScannerTool: React.FC = () => {
                 />
               </div>
             ) : (
-              <div className="w-full bg-slate-100 border border-slate-200 rounded-xl p-8 flex flex-col items-center justify-center min-h-[460px] text-center text-slate-500">
+              <div className="w-full bg-slate-100 border border-slate-200 rounded-xl p-8 flex flex-col items-center justify-center min-h-[320px] lg:min-h-[400px] text-center text-slate-500">
                 <CreditCard className="w-11 h-11 text-slate-400 mb-2" />
                 <p className="text-sm font-bold text-slate-700">आधार / पॅन / मतदान कार्डचे Front व Back अपलोड करा</p>
                 <p className="text-xs text-slate-500 mt-1 max-w-sm">
@@ -2338,7 +2350,7 @@ export const DocumentScannerTool: React.FC = () => {
       {activeTab === 'a4page' && (
         <div className="studio-editor-grid p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Left Queue & Layout */}
-          <div className="lg:col-span-5 space-y-4">
+          <div className="studio-control-panel lg:col-span-4 space-y-3">
             <label className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-emerald-400 hover:border-emerald-600 rounded-xl cursor-pointer bg-emerald-50/50 text-center">
               <Upload className="w-5 h-5 text-emerald-600 mb-1" />
               <span className="text-xs font-bold text-emerald-950">एकाच वेळी अनेक फोटो जोडा (ऑटो सरळ)</span>
@@ -2472,7 +2484,7 @@ export const DocumentScannerTool: React.FC = () => {
           </div>
 
           {/* Right Live A4 Sheet Preview */}
-          <div className="lg:col-span-7 flex flex-col items-center">
+          <div className="studio-preview-stage lg:col-span-8 flex flex-col items-center">
             <div className="w-full mb-2 flex items-center justify-between text-xs text-slate-600">
               <span className="font-bold">
                 A4 प्रिव्ह्यू {a4PreviewUrls.length > 0 ? `(पान ${a4ActivePage + 1} / ${a4PreviewUrls.length})` : ''}
@@ -2513,7 +2525,7 @@ export const DocumentScannerTool: React.FC = () => {
                 )}
               </div>
             ) : (
-              <div className="w-full bg-slate-100 border border-slate-200 rounded-xl p-8 flex flex-col items-center justify-center min-h-[460px] text-center text-slate-500">
+              <div className="w-full bg-slate-100 border border-slate-200 rounded-xl p-8 flex flex-col items-center justify-center min-h-[320px] lg:min-h-[400px] text-center text-slate-500">
                 <LayoutGrid className="w-11 h-11 text-slate-400 mb-2" />
                 <p className="text-sm font-bold text-slate-700">A4 वर सेट करण्यासाठी कागदपत्रे अपलोड करा</p>
                 <p className="text-xs text-slate-500 mt-1 max-w-sm">

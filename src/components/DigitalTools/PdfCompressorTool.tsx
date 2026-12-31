@@ -375,10 +375,10 @@ export const PdfCompressorTool: React.FC<PdfCompressorToolProps> = ({
 
       <div className="studio-editor-grid p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Controls */}
-        <div className="studio-control-panel lg:col-span-5 space-y-4">
+        <div className="studio-control-panel lg:col-span-4 space-y-3">
           {/* Drag & Drop Upload */}
           <SmartUploadZone
-            variant={sourceFile ? 'compact' : 'hero'}
+            variant="compact"
             accent="emerald"
             icon={<FileArchive className="w-5 h-5" />}
             title="PDF फाईल निवडा किंवा येथे टाका"
@@ -609,7 +609,7 @@ export const PdfCompressorTool: React.FC<PdfCompressorToolProps> = ({
         </div>
 
         {/* Right: Results & Side-by-Side Comparison */}
-        <div className="studio-preview-stage lg:col-span-7 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-800 p-4 flex flex-col justify-center min-h-[320px] lg:min-h-[420px]">
+        <div className="studio-preview-stage lg:col-span-8 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-800 p-4 flex flex-col justify-center min-h-[260px] lg:min-h-[380px]">
           {compressedBytes ? (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-700">

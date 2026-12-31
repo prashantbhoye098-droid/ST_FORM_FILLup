@@ -2542,7 +2542,7 @@ export const PvcCardMakerTool: React.FC = () => {
             )}
 
             {/* Main Interactive Canvas */}
-            <div className="relative min-h-[430px] max-h-[640px] bg-slate-900 rounded-xl overflow-auto flex items-center justify-center p-4 select-none touch-none">
+            <div className="relative min-h-[320px] max-h-[560px] bg-slate-900 rounded-xl overflow-auto flex items-center justify-center p-4 select-none touch-none">
               {isBatchProcessing && !activeItem?.sourceImage ? (
                 <div className="text-center text-white py-16">
                   <RefreshCw className="w-7 h-7 animate-spin mx-auto mb-2 text-slate-300" />
@@ -2646,7 +2646,7 @@ export const PvcCardMakerTool: React.FC = () => {
           {/* Right: Multi-Upload & Selected Person Cropped Preview */}
           <div className="studio-control-panel lg:col-span-4 space-y-3">
             <SmartUploadZone
-              variant={items.length > 0 ? 'compact' : 'hero'}
+              variant="compact"
               accent="indigo"
               icon={<CreditCard className="w-5 h-5" />}
               title="PDF / फोटो फाईल्स अपलोड करा"
@@ -2878,7 +2878,7 @@ export const PvcCardMakerTool: React.FC = () => {
       ) : (
         /* Step 3: Multi-Page Print-Ready A4 Sheet Output (5 Persons Per A4!) */
         <div className="studio-editor-grid p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-4 space-y-5">
+          <div className="studio-control-panel lg:col-span-4 space-y-4">
             <div className="space-y-2">
               <div className="text-xs font-semibold text-slate-900 tabular-nums">
                 प्रिंट लेआउट (तयार कार्ड्स: {croppedItems.length} · या पानावर: {sheetPages[sheetPageIndex]?.items.length ?? 0})
@@ -3179,7 +3179,7 @@ export const PvcCardMakerTool: React.FC = () => {
           </div>
 
           {/* Right: Paginated A4 Sheet Preview */}
-          <div className="lg:col-span-8 bg-slate-100 rounded-xl p-5 flex flex-col items-center justify-center min-h-[480px] border border-slate-200 space-y-4">
+          <div className="studio-preview-stage lg:col-span-8 bg-slate-100 rounded-xl p-4 flex flex-col items-center justify-center min-h-[340px] border border-slate-200 space-y-4">
             {sheetPages.length > 1 && (
               <div className="flex items-center gap-3 bg-white px-3 py-1.5 rounded-full border border-slate-200 shadow-xs text-xs font-bold text-slate-800">
                 <button

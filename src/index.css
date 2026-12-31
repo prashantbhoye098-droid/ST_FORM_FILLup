@@ -1026,3 +1026,87 @@
     .studio-workspace-topbar { backdrop-filter: none; }
   }
 }
+
+/* ============================================================
+   Phase 5 — Editor layout correction (screenshot feedback).
+   Preview is the main stage (left/centre); editing controls
+   live in a RIGHT sticky smart panel visible in the first
+   viewport. Upload is compact so it cannot push sliders down.
+   Screen only; A4/print untouched.
+   ============================================================ */
+@media screen {
+  /* Preview first, controls right — on desktop AND mobile stack.
+     DOM order stays as-is for accessibility of each tool's flow;
+     grid order only changes visual placement. */
+  .studio-editor-grid > .studio-preview-stage { order: 1; min-width: 0; }
+  .studio-editor-grid > .studio-control-panel { order: 2; min-width: 0; }
+
+  /* Compact upload: never a tall hero inside/above the editor */
+  .mauli-studio-canvas .mauli-upload-zone { border-radius: 16px; }
+  .mauli-studio-canvas .mauli-upload-zone label { min-height: 0; }
+
+  /* Tighter smart panel so filters + sliders fit first viewport */
+  .studio-control-panel { padding: 0.7rem; }
+  .studio-control-panel--flush { padding: 0; }
+  .studio-control-panel input[type='range'] {
+    margin-block: 0.12rem;
+    height: 1.15rem;
+    accent-color: #f97316;
+  }
+  .studio-control-panel > div[class*='border'],
+  .studio-control-panel > section { padding: 0.7rem; }
+
+  /* Pinned action footer inside the right panel */
+  .studio-panel-footer {
+    position: sticky;
+    bottom: -0.7rem;
+    display: flex;
+    gap: 0.4rem;
+    padding: 0.55rem 0.1rem 0.15rem;
+    margin-top: 0.35rem;
+    background: linear-gradient(180deg, rgba(255,247,237,0), rgba(255,247,237,0.97) 32%);
+  }
+  .dark .studio-panel-footer {
+    background: linear-gradient(180deg, rgba(15,23,42,0), rgba(15,23,42,0.97) 32%);
+  }
+  .studio-panel-footer-btn {
+    flex: 1;
+    min-height: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    padding: 0.45rem 0.4rem;
+    border-radius: 12px;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  @media (min-width: 1024px) {
+    /* Panel + preview stick under the site header; panel scrolls
+       internally only when its content truly exceeds the viewport */
+    .studio-control-panel,
+    .studio-preview-stage {
+      top: 76px;
+      max-height: calc(100dvh - 88px);
+    }
+    /* Steps strip is a visual guide only — keep it slim on desktop
+       so the editor starts higher */
+    .studio-steps-strip { padding-block: 0.3rem; }
+    .studio-workspace { gap: 0.5rem; }
+  }
+
+  @media (max-width: 1023px) {
+    /* Mobile: compact preview first, controls immediately below,
+       download/print reachable via sticky bottom action area */
+    .studio-preview-stage img[class*='object-contain'],
+    .studio-preview-stage canvas { max-height: 44dvh; }
+    .studio-panel-footer {
+      bottom: 0;
+      padding-bottom: calc(0.55rem + env(safe-area-inset-bottom, 0px));
+    }
+    .mauli-studio-canvas .mauli-upload-zone { padding: 0.65rem 0.75rem; }
+  }
+}

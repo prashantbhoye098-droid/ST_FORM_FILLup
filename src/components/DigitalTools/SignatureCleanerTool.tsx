@@ -356,7 +356,7 @@ export const SignatureCleanerTool: React.FC = () => {
       {/* Upload Dropzone (when no image loaded) */}
       {!sourceUrl && (
         <SmartUploadZone
-          variant="hero"
+          variant="compact"
           accent="sky"
           icon={<Sparkles className="w-5 h-5" />}
           title="स्वाक्षरी किंवा अंगठ्याच्या ठशाचा फोटो निवडा"
@@ -374,7 +374,7 @@ export const SignatureCleanerTool: React.FC = () => {
       {sourceUrl && (
         <div className="studio-editor-grid grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           {/* Controls Column */}
-          <div className="studio-control-panel lg:col-span-5 space-y-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+          <div className="studio-control-panel lg:col-span-4 space-y-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white text-sm">
                 <Sliders className="w-4 h-4 text-blue-600" />
@@ -559,7 +559,7 @@ export const SignatureCleanerTool: React.FC = () => {
           </div>
 
           {/* Preview & Export Column */}
-          <div className="studio-preview-stage lg:col-span-7 space-y-4">
+          <div className="studio-preview-stage lg:col-span-8 space-y-4">
             {/* Before / After Comparison */}
             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

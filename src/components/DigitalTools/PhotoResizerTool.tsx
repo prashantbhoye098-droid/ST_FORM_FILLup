@@ -150,9 +150,9 @@ export const PhotoResizerTool: React.FC = () => {
 
       <div className="studio-editor-grid grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Controls */}
-        <div className="studio-control-panel lg:col-span-5 space-y-3">
+        <div className="studio-control-panel lg:col-span-4 space-y-3">
           <SmartUploadZone
-            variant={photoSrc ? 'compact' : 'hero'}
+            variant="compact"
             accent="sky"
             icon={<Scaling className="w-5 h-5" />}
             title="रिझाईझ करण्यासाठी फोटो निवडा"
@@ -297,7 +297,7 @@ export const PhotoResizerTool: React.FC = () => {
         </div>
 
         {/* Live Preview */}
-        <div className="studio-preview-stage lg:col-span-7 flex flex-col items-center justify-center p-4 bg-slate-900 rounded-xl min-h-[300px] lg:min-h-[420px] border border-slate-800">
+        <div className="studio-preview-stage lg:col-span-8 flex flex-col items-center justify-center p-4 bg-slate-900 rounded-xl min-h-[240px] lg:min-h-[380px] border border-slate-800">
           {processedDataUrl ? (
             <div className="space-y-4 text-center max-w-md w-full">
               <div className="flex items-center justify-between text-xs font-mono text-slate-300 bg-slate-800 p-2.5 rounded-lg border border-slate-700">
@@ -332,7 +332,7 @@ export const PhotoResizerTool: React.FC = () => {
             <div className="text-center text-slate-400 py-12">
               <Scaling className="w-12 h-12 mx-auto mb-2 text-slate-600" />
               <p className="text-sm font-bold text-slate-300">कोणताही फोटो निवडलेला नाही</p>
-              <p className="text-xs text-slate-500 mt-1">डाव्या बाजूने फोटो निवडून हवी ती पिक्सेल साईज व KB सेट करा</p>
+              <p className="text-xs text-slate-500 mt-1">उजव्या पॅनेलमधून फोटो निवडून हवी ती पिक्सेल साईज व KB सेट करा</p>
             </div>
           )}
         </div>
