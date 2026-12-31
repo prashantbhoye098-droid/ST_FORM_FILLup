@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -24,6 +24,7 @@ import { ToolLogoIcon } from './DigitalTools/ToolLogoIcons';
 import { DigitalToolType } from './DigitalTools/DigitalToolsHub';
 import { useLanguage } from '../i18n/LanguageContext';
 import { PersonalDeskStrip } from './PersonalDeskStrip';
+import { KRUSHI_FORM_LIST } from '../types/extraForms';
 import { HomeBeforeAfterSlider } from './HomeBeforeAfterSlider';
 import heroStudioImg from '../assets/images/hero_seva_studio_1798293483540.jpg';
 import scanAfterImg from '../assets/images/demo_scan_after_1798293481564.jpg';
@@ -284,6 +285,28 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [activeDept, setActiveDept] = useState<FormDept>('ALL');
   const [selectedForm, setSelectedForm] = useState<FormCategory | null>(null);
+  const krushiInfoRef = useRef<HTMLDivElement | null>(null);
+
+  // Krushi (agriculture) forms ONLY: a single click/tap must stay on the
+  // information panel so the operator can read it. The fill workspace opens
+  // only on double click/tap or the explicit "फॉर्म भरा →" button.
+  const showKrushiInfo = () => {
+    setActiveDept('KRUSHI');
+    setSelectedForm('KRUSHI_FORMS');
+    setSearchQuery('');
+  };
+  const selectOrOpenForm = (form: FormSuiteCard) => {
+    if (form.dept === 'KRUSHI') showKrushiInfo();
+    else onOpenForm(form.category);
+  };
+
+  // Keep the info panel in view and readable until the user acts; no
+  // auto-navigation or timeout ever closes it.
+  useEffect(() => {
+    if (selectedForm === 'KRUSHI_FORMS') {
+      krushiInfoRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [selectedForm]);
 
   const paymentActive = Boolean(adminSettings.payment.isPaymentSystemActive);
   const toolPaymentsActive = paymentActive && adminSettings.payment.toolFeesEnabled !== false;
@@ -426,7 +449,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       return;
     }
     if (searchResults && searchResults.forms.length > 0) {
-      onOpenForm(searchResults.forms[0].category);
+      selectOrOpenForm(searchResults.forms[0]);
       return;
     }
     if (toolsEnabled) {
@@ -500,13 +523,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                           <button
                             key={f.category}
                             type="button"
-                            onClick={() => onOpenForm(f.category)}
+                            onClick={() => selectOrOpenForm(f)}
+                            onDoubleClick={() => { if (f.dept === 'KRUSHI') onOpenForm(f.category); }}
                             className="w-full px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-between gap-3 text-left cursor-pointer"
                           >
                             <div className="min-w-0">
                               <div className="text-xs font-bold truncate">{f.title}</div>
                               <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                                {t.home.formLabel} · {f.pagesLabel}
+                                {t.home.formLabel} · {f.pagesLabel}{f.dept === 'KRUSHI' ? ' · माहितीसाठी एकदा टॅप, उघडण्यासाठी डबल टॅप' : ''}
                               </div>
                             </div>
                             <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
@@ -1021,13 +1045,23 @@ export const HomePage: React.FC<HomePageProps> = ({
               if (!form) return null;
               const dm = DEPT_META[form.dept];
               return (
-                <div className="studio-stage-enter mb-5 rounded-[24px] border border-orange-200 dark:border-orange-500/30 bg-white dark:bg-slate-900 shadow-[0_24px_55px_-34px_rgba(249,115,22,0.65)] p-5 sm:p-6" role="region" aria-label="निवडलेल्या फॉर्मची माहिती">
+                <div ref={krushiInfoRef} className="studio-stage-enter mb-5 rounded-[24px] border border-orange-200 dark:border-orange-500/30 bg-white dark:bg-slate-900 shadow-[0_24px_55px_-34px_rgba(249,115,22,0.65)] p-5 sm:p-6" role="region" aria-label="निवडलेल्या फॉर्मची माहिती">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 max-w-2xl">
                       <div className="text-xs font-bold text-slate-500 dark:text-slate-400"><span className={dm.dotColor}>{dm.label}</span> · {form.pagesLabel}{form.fee > 0 ? ` · ₹${form.fee}` : ''}</div>
                       <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white mt-1">{form.title}</h3>
                       <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-1.5">{form.subtitle}</p>
                       <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-2">माहिती पाहिली — आता फॉर्म भरण्यासाठी खालील बटण दाबा किंवा कार्डवर डबल टॅप करा.</p>
+                      {form.dept === 'KRUSHI' && (
+                        <ul className="mt-4 space-y-2.5 text-left">
+                          {KRUSHI_FORM_LIST.map((item) => (
+                            <li key={item.id} className="rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 px-4 py-3">
+                              <div className="text-sm font-extrabold text-slate-900 dark:text-white">{item.title} <span className="text-xs font-bold text-slate-500 dark:text-slate-400">· {item.pages} {item.pages === 1 ? 'पान' : 'पाने'}</span></div>
+                              <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed mt-0.5">{item.subtitle}</p>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <button type="button" onClick={() => setSelectedForm(null)} className="px-4 min-h-[48px] rounded-2xl border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">बंद करा</button>
@@ -1051,8 +1085,8 @@ export const HomePage: React.FC<HomePageProps> = ({
                     title={form.dept === 'KRUSHI' ? 'माहितीसाठी एकदा टॅप करा · उघडण्यासाठी डबल टॅप करा' : undefined}
                     onClick={() => (form.dept === 'KRUSHI' ? setSelectedForm(form.category) : onOpenForm(form.category))}
                     onDoubleClick={() => { if (form.dept === 'KRUSHI') onOpenForm(form.category); }}
-                    onKeyDown={(e) => { if (e.key === 'Enter') (form.dept === 'KRUSHI' ? setSelectedForm(form.category) : onOpenForm(form.category)); }}
-                    className={`studio-form-card group w-full p-5 sm:p-6 rounded-[24px] bg-white dark:bg-slate-900 border shadow-[0_18px_44px_-32px_rgba(8,20,38,0.55)] hover:border-orange-300 dark:hover:border-orange-500/60 hover:shadow-[0_28px_58px_-32px_rgba(249,115,22,0.5)] hover:-translate-y-0.5 transition-all text-left flex flex-col gap-3 cursor-pointer min-h-[168px] select-none ${selectedForm === form.category ? 'border-orange-400 ring-4 ring-orange-500/15' : 'border-slate-200/80 dark:border-slate-800'}`}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (form.dept === 'KRUSHI' && selectedForm !== form.category) setSelectedForm(form.category); else onOpenForm(form.category); } }}
+                    className={`studio-form-card group w-full p-5 sm:p-6 rounded-[24px] bg-white dark:bg-slate-900 border shadow-[0_18px_44px_-32px_rgba(8,20,38,0.55)] hover:border-orange-300 dark:hover:border-orange-500/60 hover:shadow-[0_28px_58px_-32px_rgba(249,115,22,0.5)] hover:-translate-y-0.5 transition-all text-left flex flex-col gap-3 cursor-pointer min-h-[168px] select-none [touch-action:manipulation] ${selectedForm === form.category ? 'border-orange-400 ring-4 ring-orange-500/15' : 'border-slate-200/80 dark:border-slate-800'}`}
                   >
                     <div className="space-y-2">
                       <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
@@ -1071,13 +1105,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                       {form.fee > 0 && (
                         <span className="inline-flex items-center rounded-full bg-orange-50 dark:bg-orange-500/10 border border-orange-100 dark:border-orange-400/20 px-2.5 py-1 text-orange-700 dark:text-amber-300 font-extrabold">₹{form.fee}</span>
                       )}
-                      {form.dept === 'KRUSHI' && <span className="hidden sm:inline text-[11px] font-semibold text-slate-400">उघडण्यासाठी डबल टॅप करा</span>}
+                      {form.dept === 'KRUSHI' && <span className="text-[11px] font-semibold text-slate-400">उघडण्यासाठी डबल टॅप करा</span>}
                       <button
                         type="button"
-                        onClick={(e) => { e.stopPropagation(); onOpenForm(form.category); }}
+                        onClick={(e) => { e.stopPropagation(); if (form.dept === 'KRUSHI' && selectedForm !== form.category) setSelectedForm(form.category); else onOpenForm(form.category); }}
                         className="studio-cta inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-white whitespace-nowrap cursor-pointer"
                       >
-                        <span>फॉर्म भरा</span>
+                        <span>{form.dept === 'KRUSHI' && selectedForm !== form.category ? 'माहिती पहा' : 'फॉर्म भरा'}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                     </div>

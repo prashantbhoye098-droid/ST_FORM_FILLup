@@ -48,7 +48,8 @@ import {
   INITIAL_SHOKSANDESH_DATA,
   INITIAL_RESUME_DATA,
   getKrushiPageCount,
-  getGharkulPageCount
+  getGharkulPageCount,
+  KRUSHI_FORM_LIST
 } from './types/extraForms';
 import { DigitalToolsHub, DigitalToolType } from './components/DigitalTools/DigitalToolsHub';
 
@@ -417,6 +418,9 @@ export default function App() {
   const [mobileWorkspacePane, setMobileWorkspacePane] = useState<'edit' | 'preview'>('edit');
   // Two-step department flow: 1) pick department tab, 2) pick a form to open it.
   const [pendingDept, setPendingDept] = useState<FormCategory | null>(null);
+  // Krushi (agriculture) only: first selection shows readable info; the fill
+  // workspace opens only via the explicit button / double tap.
+  const [krushiInfoOpen, setKrushiInfoOpen] = useState<boolean>(false);
   const [isFormPreviewFocus, setIsFormPreviewFocus] = useState<boolean>(false);
   const [showFormGuide, setShowFormGuide] = useState<boolean>(false);
   const [unlockedTools, setUnlockedTools] = useState<Record<string, boolean>>(() => {
@@ -1274,6 +1278,17 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // Entry-point gate: header dropdown / department switcher selecting Krushi
+  // first shows the info panel (stays until closed or explicitly opened).
+  // Other categories keep single-click opening. Deep links stay direct.
+  const handleCategorySelectRequest = (category: FormCategory) => {
+    if (category === 'KRUSHI_FORMS' && formData.activeFormCategory !== 'KRUSHI_FORMS') {
+      setKrushiInfoOpen(true);
+      return;
+    }
+    handleCategoryChange(category);
+  };
+
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -1556,7 +1571,7 @@ export default function App() {
           customerAccount={customerAccount}
           isProSubscriber={hasActiveSubscription}
           currentCategory={formData.activeFormCategory}
-          onSelectCategory={handleCategoryChange}
+          onSelectCategory={handleCategorySelectRequest}
           currentPage={activePagePreview}
           onSelectPage={(p) => setActivePagePreview(p)}
           totalPages={totalPages}
@@ -1848,7 +1863,8 @@ export default function App() {
                   <button
                     key={f.id}
                     type="button"
-                    onClick={() => { setPendingDept(null); handleCategoryChange(f.id); }}
+                    onClick={() => { if (f.id === 'KRUSHI_FORMS' && formData.activeFormCategory !== 'KRUSHI_FORMS') { setKrushiInfoOpen(true); } else { setPendingDept(null); handleCategoryChange(f.id); } }}
+                    onDoubleClick={() => { if (f.id === 'KRUSHI_FORMS') { setPendingDept(null); setKrushiInfoOpen(false); handleCategoryChange(f.id); } }}
                     className={`min-h-[52px] px-4 py-3 rounded-2xl border text-left text-[13px] font-extrabold transition-all cursor-pointer ${
                       formData.activeFormCategory === f.id
                         ? 'border-orange-400 bg-orange-50 dark:bg-orange-500/10 text-orange-800 dark:text-amber-300'
@@ -1856,7 +1872,7 @@ export default function App() {
                     }`}
                   >
                     {f.label}
-                    <span className="block text-[11px] font-bold text-orange-600 dark:text-amber-400 mt-0.5">{formData.activeFormCategory === f.id ? 'सध्या उघडलेला आहे' : 'फॉर्म उघडा →'}</span>
+                    <span className="block text-[11px] font-bold text-orange-600 dark:text-amber-400 mt-0.5">{formData.activeFormCategory === f.id ? 'सध्या उघडलेला आहे' : f.id === 'KRUSHI_FORMS' ? 'माहितीसाठी एकदा टॅप · उघडण्यासाठी डबल टॅप करा' : 'फॉर्म उघडा →'}</span>
                   </button>
                 ))}
               </div>
@@ -2411,7 +2427,29 @@ export default function App() {
         </div>
 
         {/* Google AdSense Compliance Footer */}
-        <Footer
+                {krushiInfoOpen && (
+          <div className="fixed inset-0 z-[90] bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="कृषी विभाग फॉर्मची माहिती">
+            <div className="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-[24px] bg-white dark:bg-slate-900 border border-orange-200 dark:border-orange-500/30 shadow-2xl p-5 sm:p-6">
+              <div className="text-xs font-bold text-emerald-700 dark:text-emerald-400">कृषी विभाग · ७ नमुने</div>
+              <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white mt-1">कृषी विभाग — हमीपत्र व संमतीपत्र संच</h2>
+              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-1.5">ट्रॅक्टर/औजारे हमीपत्र, घटक बदल, कांदाचाळ (३ पाने), सामाईक संमतीपत्र व पीक विमा. माहिती निवांत वाचा — फॉर्म भरण्यासाठी खालील बटण दाबल्यावरच तो उघडेल.</p>
+              <ul className="mt-4 space-y-2.5">
+                {KRUSHI_FORM_LIST.map((item) => (
+                  <li key={item.id} className="rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 px-4 py-3">
+                    <div className="text-sm font-extrabold text-slate-900 dark:text-white">{item.title} <span className="text-xs font-bold text-slate-500 dark:text-slate-400">· {item.pages} {item.pages === 1 ? 'पान' : 'पाने'}</span></div>
+                    <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed mt-0.5">{item.subtitle}</p>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex flex-wrap gap-2 mt-5">
+                <button type="button" onClick={() => setKrushiInfoOpen(false)} className="px-4 min-h-[48px] rounded-2xl border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-700 dark:text-slate-200 cursor-pointer">बंद करा</button>
+                <button type="button" onClick={() => { setKrushiInfoOpen(false); setPendingDept(null); handleCategoryChange('KRUSHI_FORMS'); }} className="px-6 min-h-[48px] rounded-2xl bg-gradient-to-r from-orange-600 to-amber-500 text-white text-sm font-extrabold cursor-pointer">फॉर्म भरा →</button>
+              </div>
+            </div>
+          </div>
+        )}
+
+<Footer
           adminSettings={adminSettings}
           onOpenPrivacy={() => setIsPrivacyModalOpen(true)}
           onOpenTerms={() => {
