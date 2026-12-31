@@ -1460,9 +1460,9 @@ export default function App() {
     ];
 
     if (formData.activeFormCategory === 'PAN_CARD_49A') {
+      // PAN workspace: no centre/logo option here (removed per owner request)
       return [
-        { key: 'pan_card', label: adminSettings.tabs.tabPanCard || 'PAN फोटो व सही', icon: FileCheck },
-        { key: 'center', label: adminSettings.tabs.tabCenter || 'केंद्र व माहिती', icon: Building2 }
+        { key: 'pan_card', label: adminSettings.tabs.tabPanCard || 'PAN फोटो व सही', icon: FileCheck }
       ];
     }
 
@@ -1964,7 +1964,7 @@ export default function App() {
 
             {/* Tab Content Workbench */}
             <div className="mauli-form-studio flex-1 overflow-y-auto p-4 sm:p-6 bg-gradient-to-b from-white to-orange-50/30 text-slate-900 space-y-5">
-              {activeTab === 'center' && (
+              {activeTab === 'center' && formData.activeFormCategory !== 'PAN_CARD_49A' && (
                 <CenterTab data={formData} onChange={updateFormData} />
               )}
               {activeTab === 'applicant' && (

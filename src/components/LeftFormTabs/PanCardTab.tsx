@@ -54,6 +54,7 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
   const [downloadedSizeKb, setDownloadedSizeKb] = useState<number | null>(null);
   const [panPageSelection, setPanPageSelection] = useState<'both' | '1' | '2'>('both');
   const [downloadStatusMsg, setDownloadStatusMsg] = useState('');
+  const [dragOver, setDragOver] = useState<string | null>(null);
 
   const isCorrection = data.panFormType === 'CORRECTION_CR01';
 
@@ -97,9 +98,7 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
   };
 
   // 2. Handle ANY Uploaded PAN PDF (New or Correction)
-  const handlePdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const processPdfFile = async (file: File) => {
 
     try {
       setIsLoadingPdf(true);
@@ -156,30 +155,39 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
   };
 
   // 3. Handle Photo Upload -> Opens Cropper Automatically
+  const processPhotoFile = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => setCropState({ src: reader.result as string, mode: 'photo' });
+    reader.readAsDataURL(file);
+  };
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        setCropState({ src: reader.result as string, mode: 'photo' });
-      };
-      reader.readAsDataURL(file);
-    }
+    if (file) processPhotoFile(file);
     e.target.value = '';
   };
 
   // 4. Handle Signature Upload -> Opens Cropper Automatically
+  const processSignatureFile = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => setCropState({ src: reader.result as string, mode: 'signature' });
+    reader.readAsDataURL(file);
+  };
   const handleSignatureUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        setCropState({ src: reader.result as string, mode: 'signature' });
-      };
-      reader.readAsDataURL(file);
-    }
+    if (file) processSignatureFile(file);
     e.target.value = '';
   };
+
+  // Drag & drop directly on the upload/preview boxes
+  const dropProps = (key: string, onFile: (f: File) => void) => ({
+    onDragOver: (e: React.DragEvent) => { e.preventDefault(); setDragOver(key); },
+    onDragLeave: () => setDragOver(null),
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault(); setDragOver(null);
+      const file = e.dataTransfer.files?.[0];
+      if (file) onFile(file);
+    }
+  });
 
   // 5. Download Completed PAN PDF (STRICTLY Payment-Gated, 500 KB – 1024 KB)
   const handleDownloadGeneratedPdf = async () => {
@@ -275,7 +283,7 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
   return (
     <div className="space-y-4 text-xs">
       {/* 1. PAN FORM TYPE SELECTOR: New PAN vs PAN Correction */}
-      <div className="bg-slate-900 p-2 rounded-xl border border-slate-800 space-y-2 shadow-sm text-white">
+      <div className="bg-gradient-to-br from-[#081426] via-[#0b1e3a] to-[#13294d] p-3 rounded-2xl border border-orange-400/30 shadow-[0_18px_40px_-24px_rgba(8,20,38,0.9)] space-y-2 shadow-sm text-white">
         <div className="flex items-center justify-between px-1">
           <span className="font-extrabold text-[11px] text-amber-300 uppercase tracking-wide flex items-center gap-1.5">
             <FileCheck2 className="w-3.5 h-3.5" />
@@ -291,7 +299,7 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
             onClick={() => handleSelectMode('NEW_49A')}
             className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer flex flex-col justify-between ${
               !isCorrection
-                ? 'bg-gradient-to-r from-emerald-600 to-teal-700 text-white border-emerald-400 shadow-md ring-2 ring-emerald-400/50'
+                ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white border-orange-300 shadow-md ring-2 ring-orange-400/50'
                 : 'bg-slate-800/80 hover:bg-slate-800 text-slate-300 border-slate-700'
             }`}
           >
@@ -310,7 +318,7 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
             onClick={() => handleSelectMode('CORRECTION_CR01')}
             className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer flex flex-col justify-between ${
               isCorrection
-                ? 'bg-gradient-to-r from-blue-600 to-indigo-700 text-white border-blue-400 shadow-md ring-2 ring-blue-400/50'
+                ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white border-orange-300 shadow-md ring-2 ring-orange-400/50'
                 : 'bg-slate-800/80 hover:bg-slate-800 text-slate-300 border-slate-700'
             }`}
           >
@@ -329,8 +337,8 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
       <div
         className={`p-2.5 rounded-xl border flex items-center gap-2 ${
           isCorrection
-            ? 'bg-blue-50 border-blue-300 text-blue-950'
-            : 'bg-emerald-50 border-emerald-300 text-emerald-950'
+            ? 'bg-orange-50 border-orange-300 text-[#081426]'
+            : 'bg-orange-50 border-orange-300 text-[#081426]'
         }`}
       >
         <Sparkles className="w-4 h-4 shrink-0 text-amber-500" />
@@ -348,8 +356,8 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
       </div>
 
       {/* STEP 1: UPLOAD ANY PAN PDF FILE (New or Correction) */}
-      <div className="border-2 border-dashed border-indigo-400 rounded-xl p-3.5 bg-indigo-50/60 text-center space-y-2 shadow-xs hover:bg-indigo-50 transition-colors">
-        <div className="w-9 h-9 rounded-full bg-indigo-600 text-white flex items-center justify-center mx-auto shadow-sm">
+      <div {...dropProps('pdf', (f) => void processPdfFile(f))} className={`border-2 border-dashed rounded-2xl p-4 text-center space-y-2.5 shadow-sm transition-all ${dragOver === 'pdf' ? 'border-orange-500 bg-orange-100/80 scale-[1.01]' : 'border-orange-400/70 bg-gradient-to-b from-orange-50/80 to-white hover:border-orange-500'}`}>
+        <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-500 text-white ring-4 ring-orange-100 flex items-center justify-center mx-auto shadow-sm">
           {isLoadingPdf ? (
             <Loader2 className="w-4 h-4 animate-spin" />
           ) : (
@@ -358,8 +366,8 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
         </div>
 
         <div>
-          <span className="font-black text-indigo-950 text-xs block">
-            १. अर्जदाराचा PAN PDF फॉर्म अपलोड करा (Upload Any PAN PDF)
+          <span className="font-black text-[#081426] text-[13px] flex items-center justify-center gap-2"><span className="w-6 h-6 rounded-full bg-orange-500 text-white text-[11px] font-black flex items-center justify-center shrink-0">१</span>
+            अर्जदाराचा PAN PDF फॉर्म अपलोड करा (Upload Any PAN PDF)
           </span>
           {data.panPdfBytes ? (
             <div className="mt-2 p-2 bg-emerald-100/90 border border-emerald-300 rounded-lg flex items-center justify-between text-left">
@@ -380,28 +388,28 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
               </button>
             </div>
           ) : (
-            <p className="text-[10px] text-indigo-900/80 mt-0.5">
+            <p className="text-[10px] text-slate-500 mt-0.5">
               सध्याची फाईल: <span className="text-slate-500 italic">कोणतीही फाईल निवडलेली नाही</span>
             </p>
           )}
         </div>
 
-        <label className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-black text-xs rounded-lg cursor-pointer shadow-sm transition-all hover:scale-101">
+        <label className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 active:scale-95 text-white font-black text-xs rounded-lg cursor-pointer shadow-sm transition-all hover:scale-101">
           <Upload className="w-3.5 h-3.5" />
           <span>{isLoadingPdf ? 'PDF लोड होत आहे...' : data.panPdfBytes ? 'दुसरी PDF बदला' : 'पॅन PDF फाईल निवडा (Auto-Detect)'}</span>
           <input
             type="file"
             accept="application/pdf"
-            onChange={handlePdfUpload}
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) void processPdfFile(f); e.target.value = ''; }}
             disabled={isLoadingPdf}
             className="hidden"
           />
         </label>
-        <p className="text-[10px] font-semibold text-indigo-800/90">
+        <p className="text-[10px] font-semibold text-orange-700">
           किंवा PDF फाईल थेट या बॉक्समध्ये ड्रॅग-अँड-ड्रॉप करा
         </p>
         
-        <div className="p-2 bg-white/80 border border-indigo-200 rounded-lg text-[10px] text-slate-600 flex items-start gap-1.5 text-left">
+        <div className="p-2 bg-white/90 border border-orange-200 rounded-lg text-[10px] text-slate-600 flex items-start gap-1.5 text-left">
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
           <span>
             <b>ग्राहक गोपनीयता हमी:</b> अर्जदाराचा कोणताही वैयक्तिक डेटा किंवा PDF सर्व्हरवर सेव्ह केली जात नाही. सर्व प्रक्रिया थेट तुमच्या ब्राऊझरमध्ये तात्पुरती होते.
@@ -410,35 +418,37 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
       </div>
 
       {/* STEP 2: PASSPORT PHOTO UPLOAD + PHOTO 1 & 2 SETTINGS */}
-      <div className="border-2 border-blue-300 rounded-xl p-3.5 bg-blue-50/50 space-y-2.5 shadow-xs">
+      <div className="border border-slate-200 rounded-2xl p-4 bg-white space-y-3 shadow-[0_16px_38px_-28px_rgba(8,20,38,0.65)]">
         <div className="flex items-center justify-between">
-          <label className="font-extrabold text-blue-950 text-xs flex items-center gap-1.5">
-            <Camera className="w-4 h-4 text-blue-600" />
-            <span>२. पासपोर्ट फोटो (Page 1 वरील २ फोटो बॉक्स) *</span>
+          <label className="font-black text-[#081426] text-[13px] flex items-center gap-2">
+            <Camera className="w-5 h-5 text-orange-500" />
+            <span className="w-6 h-6 rounded-full bg-orange-500 text-white text-[11px] font-black flex items-center justify-center shrink-0">२</span><span>पासपोर्ट फोटो (Page 1 वरील २ फोटो बॉक्स) *</span>
           </label>
-          <span className="text-[10px] bg-blue-200 text-blue-900 font-black px-2 py-0.5 rounded-full">
+          <span className="text-[10px] bg-[#081426] text-amber-300 font-black px-2.5 py-1 rounded-full">
             ३.५ × ४.५ सेमी
           </span>
         </div>
 
         <div className="flex items-center gap-3.5">
-          <div className="w-16 h-20 border-2 border-slate-300 rounded-lg bg-white overflow-hidden flex items-center justify-center shrink-0 shadow-xs">
+          <label
+            {...dropProps('photo', processPhotoFile)}
+            title="फोटो निवडण्यासाठी क्लिक करा किंवा फोटो इथे ड्रॅग करा"
+            className={`w-[76px] h-[94px] border-2 border-dashed rounded-2xl overflow-hidden flex flex-col items-center justify-center gap-1 shrink-0 cursor-pointer transition-all ${dragOver === 'photo' ? 'border-orange-500 bg-orange-100 scale-[1.03]' : 'border-orange-400/70 bg-orange-50/60 hover:border-orange-500'}`}
+          >
             {data.applicantPhotoUrl ? (
-              <img
-                src={data.applicantPhotoUrl}
-                alt="Passport Photo"
-                className="w-full h-full object-cover"
-              />
+              <img src={data.applicantPhotoUrl} alt="Passport Photo" className="w-full h-full object-cover" />
             ) : (
-              <span className="text-[9px] text-slate-400 font-bold text-center p-1">
-                फोटो नाही
-              </span>
+              <>
+                <Camera className="w-6 h-6 text-orange-500" />
+                <span className="text-[9px] text-slate-500 font-black text-center px-1 leading-tight">फोटो इथे टाका / क्लिक करा</span>
+              </>
             )}
-          </div>
+            <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
+          </label>
 
           <div className="flex-1 space-y-1.5">
             <div className="flex flex-wrap items-center gap-1.5">
-              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-xs cursor-pointer shadow-xs transition-colors">
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white rounded-xl font-black text-xs min-h-[40px] cursor-pointer shadow-xs transition-colors">
                 <Upload className="w-3.5 h-3.5" />
                 <span>{data.applicantPhotoUrl ? 'फोटो बदला' : 'पासपोर्ट फोटो निवडा'}</span>
                 <input
@@ -459,6 +469,11 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
                   <span>क्रॉप करा</span>
                 </button>
               )}
+              {data.applicantPhotoUrl && (
+                <button type="button" onClick={() => onChange({ applicantPhotoUrl: '' })} className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-lg font-bold text-[11px] cursor-pointer transition-colors" title="फोटो काढा">
+                  <Trash2 className="w-3.5 h-3.5" /><span>काढा</span>
+                </button>
+              )}
             </div>
             <p className="text-[10px] text-slate-600 leading-relaxed font-medium">
               ✓ फोटो निवडताच <b>क्रॉप टूल</b> आपोआप उघडेल. WhatsApp वरचा कोणताही फोटो फिरवून अचूक क्रॉप करा. (ड्रॅग-अँड-ड्रॉप उपलब्ध)
@@ -467,12 +482,12 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
         </div>
 
         {/* Photo 1 & Photo 2 Fine Adjustments (Directly under Photo Upload) */}
-        <div className="border border-blue-200 rounded-lg p-2.5 bg-white/90 space-y-2 mt-2">
+        <div className="border border-orange-200/80 rounded-xl p-3 bg-orange-50/40 space-y-2 mt-2">
           <div className="flex items-center justify-between">
             <button
               type="button"
               onClick={() => setShowPhotoAdjustments(!showPhotoAdjustments)}
-              className="font-bold text-blue-950 text-[11px] flex items-center gap-1.5 hover:text-blue-700 cursor-pointer"
+              className="font-black text-[#081426] text-[11px] flex items-center gap-1.5 hover:text-orange-600 cursor-pointer"
             >
               <Sliders className="w-3.5 h-3.5 text-blue-600" />
               <span>
@@ -492,10 +507,10 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
           </div>
 
           {showPhotoAdjustments && (
-            <div className="space-y-2 pt-2 border-t border-blue-100 text-[11px]">
+            <div className="space-y-2 pt-2 border-t border-orange-100 text-[11px]">
               {/* Left Photo (Photo 1) */}
-              <div className="bg-blue-50/60 p-2 rounded border border-blue-200 space-y-1.5">
-                <span className="font-black text-blue-950 block">फोटो १ (Page 1 डावा फोटो)</span>
+              <div className="bg-white p-2.5 rounded-xl border border-slate-200 space-y-1.5">
+                <span className="font-black text-[#081426] block">फोटो १ (Page 1 डावा फोटो)</span>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="text-[10px] text-slate-600 flex justify-between">
@@ -509,7 +524,7 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
                       step="0.2"
                       value={data.panPhoto1X ?? 4.2}
                       onChange={(e) => onChange({ panPhoto1X: Number(e.target.value) })}
-                      className="w-full accent-blue-600 cursor-pointer"
+                      className="w-full accent-orange-500 cursor-pointer"
                     />
                   </div>
                   <div>
@@ -524,7 +539,7 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
                       step="0.2"
                       value={data.panPhoto1Y ?? 13.0}
                       onChange={(e) => onChange({ panPhoto1Y: Number(e.target.value) })}
-                      className="w-full accent-blue-600 cursor-pointer"
+                      className="w-full accent-orange-500 cursor-pointer"
                     />
                   </div>
                   <div>
@@ -539,7 +554,7 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
                       step="0.2"
                       value={data.panPhoto1Width ?? 16.5}
                       onChange={(e) => onChange({ panPhoto1Width: Number(e.target.value) })}
-                      className="w-full accent-blue-600 cursor-pointer"
+                      className="w-full accent-orange-500 cursor-pointer"
                     />
                   </div>
                   <div>
@@ -554,15 +569,15 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
                       step="0.2"
                       value={data.panPhoto1Height ?? 15.2}
                       onChange={(e) => onChange({ panPhoto1Height: Number(e.target.value) })}
-                      className="w-full accent-blue-600 cursor-pointer"
+                      className="w-full accent-orange-500 cursor-pointer"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Right Photo (Photo 2) */}
-              <div className="bg-blue-50/60 p-2 rounded border border-blue-200 space-y-1.5">
-                <span className="font-black text-blue-950 block">फोटो २ (Page 1 उजवा फोटो)</span>
+              <div className="bg-white p-2.5 rounded-xl border border-slate-200 space-y-1.5">
+                <span className="font-black text-[#081426] block">फोटो २ (Page 1 उजवा फोटो)</span>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="text-[10px] text-slate-600 flex justify-between">
@@ -576,7 +591,7 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
                       step="0.2"
                       value={data.panPhoto2X ?? 79.5}
                       onChange={(e) => onChange({ panPhoto2X: Number(e.target.value) })}
-                      className="w-full accent-blue-600 cursor-pointer"
+                      className="w-full accent-orange-500 cursor-pointer"
                     />
                   </div>
                   <div>
@@ -591,7 +606,7 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
                       step="0.2"
                       value={data.panPhoto2Y ?? 13.0}
                       onChange={(e) => onChange({ panPhoto2Y: Number(e.target.value) })}
-                      className="w-full accent-blue-600 cursor-pointer"
+                      className="w-full accent-orange-500 cursor-pointer"
                     />
                   </div>
                   <div>
@@ -606,7 +621,7 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
                       step="0.2"
                       value={data.panPhoto2Width ?? 16.5}
                       onChange={(e) => onChange({ panPhoto2Width: Number(e.target.value) })}
-                      className="w-full accent-blue-600 cursor-pointer"
+                      className="w-full accent-orange-500 cursor-pointer"
                     />
                   </div>
                   <div>
@@ -621,7 +636,7 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
                       step="0.2"
                       value={data.panPhoto2Height ?? 15.2}
                       onChange={(e) => onChange({ panPhoto2Height: Number(e.target.value) })}
-                      className="w-full accent-blue-600 cursor-pointer"
+                      className="w-full accent-orange-500 cursor-pointer"
                     />
                   </div>
                 </div>
@@ -632,35 +647,37 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
       </div>
 
       {/* STEP 3: SIGNATURE UPLOAD + SIGNATURE SETTINGS */}
-      <div className="border-2 border-emerald-300 rounded-xl p-3.5 bg-emerald-50/50 space-y-2.5 shadow-xs">
+      <div className="border border-slate-200 rounded-2xl p-4 bg-white space-y-3 shadow-[0_16px_38px_-28px_rgba(8,20,38,0.65)]">
         <div className="flex items-center justify-between">
-          <label className="font-extrabold text-emerald-950 text-xs flex items-center gap-1.5">
-            <PenTool className="w-4 h-4 text-emerald-600" />
-            <span>३. स्वाक्षरी / अंगठा (Page 2 {isCorrection ? 'मध्यभागी वरती' : 'खाली उजव्या कोपऱ्यात'}) *</span>
+          <label className="font-black text-[#081426] text-[13px] flex items-center gap-2">
+            <PenTool className="w-5 h-5 text-orange-500" />
+            <span className="w-6 h-6 rounded-full bg-orange-500 text-white text-[11px] font-black flex items-center justify-center shrink-0">३</span><span>स्वाक्षरी / अंगठा (Page 2 {isCorrection ? 'मध्यभागी वरती' : 'खाली उजव्या कोपऱ्यात'}) *</span>
           </label>
-          <span className="text-[10px] bg-emerald-200 text-emerald-900 font-black px-2 py-0.5 rounded-full">
+          <span className="text-[10px] bg-[#081426] text-amber-300 font-black px-2.5 py-1 rounded-full">
             {isCorrection ? 'मध्यावर' : 'शेवटी'}
           </span>
         </div>
 
         <div className="flex items-center gap-3.5">
-          <div className="w-24 h-14 border-2 border-slate-300 rounded-lg bg-white overflow-hidden flex items-center justify-center shrink-0 shadow-xs p-1">
+          <label
+            {...dropProps('sign', processSignatureFile)}
+            title="सही निवडण्यासाठी क्लिक करा किंवा सही इथे ड्रॅग करा"
+            className={`w-28 h-[68px] border-2 border-dashed rounded-2xl overflow-hidden flex flex-col items-center justify-center gap-1 shrink-0 cursor-pointer p-1 transition-all ${dragOver === 'sign' ? 'border-orange-500 bg-orange-100 scale-[1.03]' : 'border-orange-400/70 bg-orange-50/60 hover:border-orange-500'}`}
+          >
             {data.applicantSignatureUrl ? (
-              <img
-                src={data.applicantSignatureUrl}
-                alt="Signature"
-                className="max-h-full max-w-full object-contain"
-              />
+              <img src={data.applicantSignatureUrl} alt="Signature" className="max-h-full max-w-full object-contain" />
             ) : (
-              <span className="text-[9px] text-slate-400 font-bold text-center">
-                सही नाही
-              </span>
+              <>
+                <PenTool className="w-6 h-6 text-orange-500" />
+                <span className="text-[9px] text-slate-500 font-black text-center px-1 leading-tight">सही इथे टाका / क्लिक करा</span>
+              </>
             )}
-          </div>
+            <input type="file" accept="image/*" onChange={handleSignatureUpload} className="hidden" />
+          </label>
 
           <div className="flex-1 space-y-1.5">
             <div className="flex flex-wrap items-center gap-1.5">
-              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-xs cursor-pointer shadow-xs transition-colors">
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white rounded-xl font-black text-xs min-h-[40px] cursor-pointer shadow-xs transition-colors">
                 <Upload className="w-3.5 h-3.5" />
                 <span>{data.applicantSignatureUrl ? 'स्वाक्षरी बदला' : 'स्वाक्षरी अपलोड करा'}</span>
                 <input
@@ -681,6 +698,11 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
                   <span>क्रॉप करा</span>
                 </button>
               )}
+              {data.applicantSignatureUrl && (
+                <button type="button" onClick={() => onChange({ applicantSignatureUrl: '' })} className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-lg font-bold text-[11px] cursor-pointer transition-colors" title="सही काढा">
+                  <Trash2 className="w-3.5 h-3.5" /><span>काढा</span>
+                </button>
+              )}
             </div>
             <p className="text-[10px] text-slate-600 leading-relaxed font-medium">
               ✓ सही निवडताच <b>क्रॉप व स्वच्छ B&amp;W टूल</b> आपोआप उघडेल. (ड्रॅग-अँड-ड्रॉप उपलब्ध)
@@ -689,13 +711,13 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
         </div>
 
         {/* Cross signature toggle */}
-        <div className="pt-1.5 border-t border-emerald-200">
+        <div className="pt-1.5 border-t border-orange-100">
           <label className="flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
               checked={data.panCrossSignEnabled !== false}
               onChange={(e) => onChange({ panCrossSignEnabled: e.target.checked })}
-              className="w-4 h-4 text-emerald-600 rounded accent-emerald-600"
+              className="w-5 h-5 text-orange-500 rounded accent-orange-500"
             />
             <span className="text-[11px] font-bold text-slate-800">
               Page 1 वरील डाव्या फोटोवर नियमानुसार तिरपी क्रॉस सही (Cross Sign) लावा
@@ -704,12 +726,12 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
         </div>
 
         {/* Page 2 Signature Fine Adjustments (Directly under Signature Upload) */}
-        <div className="border border-emerald-200 rounded-lg p-2.5 bg-white/90 space-y-2">
+        <div className="border border-orange-200/80 rounded-xl p-3 bg-orange-50/40 space-y-2">
           <div className="flex items-center justify-between">
             <button
               type="button"
               onClick={() => setShowSignAdjustments(!showSignAdjustments)}
-              className="font-bold text-emerald-950 text-[11px] flex items-center gap-1.5 hover:text-emerald-700 cursor-pointer"
+              className="font-black text-[#081426] text-[11px] flex items-center gap-1.5 hover:text-orange-600 cursor-pointer"
             >
               <Sliders className="w-3.5 h-3.5 text-emerald-600" />
               <span>
@@ -729,8 +751,8 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
           </div>
 
           {showSignAdjustments && (
-            <div className="bg-emerald-50/60 p-2 rounded border border-emerald-200 space-y-1.5 text-[11px]">
-              <span className="font-black text-emerald-950 block">
+            <div className="bg-white p-2.5 rounded-xl border border-slate-200 space-y-1.5 text-[11px]">
+              <span className="font-black text-[#081426] block">
                 Page 2 स्वाक्षरी जागा (सध्या: {isCorrection ? 'दुरुस्ती फॉर्म' : 'नवीन फॉर्म'})
               </span>
               <div className="grid grid-cols-2 gap-2">
@@ -748,7 +770,7 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
                     step="0.2"
                     value={data.panSignPage2X ?? (isCorrection ? 53.5 : 56.5)}
                     onChange={(e) => onChange({ panSignPage2X: Number(e.target.value) })}
-                    className="w-full accent-emerald-600 cursor-pointer"
+                    className="w-full accent-orange-500 cursor-pointer"
                   />
                 </div>
                 <div>
@@ -765,7 +787,7 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
                     step="0.2"
                     value={data.panSignPage2Y ?? (isCorrection ? 41.0 : 90.0)}
                     onChange={(e) => onChange({ panSignPage2Y: Number(e.target.value) })}
-                    className="w-full accent-emerald-600 cursor-pointer"
+                    className="w-full accent-orange-500 cursor-pointer"
                   />
                 </div>
                 <div>
@@ -782,7 +804,7 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
                     step="0.5"
                     value={data.panSignPage2Width ?? (isCorrection ? 38.0 : 36.5)}
                     onChange={(e) => onChange({ panSignPage2Width: Number(e.target.value) })}
-                    className="w-full accent-emerald-600 cursor-pointer"
+                    className="w-full accent-orange-500 cursor-pointer"
                   />
                 </div>
                 <div>
@@ -799,7 +821,7 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
                     step="0.2"
                     value={data.panSignPage2Height ?? (isCorrection ? 5.2 : 5.0)}
                     onChange={(e) => onChange({ panSignPage2Height: Number(e.target.value) })}
-                    className="w-full accent-emerald-600 cursor-pointer"
+                    className="w-full accent-orange-500 cursor-pointer"
                   />
                 </div>
               </div>
@@ -814,7 +836,7 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
         <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-1.5">
           <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
             <span>डाउनलोडसाठी पाने निवडा:</span>
-            <span className="text-emerald-700 font-black">आकार: 500 KB – 1024 KB</span>
+            <span className="text-orange-600 font-black">आकार: 500 KB – 1024 KB</span>
           </div>
           <div className="grid grid-cols-3 gap-1.5">
             {(
@@ -830,8 +852,8 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
                 onClick={() => setPanPageSelection(opt.key)}
                 className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
                   panPageSelection === opt.key
-                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
-                    : 'bg-white text-slate-700 border-slate-300 hover:border-emerald-400'
+                    ? 'bg-[#081426] text-amber-300 border-[#081426] shadow-2xs'
+                    : 'bg-white text-slate-700 border-slate-300 hover:border-orange-400'
                 }`}
               >
                 {opt.label}
@@ -844,7 +866,7 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
           type="button"
           onClick={handleDownloadGeneratedPdf}
           disabled={isGeneratingPdf || isLoadingPdf}
-          className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-700 hover:to-teal-800 text-white font-extrabold text-xs rounded-xl shadow-md transition-all active:scale-98 cursor-pointer disabled:opacity-50 hover:shadow-lg"
+          className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600 hover:from-orange-600 hover:to-amber-600 text-white font-extrabold text-xs rounded-xl shadow-md transition-all active:scale-98 cursor-pointer disabled:opacity-50 hover:shadow-lg"
         >
           {isGeneratingPdf ? (
             <span className="flex items-center gap-2">
@@ -856,7 +878,7 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
               {isPaymentActive && !isPaid ? (
                 <Lock className="w-4 h-4 text-amber-300 shrink-0" />
               ) : (
-                <Download className="w-4 h-4 text-emerald-200 shrink-0" />
+                <Download className="w-4 h-4 text-white shrink-0" />
               )}
               <span>
                 {isCorrection ? 'दुरुस्ती' : 'नवीन'} PAN PDF डाउनलोड (500–1024 KB)
@@ -872,7 +894,7 @@ export const PanCardTab: React.FC<PanCardTabProps> = ({
 
         {downloadSuccess && (
           <div className="p-2.5 bg-emerald-50 border border-emerald-300 rounded-lg text-emerald-900 text-xs font-bold flex items-center justify-center gap-1.5">
-            <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+            <CheckCircle className="w-5 h-5 text-orange-500 shrink-0" />
             <span>
               ✓ PAN PDF यशस्वीरित्या डाउनलोड झाली!
               {downloadedSizeKb ? ` (आकार: ${downloadedSizeKb} KB)` : ''}
