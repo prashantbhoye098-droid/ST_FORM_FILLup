@@ -1282,22 +1282,26 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       </section>
 
-      {/* Spotify music */}
+      {/* YouTube music — full songs */}
       <section className="max-w-[760px] mx-auto w-full px-4 sm:px-6 pb-12 sm:pb-14 -mt-4">
         <div className="rounded-[24px] border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-[0_18px_44px_-32px_rgba(8,20,38,0.55)]">
           <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">🎵 {L('गाणी ऐका', 'गाने सुनें', 'Listen to music')}</h2>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 mb-3">
-            {L('Romantic Marathi Hits — Spotify वरून थेट इथेच ऐका. पूर्ण गाण्यांसाठी Spotify login लागेल.', 'Romantic Marathi Hits — Spotify से सीधे यहीं सुनें। पूरे गानों के लिए Spotify login लगेगा।', 'Romantic Marathi Hits — play right here via Spotify. Spotify login is needed for full songs.')}
+            {L('नवीन मराठी गाणी — YouTube वरून पूर्ण गाणी थेट इथेच ऐका, फक्त preview नाही.', 'नए मराठी गाने — YouTube से पूरे गाने सीधे यहीं सुनें, सिर्फ preview नहीं।', 'New Marathi songs — play full songs right here via YouTube, not just previews.')}
           </p>
-          <iframe
-            title="Spotify Romantic Marathi Hits playlist"
-            src="https://open.spotify.com/embed/playlist/37i9dQZF1DWW8UKcWYfq9u?utm_source=generator"
-            width="100%"
-            height="352"
-            loading="lazy"
-            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-            className="w-full rounded-2xl border-0"
-          />
+          <div className="w-full aspect-video overflow-hidden rounded-2xl bg-black">
+            <iframe
+              title="YouTube नवीन मराठी गाणी playlist"
+              src="https://www.youtube-nocookie.com/embed/videoseries?list=PLkGET02LBPLoivcaCBvxg2P9lU4eCq-18"
+              width="100%"
+              height="100%"
+              loading="lazy"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+              className="w-full h-full border-0"
+            />
+          </div>
         </div>
       </section>
     </div>
