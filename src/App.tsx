@@ -1742,7 +1742,7 @@ export default function App() {
                     <button
                       key={dept.id}
                       type="button"
-                      onClick={() => setPendingDept((cur) => (cur === dept.id ? null : dept.id))}
+                      onClick={() => (dept.id === 'KRUSHI_FORMS' ? setPendingDept((cur) => (cur === dept.id ? null : dept.id)) : (setPendingDept(null), handleCategoryChange(dept.id)))}
                       aria-pressed={pendingDept === dept.id}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
                         pendingDept === dept.id

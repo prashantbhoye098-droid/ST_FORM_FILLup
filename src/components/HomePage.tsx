@@ -982,7 +982,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="flex flex-wrap items-center gap-2 mb-3 text-xs sm:text-[13px] font-extrabold text-slate-700 dark:text-slate-200" aria-label="फॉर्म निवडण्याची पद्धत">
               <span className="inline-flex items-center gap-2"><span className="w-6 h-6 rounded-full bg-[#081426] text-amber-300 flex items-center justify-center text-[11px]">१</span> आधी विभाग निवडा</span>
               <span className="text-orange-500" aria-hidden="true">→</span>
-              <span className="inline-flex items-center gap-2"><span className="w-6 h-6 rounded-full bg-orange-500 text-white flex items-center justify-center text-[11px]">२</span> फॉर्मवर एकदा टॅप करून माहिती पहा, उघडण्यासाठी डबल टॅप करा</span>
+              <span className="inline-flex items-center gap-2"><span className="w-6 h-6 rounded-full bg-orange-500 text-white flex items-center justify-center text-[11px]">२</span> फॉर्म कार्डवर क्लिक करून उघडा · कृषी विभाग: माहितीसाठी एकदा टॅप, उघडण्यासाठी डबल टॅप</span>
             </div>
             {/* Interactive Department Filter Tabs (step 1: only filters, never opens a form) */}
             <div className="inline-flex flex-wrap gap-1.5 p-1.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 shadow-[0_14px_34px_-26px_rgba(8,20,38,0.55)] mb-8">
@@ -1048,10 +1048,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                     role="button"
                     tabIndex={0}
                     aria-pressed={selectedForm === form.category}
-                    title="माहितीसाठी एकदा टॅप करा · उघडण्यासाठी डबल टॅप करा"
-                    onClick={() => setSelectedForm(form.category)}
-                    onDoubleClick={() => onOpenForm(form.category)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') setSelectedForm(form.category); }}
+                    title={form.dept === 'KRUSHI' ? 'माहितीसाठी एकदा टॅप करा · उघडण्यासाठी डबल टॅप करा' : undefined}
+                    onClick={() => (form.dept === 'KRUSHI' ? setSelectedForm(form.category) : onOpenForm(form.category))}
+                    onDoubleClick={() => { if (form.dept === 'KRUSHI') onOpenForm(form.category); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') (form.dept === 'KRUSHI' ? setSelectedForm(form.category) : onOpenForm(form.category)); }}
                     className={`studio-form-card group w-full p-5 sm:p-6 rounded-[24px] bg-white dark:bg-slate-900 border shadow-[0_18px_44px_-32px_rgba(8,20,38,0.55)] hover:border-orange-300 dark:hover:border-orange-500/60 hover:shadow-[0_28px_58px_-32px_rgba(249,115,22,0.5)] hover:-translate-y-0.5 transition-all text-left flex flex-col gap-3 cursor-pointer min-h-[168px] select-none ${selectedForm === form.category ? 'border-orange-400 ring-4 ring-orange-500/15' : 'border-slate-200/80 dark:border-slate-800'}`}
                   >
                     <div className="space-y-2">
@@ -1071,7 +1071,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                       {form.fee > 0 && (
                         <span className="inline-flex items-center rounded-full bg-orange-50 dark:bg-orange-500/10 border border-orange-100 dark:border-orange-400/20 px-2.5 py-1 text-orange-700 dark:text-amber-300 font-extrabold">₹{form.fee}</span>
                       )}
-                      <span className="hidden sm:inline text-[11px] font-semibold text-slate-400">उघडण्यासाठी डबल टॅप करा</span>
+                      {form.dept === 'KRUSHI' && <span className="hidden sm:inline text-[11px] font-semibold text-slate-400">उघडण्यासाठी डबल टॅप करा</span>}
                       <button
                         type="button"
                         onClick={(e) => { e.stopPropagation(); onOpenForm(form.category); }}
