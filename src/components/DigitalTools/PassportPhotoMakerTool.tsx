@@ -1083,9 +1083,9 @@ export const PassportPhotoMakerTool: React.FC = () => {
       )}
 
       {/* Smart Sticky Side-by-Side Live Studio (Zero Long Scrolling!) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div className="studio-editor-grid grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* LEFT: Compact Tabbed Control Panel */}
-        <div className="lg:col-span-5 xl:col-span-4 rounded-2xl border border-slate-200 bg-slate-50/70 overflow-hidden">
+        <div className="studio-control-panel studio-control-panel--flush lg:col-span-5 xl:col-span-4 rounded-2xl border border-slate-200 bg-slate-50/70 overflow-hidden">
           {/* 4-Tab Segmented Navigation */}
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 border-b border-slate-200 bg-white">
             {STUDIO_TABS.map((tab) => {
@@ -1658,7 +1658,7 @@ export const PassportPhotoMakerTool: React.FC = () => {
         </div>
 
         {/* RIGHT: Sticky Always-Visible Live Studio Preview */}
-        <div className="lg:col-span-7 xl:col-span-8 lg:sticky lg:top-20 space-y-3">
+        <div className="studio-preview-stage lg:col-span-7 xl:col-span-8 space-y-3">
           {/* Active Changes Live Strip */}
           <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
             <div className="text-[11.5px] font-medium text-slate-700 leading-relaxed min-w-0">

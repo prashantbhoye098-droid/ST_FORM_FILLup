@@ -332,15 +332,15 @@ export const SignatureCleanerTool: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       {/* Header Banner */}
-      <div className="bg-gradient-to-r from-indigo-900 via-blue-900 to-slate-900 text-white rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-md">
+      <div className="bg-gradient-to-r from-indigo-900 via-blue-900 to-slate-900 text-white rounded-2xl p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-md">
         <div className="space-y-1.5">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-xs font-semibold text-blue-100">
             <Sparkles className="w-3.5 h-3.5" />
             <span>१००% ब्राउझरमध्ये · गोपनीय व झटपट प्रक्रिया</span>
           </div>
-          <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+          <h2 className="text-base sm:text-lg font-extrabold tracking-tight">
             स्वाक्षरी व अंगठ्याचा ठसा क्लीनर (HD)
           </h2>
           <p className="text-xs sm:text-sm text-blue-100/90 max-w-2xl">
@@ -372,9 +372,9 @@ export const SignatureCleanerTool: React.FC = () => {
 
       {/* Workspace (when image loaded) */}
       {sourceUrl && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="studio-editor-grid grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           {/* Controls Column */}
-          <div className="lg:col-span-5 space-y-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+          <div className="studio-control-panel lg:col-span-5 space-y-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white text-sm">
                 <Sliders className="w-4 h-4 text-blue-600" />
@@ -559,7 +559,7 @@ export const SignatureCleanerTool: React.FC = () => {
           </div>
 
           {/* Preview & Export Column */}
-          <div className="lg:col-span-7 space-y-5">
+          <div className="studio-preview-stage lg:col-span-7 space-y-4">
             {/* Before / After Comparison */}
             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

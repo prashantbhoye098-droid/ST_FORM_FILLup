@@ -186,13 +186,13 @@ export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
     >
       <label
         htmlFor={inputId}
-        className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 sm:px-7 sm:py-7 min-h-[132px] ${
+        className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 p-4 sm:px-5 sm:py-5 min-h-[104px] ${
           isBlocked ? 'opacity-60 pointer-events-none' : 'cursor-pointer'
         }`}
       >
         <div className="flex items-start sm:items-center gap-4 min-w-0">
           <div
-            className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 border border-white/10 shadow-[0_16px_32px_-16px_rgba(8,20,38,0.8)] transition-transform duration-150 group-hover:scale-105 group-hover:-rotate-2 ${style.iconBg} ${style.iconColor}`}
+            className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border border-white/10 shadow-[0_16px_32px_-16px_rgba(8,20,38,0.8)] transition-transform duration-150 group-hover:scale-105 group-hover:-rotate-2 ${style.iconBg} ${style.iconColor}`}
           >
             {loading ? (
               <RefreshCw className="w-5 h-5 animate-spin" />
@@ -225,7 +225,7 @@ export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <span
-            className={`inline-flex items-center justify-center gap-2 px-6 min-h-[50px] rounded-2xl text-sm font-extrabold transition-colors whitespace-nowrap shadow-xs ${style.button}`}
+            className={`inline-flex items-center justify-center gap-2 px-5 min-h-[48px] rounded-2xl text-sm font-extrabold transition-colors whitespace-nowrap shadow-xs ${style.button}`}
           >
             <Upload className="w-4 h-4 shrink-0" />
             <span>{loading ? 'कृपया थांबा...' : buttonLabel}</span>

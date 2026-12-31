@@ -2231,9 +2231,9 @@ export const PvcCardMakerTool: React.FC = () => {
 
       {/* Step 1 & 2: Interactive Crop Workspace */}
       {activeStep !== 'sheet' ? (
-        <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="studio-editor-grid p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Left: Crop Canvas */}
-          <div className="lg:col-span-8 space-y-3">
+          <div className="studio-preview-stage lg:col-span-8 space-y-3">
             {/* Toolbar */}
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
               <div className="flex items-center gap-2 flex-wrap">
@@ -2644,7 +2644,7 @@ export const PvcCardMakerTool: React.FC = () => {
           </div>
 
           {/* Right: Multi-Upload & Selected Person Cropped Preview */}
-          <div className="lg:col-span-4 space-y-4">
+          <div className="studio-control-panel lg:col-span-4 space-y-3">
             <SmartUploadZone
               variant={items.length > 0 ? 'compact' : 'hero'}
               accent="indigo"
@@ -2877,7 +2877,7 @@ export const PvcCardMakerTool: React.FC = () => {
         </div>
       ) : (
         /* Step 3: Multi-Page Print-Ready A4 Sheet Output (5 Persons Per A4!) */
-        <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="studio-editor-grid p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div className="lg:col-span-4 space-y-5">
             <div className="space-y-2">
               <div className="text-xs font-semibold text-slate-900 tabular-nums">

@@ -120,7 +120,7 @@ export const PhotoResizerTool: React.FC = () => {
   };
 
   return (
-    <div className="bg-white rounded-xl shadow-xs border border-slate-200 p-4 sm:p-6 space-y-6">
+    <div className="bg-white rounded-xl shadow-xs border border-slate-200 p-3 sm:p-4 space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
         <div>
           <div className="flex items-center gap-2">
@@ -148,9 +148,9 @@ export const PhotoResizerTool: React.FC = () => {
         )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="studio-editor-grid grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Controls */}
-        <div className="lg:col-span-5 space-y-4">
+        <div className="studio-control-panel lg:col-span-5 space-y-3">
           <SmartUploadZone
             variant={photoSrc ? 'compact' : 'hero'}
             accent="sky"
@@ -297,7 +297,7 @@ export const PhotoResizerTool: React.FC = () => {
         </div>
 
         {/* Live Preview */}
-        <div className="lg:col-span-7 flex flex-col items-center justify-center p-6 bg-slate-900 rounded-xl min-h-[440px] border border-slate-800">
+        <div className="studio-preview-stage lg:col-span-7 flex flex-col items-center justify-center p-4 bg-slate-900 rounded-xl min-h-[300px] lg:min-h-[420px] border border-slate-800">
           {processedDataUrl ? (
             <div className="space-y-4 text-center max-w-md w-full">
               <div className="flex items-center justify-between text-xs font-mono text-slate-300 bg-slate-800 p-2.5 rounded-lg border border-slate-700">

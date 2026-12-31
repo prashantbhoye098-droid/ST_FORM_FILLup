@@ -1548,9 +1548,9 @@ export const DocumentScannerTool: React.FC = () => {
           TAB 1: SINGLE SCAN + AUTO STRAIGHTEN + RESTORE + OCR
          ==================================================================== */}
       {activeTab === 'scan' && (
-        <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="studio-editor-grid p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Left Controls */}
-          <div className="lg:col-span-4 space-y-4">
+          <div className="studio-control-panel lg:col-span-4 space-y-3">
             <SmartUploadZone
               variant={rawSourceSrc ? 'compact' : 'hero'}
               accent="indigo"
@@ -1798,7 +1798,7 @@ export const DocumentScannerTool: React.FC = () => {
           </div>
 
           {/* Right Canvas + OCR */}
-          <div className="lg:col-span-8 space-y-3">
+          <div className="studio-preview-stage lg:col-span-8 space-y-3">
             {!isCropping && outputSrc && (
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2">
@@ -1961,7 +1961,7 @@ export const DocumentScannerTool: React.FC = () => {
           TAB 2: ID CARD FRONT & BACK (AUTO STRAIGHTEN + AUTO A4 LAYOUT)
          ==================================================================== */}
       {activeTab === 'idcard' && (
-        <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="studio-editor-grid p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Left Controls */}
           <div className="lg:col-span-5 space-y-4">
             <div className="grid grid-cols-2 gap-3">
@@ -2336,7 +2336,7 @@ export const DocumentScannerTool: React.FC = () => {
           TAB 3: MULTI-DOCUMENT A4 PAGE SETUP
          ==================================================================== */}
       {activeTab === 'a4page' && (
-        <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="studio-editor-grid p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Left Queue & Layout */}
           <div className="lg:col-span-5 space-y-4">
             <label className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-emerald-400 hover:border-emerald-600 rounded-xl cursor-pointer bg-emerald-50/50 text-center">
