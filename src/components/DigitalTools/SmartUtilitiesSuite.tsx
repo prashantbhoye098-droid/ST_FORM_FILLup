@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Calculator,
   CheckSquare,
@@ -9,6 +9,8 @@ import {
   ShieldCheck,
   ShieldAlert,
   FileText,
+  Mic,
+  MicOff,
 } from 'lucide-react';
 
 // ============================
@@ -524,6 +526,44 @@ export const MarathiTypingTool: React.FC = () => {
   const [roman, setRoman] = useState('');
   const [marathi, setMarathi] = useState('');
   const [copied, setCopied] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [voiceMsg, setVoiceMsg] = useState('');
+  const recognitionRef = useRef<any>(null);
+
+  const toggleVoice = () => {
+    const SpeechRecognitionCtor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognitionCtor) {
+      setVoiceMsg('या ब्राउझरमध्ये Voice Typing उपलब्ध नाही. Chrome मध्ये प्रयत्न करा किंवा खाली टाईप करा.');
+      return;
+    }
+    if (listening) {
+      recognitionRef.current?.stop();
+      setListening(false);
+      return;
+    }
+    const recognition = new SpeechRecognitionCtor();
+    recognition.lang = 'mr-IN';
+    recognition.interimResults = false;
+    recognition.continuous = true;
+    recognition.onresult = (event: any) => {
+      let transcript = '';
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        if (event.results[i].isFinal) transcript += event.results[i][0].transcript;
+      }
+      if (transcript.trim()) {
+        setMarathi((prev) => (prev ? `${prev} ${transcript.trim()}` : transcript.trim()));
+      }
+    };
+    recognition.onerror = () => {
+      setListening(false);
+      setVoiceMsg('Voice Typing थांबले. माईक परवानगी तपासा किंवा टाईप करा.');
+    };
+    recognition.onend = () => setListening(false);
+    recognitionRef.current = recognition;
+    setVoiceMsg('');
+    recognition.start();
+    setListening(true);
+  };
 
   const convertRoman = (src: string) => {
     setRoman(src);
@@ -571,6 +611,20 @@ export const MarathiTypingTool: React.FC = () => {
             इंग्रजीमध्ये टाईप करा (उदा. <span className="font-mono">namaskar saheb dakhala sathi vinanti</span>) आणि थेट मराठीत कॉपी / Word डाउनलोड करा
           </p>
         </div>
+      </div>
+
+      {/* Voice typing (browser speech recognition, optional) */}
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={toggleVoice}
+          className={`inline-flex min-h-[48px] items-center gap-2 px-5 rounded-xl text-sm font-extrabold text-white cursor-pointer ${listening ? 'bg-red-600 hover:bg-red-500 animate-pulse' : 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500'}`}
+        >
+          {listening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+          {listening ? 'ऐकत आहे… थांबवण्यासाठी दाबा' : '🎤 मराठी Voice Typing सुरू करा'}
+        </button>
+        <span className="text-[11px] font-semibold text-slate-500">बोला, मजकूर थेट मराठी युनिकोडमध्ये खाली येईल. (Chrome मध्ये उत्तम चालते)</span>
+        {voiceMsg && <span className="text-[11px] font-bold text-red-600">{voiceMsg}</span>}
       </div>
 
       {/* Quick Govt Phrases */}

@@ -62,6 +62,7 @@ import { ShippingLabelCropperTool, ShippingPlatform } from './ShippingLabelCropp
 import { MarathiFontConverterTool } from './MarathiFontConverterTool';
 import { FestivalOfferPosterTool } from './FestivalOfferPosterTool';
 import { WhatsAppRateDocsTool } from './WhatsAppRateDocsTool';
+import { CustomerWorkTrackerTool, DeadlineRemindersTool, PortalPhotoPresetsTool, QuickQrGeneratorTool } from './NewSmartTools';
 
 export type DigitalToolType =
   | 'pvc-crop'
@@ -151,7 +152,11 @@ export type DigitalToolType =
   | 'amazon-label-crop'
   | 'font-converter'
   | 'festival-poster-maker'
-  | 'whatsapp-rate-docs';
+  | 'whatsapp-rate-docs'
+  | 'customer-work-tracker'
+  | 'deadline-reminders'
+  | 'portal-photo-presets'
+  | 'quick-qr-generator';
 
 type ToolSection = 'crop' | 'image' | 'pdf' | 'design' | 'smart';
 const SECTION_ORDER: ToolSection[] = ['crop', 'image', 'pdf', 'design', 'smart'];
@@ -268,6 +273,10 @@ export const TOOL_CATALOG: ToolDefinition[] = [
   { id: 'gov-complaint-pack', section: 'smart', name: 'RTI व तक्रार अर्ज संच', sub: 'RTI, पोलीस गहाळ, वीजबिल व बँक KYC', keywords: 'rti complaint police missing lost document msedcl vijbil bank kyc', feeKey: 'creativeStudioFee' },
   { id: 'whatsapp-rate-docs', section: 'smart', name: 'WhatsApp दर व कागदपत्र यादी', sub: 'ग्राहकाला दर + कागदपत्रे एका क्लिकमध्ये', keywords: 'whatsapp rate dar documents checklist kagdatpatra message customer seva list', feeKey: 'utilitiesFee' },
   { id: 'envelope-token-printer', section: 'smart', name: 'टपाल पाकीट व टोकन स्लिप', sub: 'DL/A5 लेबल व ग्राहक जॉब पावती', keywords: 'envelope label post token job slip receipt customer', feeKey: 'creativeStudioFee' },
+  { id: 'customer-work-tracker', section: 'smart', name: 'ग्राहक काम ट्रॅकर', sub: 'काम, बाकी रक्कम, स्थिती व WhatsApp', keywords: 'customer work tracker register pending amount status token whatsapp grahak kaam baki', feeKey: 'utilitiesFee' },
+  { id: 'deadline-reminders', section: 'smart', name: 'Deadline / आठवण', sub: 'योजना व फॉर्म शेवटची तारीख आठवण', keywords: 'deadline reminder aathvan last date scheme form due', feeKey: 'utilitiesFee' },
+  { id: 'portal-photo-presets', section: 'image', name: 'Portal फोटो / सही Presets', sub: 'MahaDBT, SSC, UPSC, PAN साईझ व KB', keywords: 'portal photo signature size preset mahadbt aaple sarkar ssc upsc pan aadhaar kb resize', feeKey: 'photoResizerFee' },
+  { id: 'quick-qr-generator', section: 'smart', name: 'झटपट QR जनरेटर', sub: 'मजकूर, लिंक व UPI QR PNG', keywords: 'quick qr generator text link upi payment code png', feeKey: 'utilitiesFee' },
 
   // Photo Print Tools
   { id: 'bg-remover', section: 'image', name: 'Remove BG', sub: 'White / Blue / Transparent', keywords: 'remove bg background eraser', feeKey: 'bgRemoverFee' },
@@ -370,6 +379,10 @@ export const TOOL_I18N: Record<string, { en?: [string, string]; hi?: [string, st
   'gov-complaint-pack': { en: ['RTI & Complaint Application Pack', 'RTI, police lost report, power bill & bank KYC'], hi: ['RTI व शिकायत आवेदन पैक', 'RTI, पुलिस गुमशुदगी, बिजली बिल व बैंक KYC'] },
   'whatsapp-rate-docs': { en: ['WhatsApp Rate & Document List', 'Send rate + documents to customer in one click'], hi: ['WhatsApp दर व दस्तावेज़ सूची', 'ग्राहक को दर + दस्तावेज़ एक क्लिक में भेजें'] },
   'envelope-token-printer': { en: ['Postal Envelope & Token Slip', 'DL/A5 labels & customer job receipt'], hi: ['डाक लिफाफा व टोकन स्लिप', 'DL/A5 लेबल व ग्राहक जॉब रसीद'] },
+  'customer-work-tracker': { en: ['Customer Work Tracker', 'Works, pending amount, status & WhatsApp'], hi: ['ग्राहक काम ट्रैकर', 'काम, बाकी रकम, स्थिति व WhatsApp'] },
+  'deadline-reminders': { en: ['Deadline / Reminders', 'Scheme & form last-date reminders'], hi: ['Deadline / रिमाइंडर', 'योजना व फॉर्म अंतिम तिथि रिमाइंडर'] },
+  'portal-photo-presets': { en: ['Portal Photo / Signature Presets', 'MahaDBT, SSC, UPSC, PAN size & KB'], hi: ['Portal फोटो / हस्ताक्षर Presets', 'MahaDBT, SSC, UPSC, PAN साइज़ व KB'] },
+  'quick-qr-generator': { en: ['Quick QR Generator', 'Text, link & UPI QR PNG'], hi: ['झटपट QR जनरेटर', 'टेक्स्ट, लिंक व UPI QR PNG'] },
   'bg-remover': { en: ['Remove BG', 'White / Blue / Transparent'], hi: ['Remove BG', 'White / Blue / Transparent'] },
   'photo-print-sheet': { en: ['4×6 & A4 Photo Print', '4×6 on A4 with cut lines'], hi: ['4×6 व A4 फोटो प्रिंट', 'A4 पर 4×6 कट-लाइन सहित'] },
   'notary-photo': { en: ['Notary Photo Maker', 'Round notary stamp & date'], hi: ['नोटरी फोटो मेकर', 'गोल नोटरी स्टैंप व तारीख'] },
@@ -485,7 +498,11 @@ const NEXT_STEP_MAP: Partial<Record<DigitalToolType, DigitalToolType[]>> = {
   'marriage-biodata': ['invitation-maker', 'pdf-compress', 'bill-receipt-maker'],
   'resume-maker': ['application-maker', 'photo-resizer', 'pdf-compress'],
   'bill-receipt-maker': ['daily-cashbook', 'rate-card-maker', 'payment-qr-maker'],
-  'whatsapp-rate-docs': ['rate-card-maker', 'bill-receipt-maker', 'daily-cashbook']
+  'whatsapp-rate-docs': ['customer-work-tracker', 'bill-receipt-maker', 'daily-cashbook'],
+  'customer-work-tracker': ['deadline-reminders', 'whatsapp-rate-docs', 'daily-cashbook'],
+  'deadline-reminders': ['customer-work-tracker', 'whatsapp-rate-docs', 'form-checklist-validator'],
+  'portal-photo-presets': ['photo-resizer', 'signature-cleaner', 'passport'],
+  'quick-qr-generator': ['payment-qr-maker', 'barcode-generator', 'whatsapp-rate-docs']
 };
 
 function loadStoredToolIds(key: string, fallback: DigitalToolType[], max = 6): DigitalToolType[] {
@@ -965,6 +982,10 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
       case 'font-converter': return <MarathiFontConverterTool />;
       case 'festival-poster-maker': return <FestivalOfferPosterTool />;
       case 'whatsapp-rate-docs': return <WhatsAppRateDocsTool />;
+      case 'customer-work-tracker': return <CustomerWorkTrackerTool />;
+      case 'deadline-reminders': return <DeadlineRemindersTool />;
+      case 'portal-photo-presets': return <PortalPhotoPresetsTool />;
+      case 'quick-qr-generator': return <QuickQrGeneratorTool />;
       default:
         return <DocumentScannerTool />;
     }

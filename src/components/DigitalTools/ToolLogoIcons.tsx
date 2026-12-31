@@ -588,6 +588,46 @@ export const ToolLogoIcon: React.FC<ToolLogoProps> = ({ toolId, className = 'w-1
           <text x="36" y="41" textAnchor="middle" fill="#ffffff" fontSize="11" fontWeight="900">₹</text>
         </svg>
       );
+    case 'customer-work-tracker':
+      return (
+        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+          <rect x="10" y="7" width="36" height="42" rx="5" fill="#fff7ed" stroke={S} strokeWidth="2.2" />
+          <rect x="20" y="4" width="16" height="8" rx="3" fill="#ea580c" stroke={S} strokeWidth="1.8" />
+          <circle cx="20" cy="22" r="3" fill="#f97316" /><line x1="27" y1="22" x2="40" y2="22" stroke="#9a3412" strokeWidth="2.6" strokeLinecap="round" />
+          <circle cx="20" cy="32" r="3" fill="#22c55e" /><line x1="27" y1="32" x2="37" y2="32" stroke="#166534" strokeWidth="2.6" strokeLinecap="round" />
+          <text x="28" y="46" textAnchor="middle" fill="#ea580c" fontSize="10" fontWeight="900">₹ बाकी</text>
+        </svg>
+      );
+    case 'deadline-reminders':
+      return (
+        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+          <rect x="8" y="11" width="40" height="38" rx="5" fill="#fef3c7" stroke={S} strokeWidth="2.2" />
+          <rect x="8" y="11" width="40" height="11" rx="5" fill="#dc2626" />
+          <circle cx="18" cy="8" r="3" fill="#fff" stroke={S} strokeWidth="1.8" /><circle cx="38" cy="8" r="3" fill="#fff" stroke={S} strokeWidth="1.8" />
+          <path d="M28 27 a7 7 0 0 1 7 7 c0 5 2 6 2 6 H19 c0 0 2-1 2-6 a7 7 0 0 1 7-7Z" fill="#f59e0b" stroke={S} strokeWidth="1.8" />
+          <circle cx="28" cy="44" r="2.6" fill="#92400e" />
+        </svg>
+      );
+    case 'portal-photo-presets':
+      return (
+        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+          <rect x="12" y="6" width="32" height="38" rx="4" fill="#e0f2fe" stroke={S} strokeWidth="2.2" />
+          <circle cx="28" cy="20" r="7" fill="#fbbf24" stroke={S} strokeWidth="1.8" />
+          <path d="M16 42 C20 33 36 33 40 42 Z" fill="#0284c7" stroke={S} strokeWidth="1.8" />
+          <rect x="8" y="42" width="40" height="9" rx="4" fill="#ea580c" stroke={S} strokeWidth="1.8" />
+          <text x="28" y="49" textAnchor="middle" fill="#fff" fontSize="7" fontWeight="900">200×230 · KB</text>
+        </svg>
+      );
+    case 'quick-qr-generator':
+      return (
+        <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+          <rect x="8" y="8" width="40" height="40" rx="6" fill="#ffffff" stroke={S} strokeWidth="2.2" />
+          <rect x="14" y="14" width="11" height="11" fill="#0f172a" /><rect x="17" y="17" width="5" height="5" fill="#fff" />
+          <rect x="32" y="14" width="11" height="11" fill="#0f172a" /><rect x="35" y="17" width="5" height="5" fill="#fff" />
+          <rect x="14" y="32" width="11" height="11" fill="#0f172a" /><rect x="17" y="35" width="5" height="5" fill="#fff" />
+          <rect x="32" y="32" width="5" height="5" fill="#ea580c" /><rect x="39" y="39" width="5" height="5" fill="#0f172a" /><rect x="32" y="42" width="4" height="4" fill="#0f172a" />
+        </svg>
+      );
     case 'envelope-token-printer':
       return (
         <svg viewBox="0 0 56 56" className={className} aria-hidden="true">

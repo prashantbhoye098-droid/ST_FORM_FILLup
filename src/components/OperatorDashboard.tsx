@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
-import { CalendarDays, Clock, FileText, Flame, LayoutGrid, MessageCircle, Star, Wrench } from 'lucide-react';
+import { AlarmClock, CalendarDays, ClipboardList, Clock, FileText, Flame, LayoutGrid, MessageCircle, Star, Wrench } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { DigitalToolType, TOOL_CATALOG, TOOL_I18N } from './DigitalTools/DigitalToolsHub';
 import { ToolLogoIcon } from './DigitalTools/ToolLogoIcons';
+import { loadReminderSummary, loadWorkSummary } from './DigitalTools/workTrackerData';
 
 const FAVORITES_STORAGE_KEY = 'mauli_favorite_tools_v1';
 const RECENT_STORAGE_KEY = 'mauli_recent_tools_v1';
@@ -50,6 +51,8 @@ export const OperatorDashboard: React.FC<OperatorDashboardProps> = ({
   const favoriteIds = useMemo(() => loadIds(FAVORITES_STORAGE_KEY, 12), []);
   const recentIds = useMemo(() => loadIds(RECENT_STORAGE_KEY, 6), []);
   const usage = useMemo(loadUsage, []);
+  const workSummary = useMemo(loadWorkSummary, []);
+  const reminderSummary = useMemo(loadReminderSummary, []);
 
   const mostUsedIds = useMemo(
     () =>
@@ -220,6 +223,48 @@ export const OperatorDashboard: React.FC<OperatorDashboardProps> = ({
             )}
           </p>
         </div>
+      </div>
+
+      {/* Pending works + due reminders (this device only) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+        <button type="button" onClick={() => onOpenTool('customer-work-tracker')}
+          className={`${cardCls} text-left hover:border-orange-400 cursor-pointer`}>
+          <h3 className={headCls}>
+            <ClipboardList className="w-5 h-5 text-orange-500" />
+            {L('ग्राहक काम ट्रॅकर', 'ग्राहक काम ट्रैकर', 'Customer Work Tracker')}
+            <span className="ml-auto rounded-full bg-orange-100 dark:bg-orange-500/15 text-orange-800 dark:text-orange-300 px-2.5 py-0.5 text-xs font-black">
+              {workSummary.pendingWorks} {L('बाकी कामे', 'बाकी काम', 'pending')}
+            </span>
+          </h3>
+          <p className="mt-2 text-sm font-bold text-slate-700 dark:text-slate-200">
+            {L('बाकी रक्कम', 'बाकी रकम', 'Pending amount')}: ₹{workSummary.pendingAmount.toLocaleString('en-IN')}
+            {' · '}{L('तयार', 'तैयार', 'Ready')}: {workSummary.readyWorks}
+            {' · '}{L('आजची कामे', 'आज के काम', "Today's works")}: {workSummary.todayWorks}
+          </p>
+          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+            {workSummary.pendingWorks > 0
+              ? L('उघडून कामांची स्थिती बदला व WhatsApp मेसेज पाठवा.', 'खोलकर कामों की स्थिति बदलें व WhatsApp संदेश भेजें.', 'Open to update status and send WhatsApp messages.')
+              : L('अजून कामे नाहीत — ट्रॅकरमध्ये पहिले ग्राहक काम जोडा.', 'अभी काम नहीं है — ट्रैकर में पहला ग्राहक काम जोड़ें.', 'No works yet — add your first customer work in the tracker.')}
+          </p>
+        </button>
+        <button type="button" onClick={() => onOpenTool('deadline-reminders')}
+          className={`${cardCls} text-left hover:border-red-400 cursor-pointer`}>
+          <h3 className={headCls}>
+            <AlarmClock className="w-5 h-5 text-red-500" />
+            {L('Deadline / आठवणी', 'Deadline / रिमाइंडर', 'Deadlines / Reminders')}
+            <span className="ml-auto rounded-full bg-red-100 dark:bg-red-500/15 text-red-800 dark:text-red-300 px-2.5 py-0.5 text-xs font-black">
+              {reminderSummary.dueSoon + reminderSummary.overdue} {L('जवळ / उशीर', 'पास / देरी', 'due / overdue')}
+            </span>
+          </h3>
+          <p className="mt-2 text-sm font-bold text-slate-700 dark:text-slate-200">
+            {L('३ दिवसांत', '३ दिनों में', 'Due in 3 days')}: {reminderSummary.dueSoon}
+            {' · '}{L('उशीर झालेले', 'देरी वाले', 'Overdue')}: {reminderSummary.overdue}
+            {' · '}{L('एकूण चालू', 'कुल चालू', 'Open total')}: {reminderSummary.totalOpen}
+          </p>
+          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+            {L('योजना व फॉर्मच्या शेवटच्या तारखा इथे जोडा, तारीख जवळ आली की इथे दिसेल.', 'योजना व फॉर्म की अंतिम तिथियां यहां जोड़ें, तिथि पास आने पर यहां दिखेगा.', 'Add scheme/form last dates; due ones will show here.')}
+          </p>
+        </button>
       </div>
     </section>
   );

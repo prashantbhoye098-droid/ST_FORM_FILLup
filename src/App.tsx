@@ -9,6 +9,7 @@ import {
 import { Header } from './components/Header';
 import { useLanguage } from './i18n/LanguageContext';
 import { HomePage } from './components/HomePage';
+import { SchemeFormsStudio } from './components/SchemeFormsStudio';
 
 import { CenterTab } from './components/LeftFormTabs/CenterTab';
 import { ApplicantTab } from './components/LeftFormTabs/ApplicantTab';
@@ -1314,6 +1315,7 @@ export default function App() {
           'GHARKUL_FORMS',
           'SHOKSANDESH',
           'RESUME',
+          'SCHEME_FORMS',
           'DIGITAL_TOOLS'
         ].includes(formParam)
       ) {
@@ -1702,6 +1704,8 @@ export default function App() {
               onBackToForms={() => handleCategoryChange('ST_CASTE')}
             />
           </main>
+        ) : formData.activeFormCategory === 'SCHEME_FORMS' ? (
+          <SchemeFormsStudio onBackHome={handleGoHome} />
         ) : (
         <main className="flex-1 flex flex-col w-full max-w-[1750px] mx-auto px-2 sm:px-4 pt-3 sm:pt-4 pb-4 gap-3.5">
 

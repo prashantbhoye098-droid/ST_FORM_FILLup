@@ -41,7 +41,7 @@ interface FeaturedToolItem {
   feeKey: ToolFeeKey;
 }
 
-type FormDept = 'ALL' | 'REVENUE' | 'KRUSHI' | 'GHARKUL' | 'PAN' | 'SHOKSANDESH' | 'RESUME';
+type FormDept = 'ALL' | 'REVENUE' | 'KRUSHI' | 'GHARKUL' | 'PAN' | 'SHOKSANDESH' | 'RESUME' | 'SCHEME';
 
 interface FormSuiteCard {
   category: FormCategory;
@@ -105,11 +105,16 @@ const DEPT_META: Record<
     label: 'रेझ्युमे / बायोडाटा',
     dotColor: 'text-slate-700 dark:text-slate-300',
     action: 'text-slate-900 dark:text-amber-300'
+  },
+  SCHEME: {
+    label: 'योजना ऑफलाइन फॉर्म',
+    dotColor: 'text-orange-700 dark:text-orange-400',
+    action: 'text-orange-700 dark:text-orange-300'
   }
 };
 
-const DEPT_LABEL_HI: Record<string, string> = { REVENUE: 'राजस्व व प्रमाणपत्र', KRUSHI: 'कृषि विभाग', GHARKUL: 'आवास व ग्राम पंचायत', PAN: 'पैन कार्ड', SHOKSANDESH: 'शोक संदेश पत्रिका', RESUME: 'रिज्यूमे / बायोडाटा' };
-const DEPT_LABEL_EN: Record<string, string> = { REVENUE: 'Revenue & Certificates', KRUSHI: 'Agriculture Dept', GHARKUL: 'Housing & Gram Panchayat', PAN: 'PAN Card', SHOKSANDESH: 'Condolence Card', RESUME: 'Resume / Biodata' };
+const DEPT_LABEL_HI: Record<string, string> = { REVENUE: 'राजस्व व प्रमाणपत्र', KRUSHI: 'कृषि विभाग', GHARKUL: 'आवास व ग्राम पंचायत', PAN: 'पैन कार्ड', SHOKSANDESH: 'शोक संदेश पत्रिका', RESUME: 'रिज्यूमे / बायोडाटा', SCHEME: 'योजना ऑफलाइन फॉर्म' };
+const DEPT_LABEL_EN: Record<string, string> = { REVENUE: 'Revenue & Certificates', KRUSHI: 'Agriculture Dept', GHARKUL: 'Housing & Gram Panchayat', PAN: 'PAN Card', SHOKSANDESH: 'Condolence Card', RESUME: 'Resume / Biodata', SCHEME: 'Scheme Offline Forms' };
 const POPULAR_TOOLS: FeaturedToolItem[] = [
   {
     id: 'doc-scanner',
@@ -226,7 +231,11 @@ const EXTRA_SEARCH_TOOLS: FeaturedToolItem[] = [
   { id: 'marathi-typing-tool', name: 'मराठी टायपिंग पॅड', sub: 'इंग्रजी → मराठी युनिकोड', keywords: 'marathi typing phonetic unicode', feeKey: 'utilitiesFee' },
   { id: 'font-converter', name: 'मराठी फॉन्ट कन्व्हर्टर', sub: 'KrutiDev / ShreeLipi ↔ Unicode', keywords: 'font converter krutidev shreelipi unicode marathi hindi', feeKey: 'utilitiesFee' },
   { id: 'festival-poster-maker', name: 'सण व ऑफर पोस्टर मेकर', sub: 'दिवाळी, गुढीपाडवा, जयंती व ऑफर', keywords: 'festival offer poster diwali gudhipadwa shivjayanti ambedkar whatsapp banner', feeKey: 'creativeStudioFee' },
-  { id: 'whatsapp-rate-docs', name: 'WhatsApp दर व कागदपत्र यादी', sub: 'ग्राहकाला दर + कागदपत्रे एका क्लिकमध्ये', keywords: 'whatsapp rate dar documents checklist kagdatpatra message customer list', feeKey: 'utilitiesFee' }
+  { id: 'whatsapp-rate-docs', name: 'WhatsApp दर व कागदपत्र यादी', sub: 'ग्राहकाला दर + कागदपत्रे एका क्लिकमध्ये', keywords: 'whatsapp rate dar documents checklist kagdatpatra message customer list', feeKey: 'utilitiesFee' },
+  { id: 'customer-work-tracker', name: 'ग्राहक काम ट्रॅकर', sub: 'काम, बाकी रक्कम व स्थिती', keywords: 'customer work tracker register pending baki token whatsapp', feeKey: 'utilitiesFee' },
+  { id: 'deadline-reminders', name: 'Deadline / आठवण', sub: 'योजना शेवटची तारीख आठवण', keywords: 'deadline reminder aathvan last date scheme', feeKey: 'utilitiesFee' },
+  { id: 'portal-photo-presets', name: 'Portal फोटो / सही Presets', sub: 'MahaDBT, SSC, UPSC, PAN साईझ', keywords: 'portal photo signature preset mahadbt ssc upsc pan kb size', feeKey: 'photoResizerFee' },
+  { id: 'quick-qr-generator', name: 'झटपट QR जनरेटर', sub: 'मजकूर, लिंक व UPI QR', keywords: 'quick qr generator text link upi', feeKey: 'utilitiesFee' }
 ];
 
 const HOME_TOOL_I18N: Record<string, { en: [string, string]; hi: [string, string] }> = {
@@ -240,6 +249,10 @@ const HOME_TOOL_I18N: Record<string, { en: [string, string]; hi: [string, string
   'font-converter': { en: ['Marathi Font Converter', 'KrutiDev / ShreeLipi ↔ Unicode'], hi: ['मराठी फॉन्ट कन्वर्टर', 'KrutiDev / ShreeLipi ↔ Unicode'] },
   'festival-poster-maker': { en: ['Festival & Offer Poster Maker', 'Diwali, Gudhipadwa, Jayanti & offers'], hi: ['त्योहार व ऑफर पोस्टर मेकर', 'दिवाली, गुड़ीपाड़वा, जयंती व ऑफर'] },
   'whatsapp-rate-docs': { en: ['WhatsApp Rate & Document List', 'Send rate + documents in one click'], hi: ['WhatsApp दर व दस्तावेज़ सूची', 'ग्राहक को दर + दस्तावेज़ एक क्लिक में'] },
+  'customer-work-tracker': { en: ['Customer Work Tracker', 'Works, pending amount & status'], hi: ['ग्राहक काम ट्रैकर', 'काम, बाकी रकम व स्थिति'] },
+  'deadline-reminders': { en: ['Deadline / Reminders', 'Scheme last-date reminders'], hi: ['Deadline / रिमाइंडर', 'योजना अंतिम तिथि रिमाइंडर'] },
+  'portal-photo-presets': { en: ['Portal Photo / Signature Presets', 'MahaDBT, SSC, UPSC, PAN sizes'], hi: ['Portal फोटो / हस्ताक्षर Presets', 'MahaDBT, SSC, UPSC, PAN साइज़'] },
+  'quick-qr-generator': { en: ['Quick QR Generator', 'Text, link & UPI QR'], hi: ['झटपट QR जनरेटर', 'टेक्स्ट, लिंक व UPI QR'] },
   'photo-print-sheet': { en: ['4×6 & A4 Photo Print', 'Photo sheet with cut lines'], hi: ['4×6 व A4 फोटो प्रिंट', 'कट-लाइन सहित फोटो शीट'] }
 };
 const ALL_HOME_TOOLS = [...POPULAR_TOOLS, ...EXTRA_SEARCH_TOOLS];
@@ -429,6 +442,16 @@ export const HomePage: React.FC<HomePageProps> = ({
         fee: paymentActive ? (docFees.resumeFee ?? 10) : 0,
         keywords: 'resume biodata cv job application photo academic qualification a4',
         enabled: adminSettings.tabs.resumeEnabled ?? true
+      },
+      {
+        category: 'SCHEME_FORMS' as FormCategory,
+        dept: 'SCHEME' as const,
+        title: L('महाराष्ट्र ऑफलाइन योजना फॉर्म — विभागनिहाय', 'महाराष्ट्र ऑफलाइन योजना फॉर्म — विभाग अनुसार', 'Maharashtra Offline Scheme Forms — by Department'),
+        subtitle: L('शिक्षण/MahaDBT, महिला, कृषी, महसूल, पेन्शन, घरकुल, रेशन व मतदान — वेगळ्या विभागांत टाईप करून A4 प्रिंट अर्ज/मसुदे.', 'शिक्षा/MahaDBT, महिला, कृषि, राजस्व, पेंशन, आवास, राशन व मतदान — अलग विभागों में टाइप करके A4 प्रिंट आवेदन/मसुदे.', 'Education/MahaDBT, women, agriculture, revenue, pension, housing, ration & voter — type-and-print A4 drafts in separate departments.'),
+        pagesLabel: L('३४ नमुने', '३४ नमूने', '34 formats'),
+        fee: 0,
+        keywords: 'mahadbt scholarship ladki bahin pm kisan gharkul ration voter pension scheme offline form yojana',
+        enabled: true
       }
     ].filter((c) => c.enabled);
   }, [adminSettings, paymentActive, lang]);
