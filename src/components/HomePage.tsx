@@ -32,11 +32,14 @@ import heroStudioImg from '../assets/images/hero_seva_studio_1798293483540.jpg';
 import scanAfterImg from '../assets/images/demo_scan_after_1798293481564.jpg';
 import pvcShowcaseImg from '../assets/images/demo_pvc_showcase_1798293483326.jpg';
 
+// Official-channel nonstop jukebox videos (single embeddable videos, not
+// playlists) so playback starts here instead of showing "Watch on YouTube"
+// for embed-restricted playlist items.
 const MUSIC_CATEGORIES = [
-  { id: 'marathi', label: 'मराठी', playlistId: 'PLkGET02LBPLoivcaCBvxg2P9lU4eCq-18' },
-  { id: 'hindi', label: 'हिंदी', playlistId: 'PLGgReQE-p_54-GeZA38Ltqg8C52-aYIcj' },
-  { id: 'khandeshi', label: 'खानदेशी', playlistId: 'PL6F93BhDQEMSDKRWsLnZKhItFi-hK2bM-' },
-  { id: 'old-songs', label: 'जुनी गाणी', playlistId: 'PLbN4o30dcPIus5E4Ot8EDIiCpRN7MSXBa' }
+  { id: 'marathi', label: 'मराठी', videoId: '9AfASgmj-fs' },
+  { id: 'hindi', label: 'हिंदी', videoId: 'yszisrGQsmY' },
+  { id: 'khandeshi', label: 'खानदेशी', videoId: 'RjcmfIHnqTw' },
+  { id: 'old-songs', label: 'जुनी गाणी', videoId: 'wO_QetZROag' }
 ] as const;
 
 type MusicCategoryId = (typeof MUSIC_CATEGORIES)[number]['id'];
@@ -1322,8 +1325,8 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="w-full aspect-video overflow-hidden rounded-2xl bg-black">
             <iframe
               key={activeMusic.id}
-              title={`YouTube ${activeMusic.label} playlist`}
-              src={`https://www.youtube-nocookie.com/embed/videoseries?list=${activeMusic.playlistId}`}
+              title={`YouTube ${activeMusic.label} songs`}
+              src={`https://www.youtube-nocookie.com/embed/${activeMusic.videoId}?rel=0`}
               width="100%"
               height="100%"
               loading="lazy"
