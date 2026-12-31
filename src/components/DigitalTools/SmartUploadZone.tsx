@@ -32,86 +32,28 @@ export interface SmartUploadZoneProps {
   className?: string;
 }
 
-const ACCENT_STYLES: Record<
-  UploadAccent,
-  {
-    borderIdle: string;
-    borderHover: string;
-    borderDrag: string;
-    surfaceDrag: string;
-    iconBg: string;
-    iconColor: string;
-    button: string;
-    compactSummaryBg: string;
-    compactSummaryIcon: string;
-  }
-> = {
-  navy: {
-    borderIdle: 'border-slate-300',
-    borderHover: 'hover:border-slate-500',
-    borderDrag: 'border-slate-900',
-    surfaceDrag: 'bg-slate-100',
-    iconBg: 'bg-slate-900',
-    iconColor: 'text-amber-300',
-    button: 'bg-slate-900 hover:bg-slate-800 text-white',
-    compactSummaryBg: 'bg-slate-100',
-    compactSummaryIcon: 'text-slate-700',
-  },
-  amber: {
-    borderIdle: 'border-slate-300',
-    borderHover: 'hover:border-amber-500',
-    borderDrag: 'border-amber-600',
-    surfaceDrag: 'bg-amber-50',
-    iconBg: 'bg-amber-100',
-    iconColor: 'text-amber-700',
-    button: 'bg-slate-900 hover:bg-slate-800 text-white',
-    compactSummaryBg: 'bg-amber-50',
-    compactSummaryIcon: 'text-amber-700',
-  },
-  indigo: {
-    borderIdle: 'border-slate-300',
-    borderHover: 'hover:border-indigo-500',
-    borderDrag: 'border-indigo-600',
-    surfaceDrag: 'bg-indigo-50',
-    iconBg: 'bg-indigo-50',
-    iconColor: 'text-indigo-700',
-    button: 'bg-indigo-600 hover:bg-indigo-700 text-white',
-    compactSummaryBg: 'bg-indigo-50',
-    compactSummaryIcon: 'text-indigo-700',
-  },
-  emerald: {
-    borderIdle: 'border-slate-300',
-    borderHover: 'hover:border-emerald-500',
-    borderDrag: 'border-emerald-600',
-    surfaceDrag: 'bg-emerald-50',
-    iconBg: 'bg-emerald-50',
-    iconColor: 'text-emerald-700',
-    button: 'bg-emerald-600 hover:bg-emerald-700 text-white',
-    compactSummaryBg: 'bg-emerald-50',
-    compactSummaryIcon: 'text-emerald-700',
-  },
-  rose: {
-    borderIdle: 'border-slate-300',
-    borderHover: 'hover:border-rose-500',
-    borderDrag: 'border-rose-600',
-    surfaceDrag: 'bg-rose-50',
-    iconBg: 'bg-rose-50',
-    iconColor: 'text-rose-700',
-    button: 'bg-rose-600 hover:bg-rose-700 text-white',
-    compactSummaryBg: 'bg-rose-50',
-    compactSummaryIcon: 'text-rose-700',
-  },
-  sky: {
-    borderIdle: 'border-slate-300',
-    borderHover: 'hover:border-sky-500',
-    borderDrag: 'border-sky-600',
-    surfaceDrag: 'bg-sky-50',
-    iconBg: 'bg-sky-50',
-    iconColor: 'text-sky-700',
-    button: 'bg-sky-600 hover:bg-sky-700 text-white',
-    compactSummaryBg: 'bg-sky-50',
-    compactSummaryIcon: 'text-sky-700',
-  },
+const MAULI_UPLOAD_STYLE = {
+  borderIdle: 'border-slate-300 dark:border-slate-700',
+  borderHover: 'hover:border-orange-400 dark:hover:border-orange-400/80',
+  borderDrag: 'border-orange-500',
+  surfaceDrag: 'bg-orange-50 dark:bg-orange-500/10',
+  iconBg: 'bg-[#081426] dark:bg-orange-500/15',
+  iconColor: 'text-orange-400 dark:text-orange-300',
+  button: 'bg-orange-600 hover:bg-orange-500 text-white shadow-[0_10px_24px_-10px_rgba(249,115,22,0.95)]',
+  compactSummaryBg: 'bg-emerald-50 dark:bg-emerald-500/10',
+  compactSummaryIcon: 'text-emerald-700 dark:text-emerald-300',
+};
+
+// Phase 1 design system: every tool uses the same navy/orange upload
+// treatment. Green is reserved for the loaded/success summary only.
+// The accent prop is kept for API compatibility with existing tools.
+const ACCENT_STYLES: Record<UploadAccent, typeof MAULI_UPLOAD_STYLE> = {
+  navy: MAULI_UPLOAD_STYLE,
+  amber: MAULI_UPLOAD_STYLE,
+  indigo: MAULI_UPLOAD_STYLE,
+  emerald: MAULI_UPLOAD_STYLE,
+  rose: MAULI_UPLOAD_STYLE,
+  sky: MAULI_UPLOAD_STYLE,
 };
 
 export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
@@ -178,10 +120,10 @@ export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        className={`rounded-xl border transition-colors px-3 py-2.5 flex flex-wrap items-center justify-between gap-2.5 ${
+        className={`mauli-upload-zone rounded-2xl border transition-all px-3.5 py-3 flex flex-wrap items-center justify-between gap-2.5 shadow-sm focus-within:ring-2 focus-within:ring-orange-500/70 focus-within:ring-offset-1 dark:focus-within:ring-offset-slate-950 ${
           isDragging
             ? `${style.borderDrag} ${style.surfaceDrag}`
-            : 'border-slate-200 bg-slate-50/90 hover:border-slate-300'
+            : 'border-slate-200 bg-white hover:border-orange-300 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-orange-400/70'
         } ${className}`}
       >
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -195,11 +137,11 @@ export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-xs font-bold text-slate-900 truncate">
+            <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
               {loading ? loadingText : fileSummary || title}
             </div>
             {(formats || subtitle) && (
-              <div className="text-[11px] text-slate-500 truncate">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                 {isDragging ? 'फाईल येथे सोडा...' : subtitle || formats}
               </div>
             )}
@@ -210,7 +152,7 @@ export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
           {trailing}
           <label
             htmlFor={inputId}
-            className={`inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[38px] rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
+            className={`inline-flex items-center justify-center gap-1.5 px-4 min-h-[44px] rounded-xl text-xs font-bold transition-colors whitespace-nowrap ${
               isBlocked ? 'opacity-50 pointer-events-none' : 'cursor-pointer'
             } ${style.button}`}
           >
@@ -236,15 +178,15 @@ export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`group rounded-2xl border border-dashed transition-colors ${
+      className={`mauli-upload-zone group rounded-2xl border-2 border-dashed transition-all shadow-sm hover:shadow-md focus-within:ring-2 focus-within:ring-orange-500/70 focus-within:ring-offset-1 dark:focus-within:ring-offset-slate-950 ${
         isDragging
           ? `${style.borderDrag} ${style.surfaceDrag}`
-          : `${style.borderIdle} ${style.borderHover} bg-gradient-to-b from-white to-slate-50/80`
+          : `${style.borderIdle} ${style.borderHover} bg-gradient-to-b from-white to-orange-50/40 dark:from-slate-900 dark:to-slate-900/80`
       } ${className}`}
     >
       <label
         htmlFor={inputId}
-        className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:px-6 sm:py-5 ${
+        className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:px-6 sm:py-6 min-h-[112px] ${
           isBlocked ? 'opacity-60 pointer-events-none' : 'cursor-pointer'
         }`}
       >
@@ -260,19 +202,20 @@ export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
           </div>
 
           <div className="min-w-0 space-y-1">
-            <div className="text-sm sm:text-[15px] font-bold text-slate-900 leading-snug">
+            <div className="text-sm sm:text-[15px] font-extrabold text-slate-900 dark:text-white leading-snug">
               {loading ? loadingText : isDragging ? 'आता फाईल येथे सोडा!' : title}
             </div>
             {subtitle && (
-              <p className="text-xs text-slate-600 leading-relaxed max-w-xl">
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
                 {subtitle}
               </p>
             )}
             {(formats || hint) && (
-              <div className="text-[11px] font-medium text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5">
+              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5">
                 {formats && <span>{formats}</span>}
                 {formats && hint && <span aria-hidden="true">·</span>}
-                {hint && <span className="text-slate-600">{hint}</span>}
+                {hint && <span className="text-slate-600 dark:text-slate-300">{hint}</span>}
+                {!hint && !loading && <span className="text-slate-600 dark:text-slate-300">फाईल येथे ड्रॅग करा किंवा बटनवरून निवडा</span>}
               </div>
             )}
           </div>
@@ -280,7 +223,7 @@ export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <span
-            className={`inline-flex items-center justify-center gap-2 px-5 min-h-[42px] rounded-xl text-xs sm:text-[13px] font-bold transition-colors whitespace-nowrap shadow-xs ${style.button}`}
+            className={`inline-flex items-center justify-center gap-2 px-5 min-h-[46px] rounded-xl text-xs sm:text-[13px] font-bold transition-colors whitespace-nowrap shadow-xs ${style.button}`}
           >
             <Upload className="w-4 h-4 shrink-0" />
             <span>{loading ? 'कृपया थांबा...' : buttonLabel}</span>
@@ -299,7 +242,7 @@ export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
       </label>
 
       {trailing && (
-        <div className="px-5 sm:px-6 py-2.5 border-t border-slate-200/80 bg-white/70 rounded-b-2xl flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+        <div className="px-5 sm:px-6 py-3 border-t border-slate-200/80 dark:border-slate-700/80 bg-white/70 dark:bg-slate-900/70 rounded-b-2xl flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
           {trailing}
         </div>
       )}

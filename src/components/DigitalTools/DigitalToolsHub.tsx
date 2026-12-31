@@ -702,7 +702,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
 
   return (
     <div
-      className={`w-full mx-auto px-3 sm:px-5 lg:px-6 py-4 sm:py-5 space-y-5 ${
+      className={`mauli-tools-studio w-full mx-auto px-3 sm:px-5 lg:px-6 py-4 sm:py-6 space-y-5 ${
         showWorkspace ? 'max-w-[1620px]' : 'max-w-[1380px]'
       }`}
     >
@@ -762,7 +762,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                   <button
                     type="button"
                     onClick={onBackToForms}
-                    className="px-4 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-xl text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="px-4 py-2.5 min-h-[42px] bg-orange-600 hover:bg-orange-500 text-white rounded-xl text-xs font-bold shadow-[0_10px_24px_-10px_rgba(249,115,22,0.95)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {t.toolsHub.formsBtn}
                   </button>
@@ -818,7 +818,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                     key={tool.id}
                     type="button"
                     onClick={() => openTool(tool.id)}
-                    className="group flex items-center gap-2.5 p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-amber-400/70 transition-colors text-left cursor-pointer"
+                    className="mauli-tool-card group flex items-center gap-2.5 p-3 min-h-[56px] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-orange-400 dark:hover:border-orange-400/70 transition-all text-left cursor-pointer"
                   >
                     <ToolLogoIcon toolId={tool.id} className="w-8 h-8 shrink-0" />
                     <div className="min-w-0 flex-1">
@@ -884,7 +884,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                       return (
                         <div
                           key={tool.id}
-                          className="group relative bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-amber-400/70 transition-colors flex items-center"
+                          className="mauli-tool-card group relative bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-orange-400 dark:hover:border-orange-400/70 transition-all flex items-center"
                         >
                           <button
                             type="button"
@@ -939,7 +939,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                     setSearchQuery('');
                     setCategoryFilter('all');
                   }}
-                  className="mt-3 px-4 py-2 text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-lg cursor-pointer"
+                  className="mt-3 px-4 py-2.5 min-h-[42px] text-xs font-bold text-white bg-orange-600 hover:bg-orange-500 rounded-xl cursor-pointer"
                 >
                   {t.toolsHub.showAllAgain}
                 </button>

@@ -2,6 +2,23 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root,
+[data-accent='mauli'] {
+  --brand-primary: #f97316;
+  --brand-primary-hover: #ea580c;
+  --brand-soft: #ffedd5;
+  --brand-soft-text: #7c2d12;
+  --brand-accent-gold: #fb923c;
+  --brand-hero-a: #081426;
+  --brand-hero-b: #0e2a4a;
+  --brand-hero-c: #f97316;
+  --mauli-navy: #081426;
+  --mauli-orange: #f97316;
+  --mauli-surface: #ffffff;
+  --mauli-bg: #f6f7f9;
+  --mauli-border: #e2e8f0;
+  --mauli-success: #059669;
+}
+
 [data-accent='royal'] {
   --brand-primary: #1d4ed8;
   --brand-primary-hover: #1e40af;
@@ -219,9 +236,11 @@
 
 @layer base {
   body {
-    font-family: 'Plus Jakarta Sans', 'Mukta', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: 'Mukta', 'Noto Sans Devanagari', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     color: #0f172a;
-    background-color: #f5f6f8;
+    background-color: #f6f7f9;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
     overflow-x: hidden;
   }
 
@@ -276,10 +295,10 @@
 
 /* Universal Drag & Drop File Upload Feedback */
 .mauli-drag-over {
-  outline: 2.5px dashed #4f46e5 !important;
+  outline: 2.5px dashed #f97316 !important;
   outline-offset: 2px !important;
-  background-color: rgba(79, 70, 229, 0.08) !important;
-  box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.14) !important;
+  background-color: rgba(249, 115, 22, 0.08) !important;
+  box-shadow: 0 0 0 4px rgba(249, 115, 22, 0.16) !important;
   transition: outline-color 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease !important;
 }
 
@@ -299,13 +318,13 @@
   pointer-events: none;
   padding: 6px 12px;
   border-radius: 9999px;
-  background: #312e81;
+  background: #081426;
   color: #ffffff;
   font-size: 11px;
   font-weight: 800;
   white-space: nowrap;
   box-shadow: 0 8px 20px rgba(30, 27, 75, 0.35);
-  border: 1.5px solid #a5b4fc;
+  border: 1.5px solid #fb923c;
 }
 
 .mauli-drop-toast {
@@ -424,4 +443,159 @@
 
 .seva-print-portal {
   display: none;
+}
+
+/* ============================================================
+   Phase 1 professional design system (screen only)
+   Navy #081426 · Orange #f97316 · White surfaces
+   Green is reserved for free / success states.
+   Scoped to home + tools studio so A4 form previews and
+   print output are never restyled by these rules.
+   ============================================================ */
+@media screen {
+  ::selection {
+    background: rgba(249, 115, 22, 0.28);
+  }
+
+  .mauli-home,
+  .mauli-tools-studio {
+    --mauli-ring: 0 0 0 3px rgba(249, 115, 22, 0.22);
+  }
+
+  /* Consistent, calm card elevation */
+  .mauli-tool-card {
+    box-shadow: 0 1px 2px rgba(8, 20, 38, 0.05);
+  }
+  .mauli-tool-card:hover {
+    box-shadow: 0 14px 30px -18px rgba(8, 20, 38, 0.35);
+    transform: translateY(-1px);
+  }
+  .dark .mauli-tool-card:hover {
+    box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.8);
+  }
+
+  /* Upload areas that are not SmartUploadZone yet */
+  .mauli-tools-studio [class*='border-dashed'],
+  .mauli-studio-canvas [class*='border-dashed'] {
+    border-color: #cbd5e1;
+    transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+  }
+  .mauli-tools-studio label[class*='border-dashed']:hover,
+  .mauli-studio-canvas label[class*='border-dashed']:hover {
+    border-color: #fb923c;
+    background-color: rgba(255, 247, 237, 0.65);
+  }
+  .dark .mauli-tools-studio [class*='border-dashed'],
+  .dark .mauli-studio-canvas [class*='border-dashed'] {
+    border-color: #334155;
+  }
+  .dark .mauli-tools-studio label[class*='border-dashed']:hover,
+  .dark .mauli-studio-canvas label[class*='border-dashed']:hover {
+    border-color: rgba(251, 146, 60, 0.8);
+    background-color: rgba(249, 115, 22, 0.08);
+  }
+
+  /* Editing panels: one slider / toggle language everywhere */
+  .mauli-tools-studio input[type='range'],
+  .mauli-studio-canvas input[type='range'] {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 6px;
+    border-radius: 9999px;
+    background: linear-gradient(to right, #fdba74, #e2e8f0);
+    outline: none;
+    cursor: pointer;
+  }
+  .dark .mauli-tools-studio input[type='range'],
+  .dark .mauli-studio-canvas input[type='range'] {
+    background: linear-gradient(to right, #9a3412, #334155);
+  }
+  .mauli-tools-studio input[type='range']::-webkit-slider-thumb,
+  .mauli-studio-canvas input[type='range']::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 9999px;
+    background: #f97316;
+    border: 3px solid #ffffff;
+    box-shadow: 0 2px 8px rgba(8, 20, 38, 0.35);
+  }
+  .mauli-tools-studio input[type='range']::-moz-range-thumb,
+  .mauli-studio-canvas input[type='range']::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border-radius: 9999px;
+    background: #f97316;
+    border: 3px solid #ffffff;
+    box-shadow: 0 2px 8px rgba(8, 20, 38, 0.35);
+  }
+  .mauli-tools-studio input[type='checkbox'],
+  .mauli-tools-studio input[type='radio'],
+  .mauli-studio-canvas input[type='checkbox'],
+  .mauli-studio-canvas input[type='radio'] {
+    accent-color: #ea580c;
+    width: 1rem;
+    height: 1rem;
+  }
+
+  /* Form controls inside tools: same radius + orange focus */
+  .mauli-tools-studio input[type='text'],
+  .mauli-tools-studio input[type='number'],
+  .mauli-tools-studio input[type='tel'],
+  .mauli-tools-studio input[type='email'],
+  .mauli-tools-studio input[type='date'],
+  .mauli-tools-studio select,
+  .mauli-tools-studio textarea {
+    border-radius: 0.75rem;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+  }
+  .mauli-tools-studio input:focus-visible,
+  .mauli-tools-studio select:focus-visible,
+  .mauli-tools-studio textarea:focus-visible,
+  .mauli-home input:focus-visible {
+    outline: none;
+    border-color: #f97316;
+    box-shadow: var(--mauli-ring);
+  }
+
+  /* Tactile, consistent buttons without layout shift */
+  .mauli-home button,
+  .mauli-tools-studio button,
+  .mauli-header button {
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mauli-home button:active,
+  .mauli-tools-studio button:active {
+    transform: scale(0.985);
+  }
+
+  /* Mobile: comfortable targets, no iOS focus zoom */
+  @media (max-width: 640px) {
+    .mauli-home input,
+    .mauli-tools-studio input[type='text'],
+    .mauli-tools-studio input[type='number'],
+    .mauli-tools-studio input[type='tel'],
+    .mauli-tools-studio input[type='email'],
+    .mauli-tools-studio select,
+    .mauli-tools-studio textarea {
+      font-size: 16px;
+    }
+    .mauli-tools-studio button {
+      min-height: 40px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mauli-tool-card,
+    .mauli-home button,
+    .mauli-tools-studio button {
+      transition: none;
+    }
+    .mauli-tool-card:hover,
+    .mauli-home button:active,
+    .mauli-tools-studio button:active {
+      transform: none;
+    }
+  }
 }

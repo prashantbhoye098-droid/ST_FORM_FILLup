@@ -438,7 +438,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const compressFee = getToolFee('pdfCompressFee');
 
   return (
-    <div className="w-full flex-1 bg-[#f5f6f8] dark:bg-[#090d16] text-slate-900 dark:text-slate-100 transition-colors">
+    <div className="mauli-home w-full flex-1 bg-[#f6f7f9] dark:bg-[#090d16] text-slate-900 dark:text-slate-100 transition-colors">
       {/* 1. EDITORIAL SAHYADRI NAVY & BRASS HERO */}
       <section className="brand-hero text-white relative overflow-hidden">
         <div
@@ -469,11 +469,11 @@ export const HomePage: React.FC<HomePageProps> = ({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={t.home.searchPlaceholder}
-                  className="w-full pl-11 pr-24 sm:pr-28 py-3.5 rounded-xl bg-white text-slate-900 placeholder:text-slate-500 text-xs sm:text-sm font-medium shadow-xl focus:outline-none focus:ring-2 focus:ring-amber-400"
+                  className="w-full pl-11 pr-24 sm:pr-28 py-3.5 rounded-xl bg-white text-slate-900 placeholder:text-slate-500 text-xs sm:text-sm font-medium shadow-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
                 <button
                   type="submit"
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 px-4 py-2 rounded-lg bg-slate-950 hover:bg-black text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 px-4 py-2.5 min-h-[40px] rounded-lg bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
                 >
                   {t.home.searchBtn}
                 </button>
@@ -540,7 +540,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenToolsHub('all')}
-                    className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm shadow-lg transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[48px] rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-extrabold text-sm shadow-[0_14px_30px_-12px_rgba(249,115,22,0.95)] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <Wrench className="w-4 h-4" />
                     <span>{t.home.openToolsCta}</span>
@@ -555,7 +555,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                       if (el) el.scrollIntoView({ behavior: 'smooth' });
                       else onOpenForm(formCards[0].category);
                     }}
-                    className="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl bg-emerald-500/95 hover:bg-emerald-400 text-slate-950 text-sm font-extrabold transition-colors cursor-pointer whitespace-nowrap shadow-md"
+                    className="inline-flex items-center gap-1.5 px-4 py-3 min-h-[48px] rounded-xl bg-white hover:bg-orange-50 text-slate-950 text-sm font-extrabold transition-colors cursor-pointer whitespace-nowrap shadow-md"
                   >
                     <FileText className="w-4 h-4" />
                     <span>{t.home.viewFormsCta}</span>
@@ -565,7 +565,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenSevaDesk('ledger')}
-                    className="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-sm font-bold transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-4 py-3 min-h-[48px] rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-sm font-bold transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <Briefcase className="w-4 h-4 text-amber-300" />
                     <span>सेवा डेस्क प्रो</span>

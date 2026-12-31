@@ -36,10 +36,10 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 no-print overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 my-6">
+      <div className="bg-white rounded-3xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 my-6">
         
         {/* Header Banner */}
-        <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 relative">
+        <div className="brand-hero text-white p-6 sm:p-7 relative border-b-4 border-orange-500">
           <button
             onClick={onClose}
             className="absolute top-4 right-4 text-slate-400 hover:text-white p-1 rounded-full hover:bg-white/10 transition-colors"
@@ -47,7 +47,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
             <X className="w-5 h-5" />
           </button>
           
-          <div className="flex items-center gap-2 text-amber-400 text-xs font-bold uppercase tracking-wider mb-1">
+          <div className="flex items-center gap-2 text-orange-300 text-xs font-bold uppercase tracking-wider mb-1">
             <Sparkles className="w-4 h-4" />
             <span>आपले सरकार सेवा केंद्र ऑपरेटर पोर्टल</span>
           </div>
@@ -61,13 +61,13 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
 
           {/* Billing Cycle Toggle */}
           <div className="flex items-center justify-center mt-5">
-            <div className="bg-white/10 p-1 rounded-lg flex items-center gap-1 border border-white/20">
+            <div className="bg-white/10 p-1 rounded-xl flex items-center gap-1 border border-white/20">
               <button
                 type="button"
                 onClick={() => setBillingCycle('monthly')}
-                className={`px-4 py-1.5 text-xs font-bold rounded-md transition-all ${
+                className={`px-4 py-2.5 min-h-[40px] text-xs font-bold rounded-lg transition-all ${
                   billingCycle === 'monthly'
-                    ? 'bg-amber-400 text-slate-950 shadow-sm'
+                    ? 'bg-orange-600 text-white shadow-sm'
                     : 'text-slate-200 hover:text-white'
                 }`}
               >
@@ -76,9 +76,9 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
               <button
                 type="button"
                 onClick={() => setBillingCycle('yearly')}
-                className={`px-4 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-1.5 ${
+                className={`px-4 py-2.5 min-h-[40px] text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
                   billingCycle === 'yearly'
-                    ? 'bg-amber-400 text-slate-950 shadow-sm'
+                    ? 'bg-orange-600 text-white shadow-sm'
                     : 'text-slate-200 hover:text-white'
                 }`}
               >
@@ -95,7 +95,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
         <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
           
           {/* Basic Plan */}
-          <div className="border border-slate-200 rounded-xl p-5 bg-slate-50/60 flex flex-col justify-between">
+          <div className="border border-slate-200 rounded-2xl p-5 bg-slate-50/60 flex flex-col justify-between">
             <div>
               <div className="flex justify-between items-center mb-2">
                 <span className="text-xs font-bold uppercase text-slate-500">स्टँडर्ड केंद्र प्लॅन</span>
@@ -135,21 +135,21 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                 onClose();
                 alert(`स्टँडर्ड प्लॅन (${billingCycle === 'monthly' ? 'मासिक' : 'वार्षिक'}) निवडला आहे.`);
               }}
-              className="mt-6 w-full py-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 font-bold text-xs rounded-lg transition-colors"
+              className="mt-6 w-full py-3 min-h-[46px] bg-white border border-slate-300 hover:border-orange-400 hover:bg-orange-50 text-slate-800 font-bold text-xs rounded-xl transition-colors cursor-pointer"
             >
               हा प्लॅन सुरू करा
             </button>
           </div>
 
           {/* Pro / Center Owner Plan */}
-          <div className="border-2 border-indigo-600 rounded-xl p-5 bg-indigo-50/30 flex flex-col justify-between relative shadow-sm">
-            <div className="absolute -top-3 right-4 bg-indigo-600 text-white text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wide">
+          <div className="border-2 border-orange-500 rounded-2xl p-5 bg-orange-50/50 flex flex-col justify-between relative shadow-[0_18px_40px_-24px_rgba(249,115,22,0.8)]">
+            <div className="absolute -top-3 right-4 bg-orange-600 text-white text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wide">
               सर्वात लोकप्रिय
             </div>
 
             <div>
               <div className="flex justify-between items-center mb-2">
-                <span className="text-xs font-bold uppercase text-indigo-700 flex items-center gap-1">
+                <span className="text-xs font-bold uppercase text-orange-700 flex items-center gap-1">
                   <Award className="w-4 h-4" />
                   प्रो सेवा केंद्र (All-in-One)
                 </span>
@@ -164,23 +164,23 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
 
               <div className="space-y-2 mt-4 text-xs text-slate-800">
                 <div className="flex items-center gap-2 font-medium">
-                  <Check className="w-4 h-4 text-indigo-600 shrink-0" />
+                  <Check className="w-4 h-4 text-orange-600 shrink-0" />
                   <span>सर्व फॉर्म्स: ST, OBC, SC, VJNT, SBC</span>
                 </div>
                 <div className="flex items-center gap-2 font-medium">
-                  <Check className="w-4 h-4 text-indigo-600 shrink-0" />
+                  <Check className="w-4 h-4 text-orange-600 shrink-0" />
                   <span>१६ प्रकारचे शासकीय स्वयं घोषणापत्र दाखले</span>
                 </div>
                 <div className="flex items-center gap-2 font-medium">
-                  <Check className="w-4 h-4 text-indigo-600 shrink-0" />
+                  <Check className="w-4 h-4 text-orange-600 shrink-0" />
                   <span>उत्पन्नाचा दाखला ३ वर्षांचा तक्ता</span>
                 </div>
                 <div className="flex items-center gap-2 font-medium">
-                  <Check className="w-4 h-4 text-indigo-600 shrink-0" />
+                  <Check className="w-4 h-4 text-orange-600 shrink-0" />
                   <span>कस्टम केंद्र लोगो व ASSK लोगो बदल</span>
                 </div>
                 <div className="flex items-center gap-2 font-medium">
-                  <Check className="w-4 h-4 text-indigo-600 shrink-0" />
+                  <Check className="w-4 h-4 text-orange-600 shrink-0" />
                   <span>अमर्यादित गाव प्रोफाईल्स (१-क्लिक ऑटो-फिल)</span>
                 </div>
               </div>
@@ -193,7 +193,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                 onClose();
                 alert(`अभिनंदन! प्रो सेवा केंद्र प्लॅन (${billingCycle === 'monthly' ? 'मासिक' : 'वार्षिक'}) सुरू झाला आहे.`);
               }}
-              className="mt-6 w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold text-xs rounded-lg shadow-sm transition-colors"
+              className="mt-6 w-full py-3 min-h-[46px] bg-orange-600 hover:bg-orange-500 active:bg-orange-700 text-white font-bold text-xs rounded-xl shadow-[0_12px_26px_-12px_rgba(249,115,22,0.95)] transition-colors cursor-pointer"
             >
               प्रो प्लॅन निवडा (सक्रिय करा)
             </button>
@@ -212,7 +212,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
               value={promoCode}
               onChange={(e) => setPromoCode(e.target.value)}
               placeholder="उदा. SEVA2024"
-              className="px-3 py-1.5 text-xs border border-slate-300 rounded-md bg-white focus:outline-hidden focus:ring-1 focus:ring-indigo-500 uppercase font-mono"
+              className="px-3 py-1.5 text-xs border border-slate-300 rounded-md bg-white focus:outline-hidden focus:ring-1 focus:ring-orange-500 uppercase font-mono"
             />
             <button
               type="button"

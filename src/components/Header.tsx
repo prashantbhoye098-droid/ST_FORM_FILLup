@@ -172,7 +172,7 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="no-print brand-hero text-white border-b border-white/10 sticky top-0 z-40 shadow-md">
+    <header className="mauli-header no-print brand-hero text-white border-b border-orange-400/20 sticky top-0 z-40 shadow-[0_10px_30px_-18px_rgba(8,20,38,0.9)]">
       <div className="max-w-[1750px] mx-auto px-3 sm:px-4 lg:px-6 h-14 sm:h-15 flex items-center justify-between gap-2 sm:gap-3">
         {/* Left: Brand Logo + Name (always goes Home) */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0 min-w-0">
@@ -186,7 +186,7 @@ export const Header: React.FC<HeaderProps> = ({
               className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg font-black flex items-center justify-center text-xs sm:text-sm font-mono shrink-0 overflow-hidden ${
                 activeLogoUrl
                   ? 'bg-white border border-slate-700'
-                  : 'bg-amber-400 text-slate-950'
+                  : 'bg-orange-500 text-white shadow-[0_6px_16px_-6px_rgba(249,115,22,0.9)]'
               }`}
             >
               {activeLogoUrl ? (
@@ -354,7 +354,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onSelectPage(0)}
               className={`px-2 py-1 rounded-md text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
                 currentPage === 0
-                  ? 'bg-amber-400 text-slate-950'
+                  ? 'bg-orange-500 text-white shadow-[0_6px_16px_-6px_rgba(249,115,22,0.9)]'
                   : 'text-slate-300 hover:text-white hover:bg-slate-800'
               }`}
             >
@@ -579,7 +579,7 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 onClick={onOpenCustomerPortal}
                 title="लॉगिन करा किंवा सबस्क्रिप्शन प्लॅन घ्या"
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap cursor-pointer bg-indigo-600 hover:bg-indigo-500 text-white shadow-xs"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-extrabold rounded-lg transition-colors whitespace-nowrap cursor-pointer bg-orange-600 hover:bg-orange-500 text-white shadow-[0_8px_20px_-8px_rgba(249,115,22,0.95)]"
               >
                 <Crown className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">{t.header.loginPlan}</span>
@@ -608,7 +608,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onPrintAll}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-black text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-lg shadow-sm transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-black text-white bg-orange-600 hover:bg-orange-500 rounded-lg shadow-[0_8px_20px_-8px_rgba(249,115,22,0.95)] transition-colors whitespace-nowrap cursor-pointer"
               title={t.header.printPdfBtn}
             >
               <Printer className="w-3.5 h-3.5" />
