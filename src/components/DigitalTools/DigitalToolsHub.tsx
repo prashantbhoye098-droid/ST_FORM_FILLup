@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Search,
   Zap,
@@ -18,7 +18,8 @@ import {
   FileText,
   Upload,
   SlidersHorizontal,
-  Download
+  Download,
+  X
 } from 'lucide-react';
 import { AdminSettings } from '../../types/admin';
 import { ToolLogoIcon } from './ToolLogoIcons';
@@ -362,6 +363,17 @@ const FAVORITES_STORAGE_KEY = 'mauli_favorite_tools_v1';
 const RECENT_STORAGE_KEY = 'mauli_recent_tools_v1';
 const DEFAULT_FAVORITES: DigitalToolType[] = ['doc-scanner', 'pvc-crop', 'passport', 'pdf-compress'];
 
+/** Editors whose controls live in a popup drawer / bottom-sheet
+ *  (their `.studio-control-panel` becomes the popup surface). */
+const POPUP_EDIT_TOOLS: ReadonlySet<DigitalToolType> = new Set([
+  'doc-scanner',
+  'pdf-compress',
+  'passport',
+  'pvc-crop',
+  'signature-cleaner',
+  'photo-resizer'
+]);
+
 const NEXT_STEP_MAP: Partial<Record<DigitalToolType, DigitalToolType[]>> = {
   'doc-scanner': ['pdf-compress', 'jpg-to-pdf', 'pvc-crop'],
   'pvc-crop': ['doc-scanner', 'passport', 'bill-receipt-maker'],
@@ -415,6 +427,9 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
   const [isMobileRailOpen, setIsMobileRailOpen] = useState(false);
   const [railSearch, setRailSearch] = useState('');
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+  const [isEditPopupOpen, setIsEditPopupOpen] = useState(false);
+  const editPopupTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const editPopupCloseRef = useRef<HTMLButtonElement | null>(null);
   const [favoriteIds, setFavoriteIds] = useState<DigitalToolType[]>(() =>
     loadStoredToolIds(FAVORITES_STORAGE_KEY, DEFAULT_FAVORITES, 4)
   );
@@ -483,6 +498,27 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  // Popup editing panel: close whenever the tool/workspace changes
+  useEffect(() => {
+    setIsEditPopupOpen(false);
+  }, [activeTool, showWorkspace]);
+
+  useEffect(() => {
+    if (!isEditPopupOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsEditPopupOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    editPopupCloseRef.current?.focus();
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+      editPopupTriggerRef.current?.focus();
+    };
+  }, [isEditPopupOpen]);
+
   useEffect(() => {
     setCategoryFilter(initialSection);
   }, [initialSection]);
@@ -543,6 +579,7 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
   const isCurrentToolLocked =
     !allToolsUnlocked && currentToolFee > 0 && !unlockedTools[activeTool];
   const isCurrentPinned = favoriteIds.includes(activeTool);
+  const hasPopupEditor = POPUP_EDIT_TOOLS.has(activeTool) && !isCurrentToolLocked;
 
   const paletteTools = useMemo(
     () =>
@@ -1333,10 +1370,53 @@ export const DigitalToolsHub: React.FC<DigitalToolsHubProps> = ({
                 <div
                   key={activeTool}
                   data-tool={activeTool}
-                  className="mauli-studio-canvas studio-dot-grid studio-stage-enter rounded-[22px] border border-slate-200/80 dark:border-slate-800 shadow-[0_28px_65px_-40px_rgba(8,20,38,0.7)] p-2 sm:p-3 text-slate-900"
+                  className={`mauli-studio-canvas studio-dot-grid studio-stage-enter rounded-[22px] border border-slate-200/80 dark:border-slate-800 shadow-[0_28px_65px_-40px_rgba(8,20,38,0.7)] p-2 sm:p-3 text-slate-900 ${hasPopupEditor ? 'has-edit-popup' : ''} ${hasPopupEditor && isEditPopupOpen ? 'edit-popup-open' : ''}`}
                 >
                   {renderActiveTool()}
                 </div>
+              )}
+
+              {/* Popup editing panel trigger + backdrop + drawer chrome.
+                  The tool's own .studio-control-panel becomes the popup
+                  surface via CSS, so all controls keep the same state. */}
+              {hasPopupEditor && !isEditPopupOpen && (
+                <button
+                  ref={editPopupTriggerRef}
+                  type="button"
+                  onClick={() => setIsEditPopupOpen(true)}
+                  aria-haspopup="dialog"
+                  aria-expanded={false}
+                  className="edit-popup-trigger"
+                >
+                  <SlidersHorizontal className="w-5 h-5" />
+                  अपलोड / एडिट करा
+                </button>
+              )}
+              {hasPopupEditor && isEditPopupOpen && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="एडिट पॅनेल बंद करा"
+                    onClick={() => setIsEditPopupOpen(false)}
+                    className="edit-popup-backdrop"
+                  />
+                  <div className="edit-popup-chrome" role="dialog" aria-modal="true" aria-label="एडिट पॅनेल">
+                    <span className="edit-popup-chrome-title">
+                      <SlidersHorizontal className="w-4 h-4 text-orange-400" />
+                      एडिट पॅनेल
+                      <span className="edit-popup-chrome-sub">{currentToolMeta.name}</span>
+                    </span>
+                    <button
+                      ref={editPopupCloseRef}
+                      type="button"
+                      onClick={() => setIsEditPopupOpen(false)}
+                      aria-label="बंद करा"
+                      className="edit-popup-close"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+                </>
               )}
 
               {/* Context-Aware Next-Step Workflow Strip */}
