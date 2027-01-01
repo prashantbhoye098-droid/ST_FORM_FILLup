@@ -1,0 +1,18 @@
+{
+  // MauliServices.in on Cloudflare Workers: static site (dist) + /api/* Worker.
+  "name": "st-form-fillup",
+  "main": "worker/index.mjs",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  }
+  // KV (recommended before production deploy): create a KV namespace, then add:
+  // "kv_namespaces": [{ "binding": "PORTAL_KV", "id": "<namespace-id>" }]
+  // Without it, settings/centers/orders use in-memory storage only.
+  // Secrets/vars are set in Cloudflare dashboard (Settings > Variables and Secrets),
+  // never in this file: GEMINI_API_KEY, APP_URL, MIXPAY_API, MIXPAY_KEY,
+  // MIXPAY_WEBHOOK_SECRET, ADMIN_ID, ADMIN_PASSWORD, ADMIN_SESSION_SECRET.
+}
