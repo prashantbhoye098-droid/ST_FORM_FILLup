@@ -182,6 +182,7 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
     plan: SubscriptionPlanId;
     amount: number;
     redirectOriginWarning?: string;
+    redirectUrlAccepted?: boolean;
   } | null>(null);
   const [payError, setPayError] = useState('');
   const [activationSuccess, setActivationSuccess] = useState('');
@@ -539,7 +540,7 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
           subscriptionPlan: selectedPlan,
           embedCheckout: true,
           origin: window.location.origin,
-          returnUrl: `${window.location.origin}${window.location.pathname}`,
+          returnUrl: `${/\.workers\.dev$/.test(window.location.hostname) || window.location.hostname === 'www.mauliservices.in' ? 'https://mauliservices.in' : window.location.origin}${window.location.pathname}`,
           customer: {
             name: cleanOwner || authUser.displayName || undefined,
             email: resolvedUserEmail || undefined,
@@ -567,7 +568,8 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
         transactionId: data.transactionId ? String(data.transactionId) : undefined,
         plan: selectedPlan,
         amount: planPrice,
-        redirectOriginWarning: warnOrigin || undefined
+        redirectOriginWarning: warnOrigin || undefined,
+        redirectUrlAccepted: Boolean(data.redirectUrlAccepted)
       };
       setPendingOrder(newOrder);
 
@@ -951,23 +953,12 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
                     </button>
                   </div>
 
-                  {(redirectWarningOrigin || pendingOrder.redirectOriginWarning) && (
-                    <div className="p-2.5 rounded-xl bg-slate-900 text-slate-100 text-[11px] leading-relaxed">
-                      <span className="font-black text-amber-300">सूचना (ऑटो-रिटर्न सेटअप): </span>
-                      पेमेंटनंतर थेट या साईटवर परत येण्यासाठी AmPay डॅशबोर्डमध्ये{' '}
-                      <b>Setup → Checkout</b> मध्ये{' '}
-                      <span className="font-mono font-bold text-emerald-300">
-                        {redirectWarningOrigin || pendingOrder.redirectOriginWarning}
-                      </span>{' '}
-                      ही लिंक जोडा.
-                    </div>
-                  )}
 
                   <div className="flex flex-wrap items-center gap-2">
                     {pendingOrder.paymentUrl && (
                       <a
                         href={pendingOrder.paymentUrl}
-                        target={redirectWarningOrigin || pendingOrder.redirectOriginWarning ? '_blank' : '_self'}
+                        target={pendingOrder.redirectUrlAccepted === false ? '_blank' : '_self'}
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs shadow-2xs transition-colors"
                       >

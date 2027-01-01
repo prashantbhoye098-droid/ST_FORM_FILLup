@@ -90,6 +90,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   const closeTimerRef = useRef<number | null>(null);
   const retryTimerRef = useRef<number | null>(null);
   const pollTickRef = useRef(0);
+  const paymentTabRef = useRef<Window | null>(null);
 
   const isTopLevelWindow = useCallback(() => {
     try {
@@ -168,6 +169,8 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     handledPaidRef.current = true;
     clearTimers();
     closeMixpayOverlay();
+    try { paymentTabRef.current?.close(); } catch { /* ignore */ }
+    paymentTabRef.current = null;
     // Clear ref/txId immediately; keep last_mixpay_tool briefly so onUnlockWatermarkForPrint can read & clear it
     clearSavedMixpayStorage(false);
     setIsConfirmingPaid(false);
@@ -474,7 +477,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
       const origin = typeof window !== 'undefined' ? window.location.origin : '';
       const returnUrl =
         typeof window !== 'undefined'
-          ? `${window.location.origin}${window.location.pathname}`
+          ? `${/\.workers\.dev$/.test(window.location.hostname) || window.location.hostname === 'www.mauliservices.in' ? 'https://mauliservices.in' : window.location.origin}${window.location.pathname}`
           : undefined;
       const res = await fetch('/api/payment/create', {
         method: 'POST',
@@ -780,7 +783,12 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                     <a
                       href={mixpayOrder.paymentUrl}
                       target={mixpayOrder.redirectUrlAccepted && isTopLevelWindow() ? '_self' : '_blank'}
-                      rel="noopener noreferrer"
+                      onClick={(e) => {
+                        if (!(mixpayOrder.redirectUrlAccepted && isTopLevelWindow())) {
+                          e.preventDefault();
+                          paymentTabRef.current = window.open(mixpayOrder.paymentUrl, '_blank');
+                        }
+                      }}
                       className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm rounded-xl shadow-md transition-colors"
                     >
                       <ExternalLink className="w-4 h-4" />
@@ -822,30 +830,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                 </div>
               )}
 
-              {redirectWarningOrigin && (
-                <div className="p-2.5 bg-amber-400/20 border border-amber-300/60 rounded-xl text-[11px] font-semibold text-amber-100 flex items-start gap-1.5 leading-snug">
-                  <AlertCircle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
-                  <span>
-                    आपोआप परत येण्यासाठी AmPay डॅशबोर्ड → Setup → Redirect URLs मध्ये{' '}
-                    <span className="font-mono font-bold text-white">{redirectWarningOrigin}</span>{' '}
-                    जोडा.
-                  </span>
-                </div>
-              )}
 
-              {sessionWarningCode && (
-                <div className="p-2.5 bg-sky-400/20 border border-sky-300/60 rounded-xl text-[11px] font-semibold text-sky-50 flex items-start gap-1.5 leading-snug">
-                  <AlertCircle className="w-4 h-4 text-sky-200 shrink-0 mt-0.5" />
-                  <span>
-                    वेबसाईटवरून बाहेर न जाता थेट इथेच पेमेंट पॉपअप उघडण्यासाठी AmPay → Setup → Embedded checkout मध्ये{' '}
-                    <span className="font-mono font-bold text-white">
-                      {typeof window !== 'undefined' ? window.location.origin : 'https://mauliservices.in'}
-                    </span>{' '}
-                    जोडा व API Key ला <span className="font-mono font-bold text-white">checkout_sessions:write</span> परवानगी द्या.
-                    {sessionWarningCode !== 'SESSION_UNAVAILABLE' ? ` (${sessionWarningCode})` : ''}
-                  </span>
-                </div>
-              )}
 
               {mixpayError && (
                 <div className="p-2.5 bg-red-950/60 border border-red-400/50 rounded-xl text-[11px] font-bold text-red-100 flex items-center gap-1.5">

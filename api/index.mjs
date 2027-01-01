@@ -301,6 +301,22 @@ function buildSafeReturnUrl(rawReturnUrl, reference, reqHeaders) {
       return undefined;
     }
 
+    // Canonicalize workers.dev / www return URLs to the main domain so AmPay's
+    // allowlisted redirect (mauliservices.in) applies and the customer is
+    // auto-redirected back to the website after paying.
+    if (
+      parsed.hostname.endsWith('.workers.dev') ||
+      parsed.hostname === 'www.mauliservices.in' ||
+      parsed.hostname === 'mauliservices.in'
+    ) {
+      let canonicalHost = 'mauliservices.in';
+      try {
+        const appUrl = (ENV.APP_URL || '').trim();
+        if (appUrl) canonicalHost = new URL(appUrl).host || canonicalHost;
+      } catch { /* keep default */ }
+      parsed.protocol = 'https:';
+      parsed.host = canonicalHost;
+    }
     parsed.hash = '';
     parsed.searchParams.set('payment_ref', reference);
     return parsed.toString();
@@ -403,9 +419,9 @@ function extractTxObject(data, reference) {
 function mapAmpayErrorCode(code, fallbackMessage, redirectOrigin) {
   switch (String(code || '').toUpperCase()) {
     case 'REDIRECT_NOT_ALLOWED':
-      return `AmPay डॅशबोर्डमध्ये Setup → Redirect URLs मध्ये "${redirectOrigin || 'https://mauliservices.in'}" ही URL जोडलेली नाही.`;
+      return 'पेमेंट पेज उघडता आले नाही. कृपया पुन्हा प्रयत्न करा.';
     case 'ORIGIN_NOT_ALLOWED':
-      return `AmPay डॅशबोर्डमध्ये Setup → Embedded checkout मध्ये "${redirectOrigin || 'https://mauliservices.in'}" ही origin जोडलेली नाही.`;
+      return 'पेमेंट पेज उघडता आले नाही. कृपया पुन्हा प्रयत्न करा.';
     case 'API_KEY_INVALID':
     case 'API_KEY_EXPIRED':
       return 'AmPay API Key (MIXPAY_KEY) अवैध किंवा मुदतबाह्य आहे. कृपया Vercel Env मध्ये तपासा.';
