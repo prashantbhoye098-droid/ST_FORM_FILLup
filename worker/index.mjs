@@ -218,11 +218,16 @@ const warmOrders = new Map();
 const processedWebhookEvents = new Set();
 let memoryStore = null;
 
-// Session signing key strictly from env or cryptographically random in-memory fallback
-const EPHEMERAL_SESSION_SECRET = randomHex(32);
+// Session signing key strictly from env or cryptographically random in-memory fallback.
+// Lazily generated inside request handling: Cloudflare Workers disallows
+// random generation in global scope (error 10021).
+let EPHEMERAL_SESSION_SECRET = null;
 
 function getSessionSecret() {
-  return (ENV.ADMIN_SESSION_SECRET || '').trim() || EPHEMERAL_SESSION_SECRET;
+  const fromEnv = (ENV.ADMIN_SESSION_SECRET || '').trim();
+  if (fromEnv) return fromEnv;
+  if (!EPHEMERAL_SESSION_SECRET) EPHEMERAL_SESSION_SECRET = randomHex(32);
+  return EPHEMERAL_SESSION_SECRET;
 }
 
 function getStorageMode() { return KV ? 'cloudflare-kv' : 'memory'; }
