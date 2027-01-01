@@ -11,6 +11,7 @@ import { useLanguage } from './i18n/LanguageContext';
 import { HomePage } from './components/HomePage';
 import { SubscriptionGate } from './components/SubscriptionGate';
 import { setOperatorDataUid } from './components/DigitalTools/workTrackerData';
+import { forceCloseMixpayOverlay } from './utils/closeMixpayOverlay';
 
 import { CenterTab } from './components/LeftFormTabs/CenterTab';
 import { ApplicantTab } from './components/LeftFormTabs/ApplicantTab';
@@ -933,7 +934,7 @@ export default function App() {
           if (cancelled || !data) return;
           if (data.status === 'paid') {
             try {
-              window.MixPayCheckout?.close?.();
+              forceCloseMixpayOverlay();
             } catch {
               // ignore
             }
@@ -972,7 +973,7 @@ export default function App() {
             data.status === 'expired'
           ) {
             try {
-              window.MixPayCheckout?.close?.();
+              forceCloseMixpayOverlay();
             } catch {
               // ignore
             }

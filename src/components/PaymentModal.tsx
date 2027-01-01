@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { UserProfile, FormCategory } from '../types/form';
 import { AdminSettings } from '../types/admin';
+import { forceCloseMixpayOverlay } from '../utils/closeMixpayOverlay';
 import {
   X,
   CheckCircle,
@@ -147,11 +148,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   }, []);
 
   const closeMixpayOverlay = useCallback(() => {
-    try {
-      window.MixPayCheckout?.close?.();
-    } catch {
-      // ignore
-    }
+    forceCloseMixpayOverlay();
   }, []);
 
   const readSavedTxId = useCallback(() => {
@@ -188,6 +185,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     // Receipt auto-closes after 5 seconds and returns to the workspace
     closeTimerRef.current = window.setTimeout(() => {
       closeTimerRef.current = null;
+      closeMixpayOverlay();
       setPaymentSuccess(false);
       onClose();
     }, 5000);

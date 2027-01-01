@@ -19,6 +19,7 @@ import {
   MessageCircle
 } from 'lucide-react';
 import { AdminSettings } from '../types/admin';
+import { forceCloseMixpayOverlay } from '../utils/closeMixpayOverlay';
 import {
   CustomerAccountRecord,
   SubscriptionPlanId,
@@ -306,7 +307,7 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
           if (handledPaidRef.current === order.reference) return;
           handledPaidRef.current = order.reference;
           try {
-            window.MixPayCheckout?.close?.();
+            forceCloseMixpayOverlay();
           } catch {
             // ignore
           }
@@ -342,7 +343,7 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
           data.status === 'expired'
         ) {
           try {
-            window.MixPayCheckout?.close?.();
+            forceCloseMixpayOverlay();
           } catch {
             // ignore
           }
@@ -480,7 +481,7 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
 
   const handleCancelPendingOrder = () => {
     try {
-      window.MixPayCheckout?.close?.();
+      forceCloseMixpayOverlay();
     } catch {
       // ignore
     }
@@ -613,7 +614,7 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
               const st = String(event?.status || '').toLowerCase();
               if (evType === 'paid' || st === 'paid' || st === 'succeeded' || st === 'completed') {
                 try {
-                  window.MixPayCheckout?.close?.();
+                  forceCloseMixpayOverlay();
                 } catch {
                   // ignore
                 }
@@ -621,7 +622,7 @@ export const CustomerPortalModal: React.FC<CustomerPortalModalProps> = ({
               } else if (evType === 'closed' || st === 'failed' || st === 'cancelled' || st === 'expired') {
                 if (st === 'failed' || st === 'cancelled' || st === 'expired') {
                   try {
-                    window.MixPayCheckout?.close?.();
+                    forceCloseMixpayOverlay();
                   } catch {
                     // ignore
                   }
