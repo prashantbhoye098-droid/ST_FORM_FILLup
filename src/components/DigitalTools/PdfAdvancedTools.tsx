@@ -22,7 +22,7 @@ import {
   FilePlus2,
   Archive
 } from 'lucide-react';
-import { cloneBytes, formatBytes, isPdfPasswordError, renderAllPdfPages } from '../../utils/pdfWorker';
+import { cloneBytes, formatBytes, isPdfPasswordError, pdfDocumentParams, renderAllPdfPages } from '../../utils/pdfWorker';
 import { dataUrlToUint8Array, downloadBlob, downloadDataUrl, loadImage } from '../../utils/imageProcessors';
 
 export type PdfAdvancedMode =
@@ -555,7 +555,7 @@ export const PdfAdvancedTools: React.FC<PdfAdvancedToolsProps> = ({ mode }) => {
     setBusy(true);
     resetMessages();
     try {
-      const loadingTask = pdfjsLib.getDocument({ data: cloneBytes(pdfFile.bytes) });
+      const loadingTask = pdfjsLib.getDocument(pdfDocumentParams(pdfFile.bytes));
       const pdf = await loadingTask.promise;
       const chunks: string[] = [];
       for (let i = 1; i <= pdf.numPages; i++) {

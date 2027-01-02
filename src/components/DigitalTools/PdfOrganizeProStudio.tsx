@@ -20,7 +20,7 @@ import {
   FileText,
   Scissors
 } from 'lucide-react';
-import { renderAllPdfPages, cloneBytes, formatBytes, isPdfPasswordError } from '../../utils/pdfWorker';
+import { renderAllPdfPages, cloneBytes, pdfDocumentParams, formatBytes, isPdfPasswordError } from '../../utils/pdfWorker';
 import { downloadBlob, downloadDataUrl } from '../../utils/imageProcessors';
 import { SmartUploadZone } from './SmartUploadZone';
 
@@ -123,7 +123,7 @@ export const PdfOrganizeProStudio: React.FC<{ mode: PdfOrganizeProMode }> = ({ m
       setRawBytes(bytes);
 
       if (mode === 'pdf-word-count') {
-        const task = pdfjsLib.getDocument({ data: cloneBytes(bytes) });
+        const task = pdfjsLib.getDocument(pdfDocumentParams(bytes));
         const pdf = await task.promise;
         const perPage: Array<{ page: number; words: number; chars: number }> = [];
         let fullText = '';

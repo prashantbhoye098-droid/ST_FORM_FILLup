@@ -1,12 +1,51 @@
 import * as pdfjsLib from 'pdfjs-dist';
 
+// PDF.js worker, CMaps and standard fonts are served from our own origin
+// (copied into dist/pdfjs by the Vite build, see vite.config.ts). Loading
+// them from a third-party CDN meant that whenever that CDN was slow/blocked
+// on the operator's network, PDF.js fell back to substitute fonts and the
+// Marathi/Devanagari text inside uploaded card PDFs rendered garbled / in a
+// different language. Same-origin files always match the bundled pdfjs-dist
+// version exactly.
+const PDFJS_BASE_URL =
+  typeof window !== 'undefined' ? `${window.location.origin}/pdfjs/` : '/pdfjs/';
+
 if (typeof window !== 'undefined' && pdfjsLib.GlobalWorkerOptions) {
-  pdfjsLib.GlobalWorkerOptions.workerSrc =
-    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  pdfjsLib.GlobalWorkerOptions.workerSrc = `${PDFJS_BASE_URL}pdf.worker.min.js`;
 }
 
-const PDFJS_CMAP_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/';
-const PDFJS_STANDARD_FONTS_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/';
+const PDFJS_CMAP_URL = `${PDFJS_BASE_URL}cmaps/`;
+const PDFJS_STANDARD_FONTS_URL = `${PDFJS_BASE_URL}standard_fonts/`;
+
+/**
+ * Single source of truth for opening a PDF document.
+ *
+ * - cMapUrl/standardFontDataUrl: required so CID/Devanagari text and
+ *   non-embedded standard fonts decode with the correct glyphs.
+ * - useSystemFonts: false — never substitute a same-named system font for
+ *   the font embedded in the PDF. Government card PDFs (Aadhaar, Ayushman,
+ *   voter, ration) use legacy/custom Marathi fonts whose glyph mapping only
+ *   matches the embedded font; a system substitute changes the language of
+ *   the rendered text.
+ * - disableFontFace: false — load the embedded font so canvas rendering
+ *   looks exactly like the original PDF.
+ */
+export function pdfDocumentParams(
+  data: ArrayBuffer | Uint8Array,
+  password?: string
+) {
+  return {
+    data: cloneBytes(data),
+    password: password || undefined,
+    cMapUrl: PDFJS_CMAP_URL,
+    cMapPacked: true,
+    standardFontDataUrl: PDFJS_STANDARD_FONTS_URL,
+    useSystemFonts: false,
+    disableFontFace: false,
+    enableXfa: true
+  };
+}
+
 const MAX_PDF_RENDER_DIM = 4500;
 
 export interface RenderedPdfPage {
@@ -99,15 +138,7 @@ export async function getPdfInfo(
   data: ArrayBuffer | Uint8Array,
   password?: string
 ): Promise<{ numPages: number; pageSizes: Array<{ widthPt: number; heightPt: number }> }> {
-  const loadingTask = pdfjsLib.getDocument({
-    data: cloneBytes(data),
-    password: password || undefined,
-    cMapUrl: PDFJS_CMAP_URL,
-    cMapPacked: true,
-    standardFontDataUrl: PDFJS_STANDARD_FONTS_URL,
-    useSystemFonts: true,
-    enableXfa: true
-  });
+  const loadingTask = pdfjsLib.getDocument(pdfDocumentParams(data, password));
   const pdf = await loadingTask.promise;
   const pageSizes: Array<{ widthPt: number; heightPt: number }> = [];
   const limit = Math.min(pdf.numPages, 100);
@@ -135,16 +166,7 @@ export async function renderPdfPageToCanvas(
   scale: number = 2.0,
   password?: string
 ): Promise<{ canvas: HTMLCanvasElement; widthPt: number; heightPt: number }> {
-  const loadingTask = pdfjsLib.getDocument({
-    data: cloneBytes(data),
-    password: password || undefined,
-    cMapUrl: PDFJS_CMAP_URL,
-    cMapPacked: true,
-    standardFontDataUrl: PDFJS_STANDARD_FONTS_URL,
-    useSystemFonts: true,
-    enableXfa: true,
-    disableFontFace: false
-  });
+  const loadingTask = pdfjsLib.getDocument(pdfDocumentParams(data, password));
   const pdf = await loadingTask.promise;
   const page = await pdf.getPage(pageNumber);
 
@@ -235,10 +257,7 @@ export async function renderAllPdfPages(
     pageNumbers?: number[];
   }
 ): Promise<RenderedPdfPage[]> {
-  const loadingTask = pdfjsLib.getDocument({
-    data: cloneBytes(data),
-    password: options?.password || undefined
-  });
+  const loadingTask = pdfjsLib.getDocument(pdfDocumentParams(data, options?.password));
   const pdf = await loadingTask.promise;
   const total = pdf.numPages;
   const pagesToRender =

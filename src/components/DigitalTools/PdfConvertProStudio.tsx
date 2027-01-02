@@ -21,7 +21,7 @@ import {
   Presentation,
   FileText
 } from 'lucide-react';
-import { cloneBytes, renderAllPdfPages } from '../../utils/pdfWorker';
+import { pdfDocumentParams, renderAllPdfPages } from '../../utils/pdfWorker';
 import { downloadBlob } from '../../utils/imageProcessors';
 import { SmartUploadZone } from './SmartUploadZone';
 
@@ -117,7 +117,7 @@ export const PdfConvertProStudio: React.FC<{ mode: PdfConvertProMode }> = ({ mod
         setStatusMsg(`${wb.SheetNames.length} शीट्स लोड झाल्या! PDF सेव्ह करण्यासाठी प्रिंट दाबा.`);
       } else if (mode === 'pdf-to-excel') {
         setProgressText('PDF मधील तक्ता ओळखत आहे...');
-        const task = pdfjsLib.getDocument({ data: cloneBytes(buf) });
+        const task = pdfjsLib.getDocument(pdfDocumentParams(buf));
         const pdf = await task.promise;
         const allRows: string[][] = [];
         for (let i = 1; i <= pdf.numPages; i++) {
@@ -196,7 +196,7 @@ export const PdfConvertProStudio: React.FC<{ mode: PdfConvertProMode }> = ({ mod
         setStatusMsg(`${htmlKeys.length} प्रकरणे लोड झाली! PDF सेव्ह करण्यासाठी प्रिंट दाबा.`);
       } else if (mode === 'pdf-to-epub') {
         setProgressText('PDF मजकुरातून EPUB ई-बुक बनत आहे...');
-        const task = pdfjsLib.getDocument({ data: cloneBytes(buf) });
+        const task = pdfjsLib.getDocument(pdfDocumentParams(buf));
         const pdf = await task.promise;
         const zip = new JSZip();
         const title = file.name.replace(/\.pdf$/i, '');

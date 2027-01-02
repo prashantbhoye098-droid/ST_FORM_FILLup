@@ -35,16 +35,24 @@ export async function renderPdfPagesToImages(
     throw new Error('PDF.js लायब्ररी लोड होत आहे. कृपया पुन्हा प्रयत्न करा.');
   }
 
-  if (!pdfjs.GlobalWorkerOptions.workerSrc) {
-    pdfjs.GlobalWorkerOptions.workerSrc =
-      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  }
+  // Same-origin PDF.js assets (see src/utils/pdfWorker.ts): CDN worker/CMaps
+  // failing to load makes Devanagari text render garbled.
+  const pdfjsBase = `${window.location.origin}/pdfjs/`;
+  pdfjs.GlobalWorkerOptions.workerSrc = `${pdfjsBase}pdf.worker.min.js`;
 
+  const fontParams = {
+    cMapUrl: `${pdfjsBase}cmaps/`,
+    cMapPacked: true,
+    standardFontDataUrl: `${pdfjsBase}standard_fonts/`,
+    useSystemFonts: false,
+    disableFontFace: false,
+    enableXfa: true
+  };
   let docData: any;
   if (typeof pdfBytesOrUrl === 'string') {
-    docData = { url: pdfBytesOrUrl };
+    docData = { url: pdfBytesOrUrl, ...fontParams };
   } else {
-    docData = { data: pdfBytesOrUrl };
+    docData = { data: pdfBytesOrUrl, ...fontParams };
   }
 
   const loadingTask = pdfjs.getDocument(docData);
